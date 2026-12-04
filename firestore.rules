@@ -1,0 +1,15 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Reglas para Plataforma Kubo (kubo_collections y kubo_meta)
+    // Nota: Cuando actives Firebase Authentication en el futuro, cambia
+    // `allow read, write: if true;` por `if request.auth != null;`.
+    match /kubo_collections/{collectionId}/items/{itemId} {
+      allow read, write: if true;
+    }
+
+    match /kubo_meta/{docId} {
+      allow read, write: if true;
+    }
+  }
+}

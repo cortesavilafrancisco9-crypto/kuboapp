@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=1200, initial-scale=1.0" />
+  <title>Plataforma Kubo — Academia</title>
+  <link rel="icon" type="image/png" href="imagenes/logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/pv.css" />
+  <link rel="stylesheet" href="css/academia.css" />
+  <link rel="stylesheet" href="css/monthly-theme.css" />
+  <script src="js/window-guard.js"></script>
+</head>
+<body>
+  <!-- Luxury Page Loader -->
+  <div class="page-loader" id="page-loader" aria-hidden="true">
+    <div class="loader-ambient"></div>
+    <div class="loader-stage">
+      <div class="loader-crest">
+        <div class="loader-ring loader-ring-outer"></div>
+        <div class="loader-ring loader-ring-inner"></div>
+        <img src="imagenes/kubo.png" alt="Total Beauty" class="loader-logo" />
+      </div>
+      <div class="loader-bar-track">
+        <div class="loader-bar-fill"></div>
+      </div>
+      <p class="loader-caption">Cargando Academia</p>
+    </div>
+  </div>
+
+  <div class="app-shell sidebar-collapsed" id="app-shell">
+    <!-- Sidebar Navigation (Hamburger Drawer) -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand-block">
+        <img src="imagenes/logoh.png" alt="Total Beauty" class="sidebar-brand-logo" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+        <div class="brand-title" style="display:none;">Plataforma Kubo</div>
+      </div>
+
+      <div class="nav-section-label">Academia</div>
+      <nav class="nav-list" aria-label="Navegación de academia">
+        <button class="nav-btn active" data-tab="alumnas" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
+            <path d="M6 12v5c3 3 9 3 12 0v-5" />
+          </svg>
+          <span>Alumnas</span>
+        </button>
+
+        <button class="nav-btn" data-tab="leads" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+            <circle cx="9" cy="7" r="4" />
+            <line x1="19" y1="8" x2="19" y2="14" />
+            <line x1="22" y1="11" x2="16" y2="11" />
+          </svg>
+          <span>Leads / Prospectos</span>
+        </button>
+
+        <button class="nav-btn" data-tab="pagos" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect width="20" height="14" x="2" y="5" rx="2" />
+            <line x1="2" y1="10" x2="22" y2="10" />
+          </svg>
+          <span>Pagos de Academia</span>
+        </button>
+
+        <button class="nav-btn" data-tab="config" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+          <span>Configuración Cursos</span>
+        </button>
+
+        <div style="margin: 8px 8px 6px; border-top: 1px solid rgba(255, 255, 255, 0.08);"></div>
+
+        <a class="nav-btn" href="menu.html" style="text-decoration: none;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+            <polyline points="9 22 9 12 15 12 15 22" />
+          </svg>
+          <span>Menú Principal</span>
+        </a>
+
+        <button class="nav-btn" id="btn-aca-logout" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+            <polyline points="16 17 21 12 16 7" />
+            <line x1="21" y1="12" x2="9" y2="12" />
+          </svg>
+          <span>Cerrar Sesión</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="sidebar-stat">
+          <span>Alumnas activas</span>
+          <strong class="tabular" id="aca-sidebar-students">0</strong>
+        </div>
+        <div class="sidebar-stat">
+          <span>Leads activos</span>
+          <strong class="tabular" id="aca-sidebar-leads">0</strong>
+        </div>
+        <div class="sidebar-stat">
+          <span>Cursos disponibles</span>
+          <strong class="tabular" id="aca-sidebar-courses">0</strong>
+        </div>
+      </div>
+    </aside>
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+    <!-- Main Area -->
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="hamburger-btn" id="btn-toggle-sidebar" aria-label="Mostrar u ocultar menú" title="Abrir / cerrar menú">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <line x1="3" y1="12" x2="21" y2="12" />
+              <line x1="3" y1="18" x2="21" y2="18" />
+            </svg>
+          </button>
+          <div class="topbar-title-group">
+            <h1 id="topbar-title">Seguimiento de Alumnas</h1>
+            <p id="topbar-subtitle">Verifica pagos, consulta matrículas y genera credenciales oficiales de academia.</p>
+          </div>
+        </div>
+        <div class="topbar-meta">
+          <a href="menu.html" class="btn btn-secondary btn-sm btn-topbar-menu" style="text-decoration: none;">← Menú</a>
+          <div class="live-clock">
+            <span id="clock-date">—</span>
+            <span>·</span>
+            <strong class="tabular" id="clock-time">00:00:00</strong>
+          </div>
+        </div>
+      </header>
+
+      <main class="workspace-content">
+        <!-- ================================================================
+             TAB 1: ALUMNAS (Seguimiento, Pagos, Matrícula y Credencial)
+             ================================================================ -->
+        <section class="tab-panel scroll-panel active" id="tab-alumnas">
+          <div class="kpi-grid">
+            <div class="card kpi-card">
+              <span class="kpi-label">Alumnas Inscritas</span>
+              <strong class="kpi-value tabular" id="stu-kpi-total">0</strong>
+              <span class="kpi-sub">Con matrícula asignada</span>
+            </div>
+            <div class="card kpi-card">
+              <span class="kpi-label">Total Cobrado</span>
+              <strong class="kpi-value accent tabular" id="stu-kpi-paid">$0.00</strong>
+              <span class="kpi-sub">Inscripciones y colegiaturas</span>
+            </div>
+            <div class="card kpi-card">
+              <span class="kpi-label">Por Cobrar</span>
+              <strong class="kpi-value tabular" id="stu-kpi-pending">$0.00</strong>
+              <span class="kpi-sub" id="stu-kpi-pending-sub">0 alumnas con saldo</span>
+            </div>
+            <div class="card kpi-card">
+              <span class="kpi-label">Cursos Liquidados</span>
+              <strong class="kpi-value tabular" id="stu-kpi-paid-full">0</strong>
+              <span class="kpi-sub">100% cubierto</span>
+            </div>
+          </div>
+
+          <div class="card section-header-bar">
+            <div class="filter-group">
+              <div class="segmented-control" role="tablist" aria-label="Filtrar alumnas">
+                <button type="button" class="segmented-btn active" data-stu-filter="all">Todas</button>
+                <button type="button" class="segmented-btn" data-stu-filter="pending">Con saldo pendiente</button>
+                <button type="button" class="segmented-btn" data-stu-filter="paid">Liquidadas</button>
+              </div>
+              <div class="search-box" style="width: 240px;">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="11" cy="11" r="8" />
+                  <path d="m21 21-4.3-4.3" />
+                </svg>
+                <input type="text" class="form-control" id="stu-search" placeholder="Buscar nombre, matrícula o curso..." autocomplete="off" />
+              </div>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-direct-enroll">+ Inscribir Alumna Directa</button>
+          </div>
+
+          <div class="card table-card">
+            <div class="table-card-header">
+              <h3>Directorio de Alumnas</h3>
+              <span class="badge badge-neutral tabular" id="stu-table-badge">0 alumnas</span>
+            </div>
+            <div class="table-scroll" id="stu-table-container">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             TAB 2: LEADS / PROSPECTOS (Seguimiento y Conversión al 1er Pago)
+             ================================================================ -->
+        <section class="tab-panel" id="tab-leads">
+          <div class="aca-split-layout">
+            <!-- Left: Registrar Lead -->
+            <form class="card aca-form-card" id="form-add-lead" novalidate>
+              <div class="ticket-header">
+                <h2>Nuevo Lead / Prospecto</h2>
+                <span class="badge badge-station">Seguimiento</span>
+              </div>
+
+              <div class="aca-form-body">
+                <div class="form-group">
+                  <label class="form-label" for="lead-name">Nombre completo</label>
+                  <input type="text" class="form-control" id="lead-name" placeholder="Nombre de la interesada" required autocomplete="off" />
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="lead-phone">Teléfono / WhatsApp</label>
+                  <input type="tel" class="form-control tabular" id="lead-phone" placeholder="Ej. 5512345678" required autocomplete="off" />
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="lead-course">Curso de interés</label>
+                  <select class="form-control" id="lead-course"></select>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="lead-source">Medio de contacto</label>
+                  <select class="form-control" id="lead-source">
+                    <option value="WhatsApp">WhatsApp</option>
+                    <option value="Instagram">Instagram</option>
+                    <option value="Facebook">Facebook</option>
+                    <option value="TikTok">TikTok</option>
+                    <option value="Presencial">Presencial</option>
+                    <option value="Recomendación">Recomendación</option>
+                  </select>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="lead-note">Nota inicial de seguimiento</label>
+                  <textarea class="form-control" id="lead-note" rows="2" placeholder="Ej. Preguntó por fechas de inicio y facilidades de pago..."></textarea>
+                </div>
+              </div>
+
+              <div class="ticket-footer">
+                <button type="submit" class="btn btn-primary" id="btn-submit-lead" style="width: 100%;">Registrar Lead</button>
+              </div>
+            </form>
+
+            <!-- Right: Lista de Leads -->
+            <div class="aca-list-col">
+              <div class="card section-header-bar">
+                <div class="filter-group">
+                  <div class="segmented-control" role="tablist" aria-label="Filtrar leads">
+                    <button type="button" class="segmented-btn active" data-lead-filter="active">En seguimiento</button>
+                    <button type="button" class="segmented-btn" data-lead-filter="enrolled">Inscritas</button>
+                    <button type="button" class="segmented-btn" data-lead-filter="all">Todos</button>
+                  </div>
+                </div>
+                <div class="filter-group">
+                  <div class="search-box" style="width: 190px;">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <circle cx="11" cy="11" r="8" />
+                      <path d="m21 21-4.3-4.3" />
+                    </svg>
+                    <input type="text" class="form-control" id="lead-search" placeholder="Buscar lead..." autocomplete="off" />
+                  </div>
+                  <span class="badge badge-neutral tabular" id="lead-count-badge">0 leads</span>
+                </div>
+              </div>
+
+              <div class="card table-card">
+                <div class="table-card-header">
+                  <h3>Seguimiento de Prospectos</h3>
+                  <span class="badge badge-neutral">Al registrar su 1er pago pasa automáticamente a Alumna</span>
+                </div>
+                <div class="table-scroll" id="leads-table-container">
+                  <!-- Populated dynamically -->
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             TAB 3: PAGOS DE ACADEMIA
+             ================================================================ -->
+        <section class="tab-panel scroll-panel" id="tab-pagos">
+          <div class="card section-header-bar">
+            <div class="filter-group">
+              <label class="form-label" for="aca-pay-search">Filtrar:</label>
+              <input type="text" class="form-control" id="aca-pay-search" placeholder="Buscar por alumna, matrícula o curso..." style="width: 280px;" autocomplete="off" />
+            </div>
+            <div class="badge badge-station tabular" id="aca-pay-total-badge">Total recaudado: $0.00</div>
+          </div>
+
+          <div class="card table-card">
+            <div class="table-card-header">
+              <h3>Historial de Pagos y Abonos de Alumnas</h3>
+              <span class="badge badge-neutral tabular" id="aca-pay-count-badge">0 pagos</span>
+            </div>
+            <div class="table-scroll" id="aca-pay-table-container">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             TAB 4: CONFIGURACIÓN DE CURSOS
+             ================================================================ -->
+        <section class="tab-panel scroll-panel" id="tab-config">
+          <form class="card config-form-card" id="form-add-course">
+            <h3>Agregar Curso Disponible</h3>
+            <div class="aca-config-row">
+              <div class="form-group">
+                <label class="form-label" for="course-name-input">Nombre del curso</label>
+                <input type="text" class="form-control" id="course-name-input" placeholder="Ej. Aplicación de Uñas Esculturales" required autocomplete="off" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="course-cost-input">Costo total ($)</label>
+                <input type="number" class="form-control tabular" id="course-cost-input" min="0" step="0.01" placeholder="0.00" required />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="course-days-input">Duración (días)</label>
+                <input type="number" class="form-control tabular" id="course-days-input" min="1" step="1" placeholder="Ej. 15" required />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="course-minpay-input">Inscripción / 1er pago ($)</label>
+                <input type="number" class="form-control tabular" id="course-minpay-input" min="0" step="0.01" placeholder="0.00" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="course-modality-input">Modalidad / Horario</label>
+                <input type="text" class="form-control" id="course-modality-input" placeholder="Ej. Presencial · 10am–2pm" autocomplete="off" />
+              </div>
+              <button type="submit" class="btn btn-primary">Agregar Curso</button>
+            </div>
+          </form>
+
+          <div class="card table-card">
+            <div class="table-card-header">
+              <h3>Cursos Configurados</h3>
+              <span class="badge badge-neutral tabular" id="aca-courses-badge">0 cursos</span>
+            </div>
+            <div class="table-scroll" id="aca-courses-container">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Reusable Modal -->
+  <div class="modal-backdrop" id="app-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modal-title">Detalle</h3>
+        <button type="button" class="btn-secondary btn-sm" id="modal-close-x">Cerrar</button>
+      </div>
+      <div class="modal-body" id="modal-body"></div>
+      <div class="modal-footer" id="modal-footer"></div>
+    </div>
+  </div>
+
+  <!-- Credencial de Alumna Modal -->
+  <div class="modal-backdrop" id="credential-modal" role="dialog" aria-modal="true" aria-label="Credencial de Alumna">
+    <div class="credential-modal-card">
+      <div class="credential-stage">
+        <div class="student-id-card" id="credential-capture-area">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+      <div class="receipt-modal-actions">
+        <div style="display:flex; gap:8px;">
+          <label class="btn btn-secondary btn-sm" for="cred-photo-upload" style="cursor:pointer;">Cambiar Foto</label>
+          <input type="file" id="cred-photo-upload" accept="image/*" style="display:none;" />
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-cred-download">Descargar PNG</button>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="btn btn-primary btn-sm" id="btn-cred-copy">Copiar Imagen</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-cred-close">Cerrar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notifications -->
+  <div class="toast-container" id="toast-container" aria-live="polite"></div>
+
+  <script src="js/logos-data.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="js/firebase-config.js"></script>
+  <script src="js/firebase-sync.js"></script>
+  <script src="js/page-state.js"></script>
+  <script src="js/monthly-theme.js"></script>
+  <script src="js/academia.js"></script>
+</body>
+</html>

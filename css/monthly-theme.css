@@ -1,0 +1,214 @@
+/* ==========================================================================
+   Plataforma Kubo — Estilos de Actualización Mensual (monthly-theme.css)
+   Este archivo acompaña a js/monthly-theme.js para ambientar toda la
+   plataforma según la temporada del mes (Navidad, Año Nuevo, Primavera, etc.).
+   ========================================================================== */
+
+/* Franja superior de luces navideñas cálidas (no bloquea clics) */
+.tb-festive-garland {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 28px;
+  z-index: 990;
+  pointer-events: none;
+  display: flex;
+  justify-content: space-around;
+  align-items: flex-start;
+  overflow: hidden;
+}
+
+.tb-festive-garland::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2.5px;
+  background: linear-gradient(90deg, rgba(184, 134, 75, 0.3), rgba(244, 217, 155, 0.85), rgba(78, 203, 149, 0.45), rgba(244, 217, 155, 0.85), rgba(184, 134, 75, 0.3));
+  background-size: 200% 100%;
+  animation: tbGarlandFlow 5s linear infinite;
+}
+
+@keyframes tbGarlandFlow {
+  0% {
+    background-position: 0% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.tb-garland-bulb {
+  position: relative;
+  width: 9px;
+  height: 14px;
+  margin-top: 2px;
+  border-radius: 50% 50% 60% 60%;
+  animation: tbTwinkleWarm var(--bulb-dur, 2.1s) ease-in-out var(--bulb-delay, 0s) infinite;
+}
+
+.tb-garland-bulb.gold {
+  background: #ffe08d;
+  box-shadow: 0 3px 14px rgba(255, 224, 141, 0.95), 0 0 6px rgba(255, 248, 220, 0.85);
+}
+
+.tb-garland-bulb.pine {
+  background: #55dfa2;
+  box-shadow: 0 3px 14px rgba(85, 223, 162, 0.85), 0 0 6px rgba(200, 255, 230, 0.7);
+}
+
+.tb-garland-bulb.berry {
+  background: #ff7a8a;
+  box-shadow: 0 3px 14px rgba(255, 122, 138, 0.88), 0 0 6px rgba(255, 215, 220, 0.7);
+}
+
+.tb-garland-bulb.pearl {
+  background: #fffaf0;
+  box-shadow: 0 3px 15px rgba(255, 250, 240, 0.95), 0 0 7px rgba(255, 255, 255, 0.9);
+}
+
+@keyframes tbTwinkleWarm {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.88);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.22);
+  }
+}
+
+/* Capa de partículas / nieve suave */
+.tb-season-particles {
+  position: fixed;
+  inset: 0;
+  z-index: 985;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.tb-season-flake {
+  position: fixed;
+  top: -36px;
+  user-select: none;
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation: tbSnowDriftFall var(--fall-dur, 12s) linear var(--fall-delay, 0s) infinite;
+}
+
+.tb-season-flake.dot {
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.96) 0%, rgba(244, 217, 155, 0.45) 65%, transparent 100%);
+  box-shadow: 0 0 12px rgba(255, 250, 235, 0.65);
+}
+
+.tb-season-flake.glyph {
+  color: rgba(255, 252, 244, 0.92);
+  text-shadow: 0 0 12px rgba(244, 217, 155, 0.75), 0 2px 6px rgba(0, 0, 0, 0.25);
+  line-height: 1;
+}
+
+@keyframes tbSnowDriftFall {
+  0% {
+    transform: translate3d(0, -34px, 0) rotate(0deg) scale(0.85);
+    opacity: 0;
+  }
+  10% {
+    opacity: var(--flake-opacity, 0.8);
+  }
+  50% {
+    transform: translate3d(var(--flake-sway, 34px), 52vh, 0) rotate(180deg) scale(1.06);
+    opacity: var(--flake-opacity, 0.85);
+  }
+  90% {
+    opacity: var(--flake-opacity, 0.78);
+  }
+  100% {
+    transform: translate3d(calc(var(--flake-sway, 34px) * -0.7), 105vh, 0) rotate(360deg) scale(0.9);
+    opacity: 0;
+  }
+}
+
+/* Acabados cálidos navideños en la plataforma sin afectar legibilidad */
+body[data-season='navidad'] .menu-hero,
+body[data-season='navidad'] .dash-hero,
+body[data-season='navidad'] .gate-hero-strip,
+body[data-season='navidad'] .cash-modal-hero,
+body[data-season='navidad'] .resdia-summary-hero {
+  background:
+    radial-gradient(circle at 14% 20%, rgba(45, 138, 100, 0.3) 0%, transparent 45%),
+    radial-gradient(circle at 86% 24%, rgba(212, 166, 86, 0.28) 0%, transparent 44%),
+    linear-gradient(135deg, #161119 0%, #231a29 55%, #1c221b 100%);
+  background-size: 130% 130%;
+  animation: tbHolidayAurora 9s ease-in-out infinite;
+}
+
+@keyframes tbHolidayAurora {
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+body[data-season='navidad'] .topbar {
+  border-bottom-color: rgba(184, 134, 75, 0.36);
+}
+
+/* Pastilla de pausa integrada sin estorbar */
+.tb-season-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 9px 0 10px;
+  border-radius: 999px;
+  background: rgba(23, 18, 28, 0.9);
+  border: 1px solid rgba(244, 217, 155, 0.38);
+  color: #f4d99b;
+  font-family: 'Plus Jakarta Sans', 'Segoe UI', sans-serif;
+  font-size: 10.5px;
+  font-weight: 600;
+  flex-shrink: 0;
+  transition: transform 200ms ease, box-shadow 200ms ease, border-color 200ms ease;
+}
+
+.tb-season-pill:hover {
+  transform: translateY(-1px);
+  border-color: #f4d99b;
+  box-shadow: 0 4px 12px rgba(184, 134, 75, 0.24);
+}
+
+.tb-season-pill.floating-corner {
+  position: fixed;
+  top: 14px;
+  right: 16px;
+  z-index: 988;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32);
+}
+
+.tb-season-toggle-btn {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 180ms ease;
+}
+
+.tb-season-toggle-btn:hover {
+  background: rgba(244, 217, 155, 0.34);
+}
+
+body.tb-season-paused .tb-season-particles,
+body.tb-season-paused .tb-festive-garland {
+  display: none;
+}

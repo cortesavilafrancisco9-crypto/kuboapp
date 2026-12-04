@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=1120, initial-scale=1.0" />
+  <title>Plataforma Kubo — Menú Principal</title>
+  <link rel="icon" type="image/png" href="imagenes/logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/pv.css" />
+  <link rel="stylesheet" href="css/menu.css" />
+  <link rel="stylesheet" href="css/monthly-theme.css" />
+  <script src="js/window-guard.js"></script>
+</head>
+<body>
+  <!-- Luxury Page Loader -->
+  <div class="page-loader" id="page-loader" aria-hidden="true">
+    <div class="loader-ambient"></div>
+    <div class="loader-stage">
+      <div class="loader-crest">
+        <div class="loader-ring loader-ring-outer"></div>
+        <div class="loader-ring loader-ring-inner"></div>
+        <img src="imagenes/kubo.png" alt="Total Beauty" class="loader-logo" />
+      </div>
+      <div class="loader-bar-track">
+        <div class="loader-bar-fill"></div>
+      </div>
+      <p class="loader-caption">Cargando Menú Principal</p>
+    </div>
+  </div>
+
+  <div class="menu-viewport">
+    <header class="menu-topbar">
+      <div class="menu-brand">
+        <img src="imagenes/logoh.png" alt="Total Beauty" />
+      </div>
+      <div class="menu-user-bar">
+        <div class="menu-user-pill">
+          <span class="menu-user-avatar" id="menu-user-avatar">U</span>
+          <div class="menu-user-text">
+            <strong id="menu-user-name">—</strong>
+            <span id="menu-user-role">—</span>
+          </div>
+        </div>
+        <button type="button" class="btn-logout" id="btn-menu-logout">Cerrar Sesión</button>
+      </div>
+    </header>
+
+    <main class="menu-container">
+      <section class="menu-hero">
+        <div class="menu-hero-left">
+          <img src="imagenes/kubo.png" alt="Total Beauty" class="menu-hero-logo" />
+          <div>
+            <div class="menu-hero-kicker">Plataforma Kubo</div>
+            <h1 id="menu-greeting">Bienvenida</h1>
+            <p>Selecciona el módulo al que deseas ingresar.</p>
+          </div>
+        </div>
+        <div class="menu-clock-box">
+          <span id="menu-clock-date">—</span>
+          <strong class="tabular" id="menu-clock-time">00:00:00</strong>
+        </div>
+      </section>
+
+      <section class="menu-cards-grid" aria-label="Módulos del sistema">
+        <a href="pv.html" class="module-card" id="card-pv">
+          <div>
+            <div class="module-card-top">
+              <div class="module-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+                  <path d="M3 6h18" />
+                  <path d="M16 10a4 4 0 0 1-8 0" />
+                </svg>
+              </div>
+              <span class="badge badge-success">Uso Diario</span>
+            </div>
+            <h2>Punto de Venta</h2>
+            <p>Cobra servicios, registra apartados, consulta ventas.</p>
+          </div>
+          <div class="module-card-footer">
+            <span>Abrir Punto de Venta</span>
+            <span>→</span>
+          </div>
+        </a>
+
+        <a href="checador.html" class="module-card" id="card-checador">
+          <div>
+            <div class="module-card-top">
+              <div class="module-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="10" />
+                  <polyline points="12 6 12 12 16 14" />
+                </svg>
+              </div>
+              <span class="badge badge-success">Uso Diario</span>
+            </div>
+            <h2>Checador</h2>
+            <p>Registra entrada y salida, calcula tus horas trabajadas de lunes a domingo.</p>
+          </div>
+          <div class="module-card-footer">
+            <span>Abrir Checador</span>
+            <span>→</span>
+          </div>
+        </a>
+
+        <a href="academia.html" class="module-card" id="card-academia">
+          <div>
+            <div class="module-card-top">
+              <div class="module-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
+                  <path d="M6 12v5c3 3 9 3 12 0v-5" />
+                </svg>
+              </div>
+              <span class="badge badge-success">Disponible</span>
+            </div>
+            <h2>Gestion de Academia</h2>
+            <p>Seguimiento de leads, conversión a alumnas, matrículas, credenciales y cursos.</p>
+          </div>
+          <div class="module-card-footer">
+            <span>Abrir Academia</span>
+            <span>→</span>
+          </div>
+        </a>
+
+        <a href="egresos.html" class="module-card" id="card-egresos">
+          <div>
+            <div class="module-card-top">
+              <div class="module-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 2v20" />
+                  <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+                </svg>
+              </div>
+              <span class="badge badge-success">Uso Diario</span>
+            </div>
+            <h2>Egresos</h2>
+            <p>Registra gastos del día confirmando con contraseña, revisa el resumen y consulta histórico por fechas.</p>
+          </div>
+          <div class="module-card-footer">
+            <span>Abrir Egresos</span>
+            <span>→</span>
+          </div>
+        </a>
+
+        <!-- Tarjeta Resumen del Día (manda a resdia.html) al lado de Egresos -->
+        <a href="resdia.html" class="module-card" id="card-resdia">
+          <div>
+            <div class="module-card-top">
+              <div class="module-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M3 3v18h18" />
+                  <path d="m19 9-5 5-4-4-3 3" />
+                </svg>
+              </div>
+              <span class="badge badge-station">Uso Diario</span>
+            </div>
+            <h2>Resumen del Día</h2>
+            <p>Consulta el balance completo del día, todos los movimientos de ingresos y egresos, y envía el resumen al grupo.</p>
+          </div>
+          <div class="module-card-footer">
+            <span>Abrir Resumen del Día</span>
+            <span>→</span>
+          </div>
+        </a>
+
+
+
+        <section class="module-card service-counter-card" id="card-service-counter" aria-label="Contador mensual de servicios">
+          <div class="service-counter-head">
+            <div class="module-card-top">
+              <div class="module-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 20h9" />
+                  <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                </svg>
+              </div>
+              <span class="badge badge-station tabular" id="menu-svc-period-badge">Seguimiento</span>
+            </div>
+           
+          </div>
+
+          <div class="service-counter-list" id="menu-svc-counter-list">
+            <!-- Populated dynamically -->
+          </div>
+
+          <div class="module-card-footer">
+            <span>Total realizado en el mes</span>
+            <strong class="tabular" id="menu-svc-total-badge">0 servicios</strong>
+          </div>
+        </section>
+  
+                <a href="dasboard.html" class="module-card" id="card-dashboard">
+          <div>
+            <div class="module-card-top">
+              <div class="module-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect width="7" height="9" x="3" y="3" rx="1" />
+                  <rect width="7" height="5" x="14" y="3" rx="1" />
+                  <rect width="7" height="9" x="14" y="12" rx="1" />
+                  <rect width="7" height="5" x="3" y="16" rx="1" />
+                </svg>
+              </div>
+              <span class="badge badge-station">Ejecutivo</span>
+            </div>
+            <h2>Dashboard</h2>
+            <p>Panel ejecutivo de ingresos, ventas, apartados, academia, asistencia y movimientos.</p>
+          </div>
+          <div class="module-card-footer">
+            <span>Abrir Dashboard</span>
+            <span>→</span>
+          </div>
+        </a>
+        <a href="ad.html" class="module-card" id="card-admin">
+          <div>
+            <div class="module-card-top">
+              <div class="module-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                  <circle cx="9" cy="7" r="4" />
+                  <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                </svg>
+              </div>
+              <span class="badge badge-station" >Ejecutivo</span>
+            </div><label for="" id="badge-admin-access" style="display: none;"></label>
+            
+            <h2 >Administración</h2>
+            <p>Configuracion general del sistema</p>
+          </div>
+          <div class="module-card-footer">
+            <span id="footer-admin-label">Abrir Administración</span>
+            <span>→</span>
+          </div>
+        </a>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast-container" id="toast-container" aria-live="polite"></div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="js/firebase-config.js"></script>
+  <script src="js/firebase-sync.js"></script>
+  <script src="js/page-state.js"></script>
+  <script src="js/monthly-theme.js"></script>
+  <script src="js/menu.js"></script>
+</body>
+</html>

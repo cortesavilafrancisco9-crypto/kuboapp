@@ -1,0 +1,135 @@
+/* ==========================================================================
+   Total Beauty — Panel de Administración (ad.html)
+   Extiende los tokens y componentes base de pv.css
+   ========================================================================== */
+
+.admin-users-layout {
+  display: grid;
+  grid-template-columns: 360px 1fr;
+  gap: 16px;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.admin-form-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.admin-form-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.password-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.password-input-wrap .form-control {
+  padding-right: 36px;
+}
+
+.password-eye-btn {
+  position: absolute;
+  right: 8px;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  transition: color var(--transition), background var(--transition);
+}
+
+.password-eye-btn:hover {
+  color: var(--text-primary);
+  background: var(--bg-surface-alt);
+}
+
+.password-eye-btn svg {
+  width: 15px;
+  height: 15px;
+}
+
+.admin-info-note {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: #faf6ef;
+  border: 1px solid #e6dac8;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+.sidebar-nav-divider {
+  margin: 10px 10px 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.nav-link-anchor {
+  text-decoration: none;
+}
+
+.badge-danger {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.admin-overview-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  flex: 1;
+  min-height: 260px;
+  overflow: hidden;
+}
+
+.admin-check-tile {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-alt);
+  border: 1px solid var(--border-subtle);
+  cursor: pointer;
+  transition: border-color var(--transition), background var(--transition);
+}
+
+.admin-check-tile:hover {
+  border-color: var(--accent-primary);
+  background: #fcfaf6;
+}
+
+.admin-check-tile input[type='checkbox'] {
+  margin-top: 2px;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent-primary);
+  flex-shrink: 0;
+}
+
+.admin-check-tile strong {
+  display: block;
+  font-size: 12px;
+  color: var(--text-primary);
+}
+
+.admin-check-tile span {
+  display: block;
+  font-size: 11px;
+  color: var(--text-secondary);
+  line-height: 1.35;
+}

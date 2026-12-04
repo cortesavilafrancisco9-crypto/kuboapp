@@ -1,0 +1,4539 @@
+(() => {
+  'use strict';
+  if (window.__TB_WINDOW_BLOCKED) return;
+
+  function getActiveSessionUser() {
+    try {
+      const rawSession = sessionStorage.getItem('tb_active_user');
+      if (!rawSession) return null;
+      const parsed = JSON.parse(rawSession);
+      if (!parsed || !parsed.username) return null;
+
+      const usersRaw = localStorage.getItem('tb_users');
+      const users = usersRaw ? JSON.parse(usersRaw) : [];
+      if (Array.isArray(users) && users.length > 0) {
+        const record = users.find((u) => String(u.username || '').toLowerCase() === String(parsed.username).toLowerCase());
+        if (!record || !record.active) return null;
+        return {
+          username: record.username,
+          name: record.name || record.username,
+          role: record.role || 'Usuario',
+        };
+      }
+      return {
+        username: parsed.username,
+        name: parsed.name || parsed.username,
+        role: parsed.role || 'Usuario',
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  const activeUser = getActiveSessionUser();
+  if (!activeUser) {
+    sessionStorage.removeItem('tb_active_user');
+    window.location.replace('index.html');
+    return;
+  }
+
+  const STORAGE_KEYS = {
+    stations: 'tb_pv_stations',
+    services: 'tb_pv_services',
+    sales: 'tb_pv_sales',
+    coupons: 'tb_pv_coupons',
+    apartados: 'tb_pv_apartados',
+    nextFolio: 'tb_pv_next_folio',
+    nextApartadoFolio: 'tb_pv_next_apartado_folio',
+    sidebarCollapsed: 'tb_pv_sidebar_collapsed',
+    cashRegister: 'tb_pv_cash_register',
+    cashHistory: 'tb_pv_cash_history',
+  };
+
+  const APARTADO_GUESTS = [
+    'cortesavilafrancisco9@gmail.com',
+    'dayanagarcia8172@gmail.com',
+    'totalbeautysalondebelleza@gmail.com',
+  ];
+
+  const CONFIG_ACCESS_DIGEST = '94607e41:c8695f3d';
+
+  const TAB_META = {
+    vender: {
+      title: 'Punto de Venta',
+      subtitle: 'Selecciona servicios  y registra la venta.',
+    },
+    apartados: {
+      title: 'Apartados y Citas',
+      subtitle: 'Agenda citas con anticipo, confirma asistencia y registra liquidaciones.',
+    },
+    dia: {
+      title: 'Ventas del Día',
+      subtitle: 'Consulta las operaciones cerradas, montos de venta y totales del salón por día.',
+    },
+    periodos: {
+      title: 'Ventas por Semana, Mes y Año',
+      subtitle: 'Analiza el rendimiento acumulado por periodo y por estación.',
+    },
+    config: {
+      title: 'Configuración del Sistema',
+      subtitle: ' ',
+    },
+  };
+
+  // State (zero test/seed data; loads strictly from localStorage)
+  const state = {
+    activeTab: 'vender',
+    sidebarCollapsed: true,
+    configUnlocked: false,
+    stations: loadJson(STORAGE_KEYS.stations, []),
+    services: loadJson(STORAGE_KEYS.services, []),
+    sales: loadJson(STORAGE_KEYS.sales, []),
+    coupons: loadJson(STORAGE_KEYS.coupons, []),
+    apartados: loadJson(STORAGE_KEYS.apartados, []),
+    nextFolio: loadNumber(STORAGE_KEYS.nextFolio, 1),
+    nextApartadoFolio: loadNumber(STORAGE_KEYS.nextApartadoFolio, 1),
+    cashRegister: loadJsonObject(STORAGE_KEYS.cashRegister, null),
+    cashHistory: loadJson(STORAGE_KEYS.cashHistory, []),
+
+    // Vender view state
+    posStationFilter: 'all',
+    posSearch: '',
+    cart: [],
+    ticketStep: 1,
+    appliedCoupon: null,
+    couponPerformedByUserId: '',
+    couponPerformedByUsername: '',
+    couponPerformedByName: '',
+
+    // Apartados view state
+    apartadoDraftItems: [],
+    apartadoFilter: 'active', // 'active' | 'completed' | 'all'
+    apartadoSearch: '',
+
+    // Daily view state
+    dailyDate: getLocalDateKey(new Date()),
+
+    // Period view state
+    periodMode: 'week', // 'week' | 'month' | 'year'
+    periodWeekRef: getLocalDateKey(new Date()),
+    periodMonthRef: getLocalMonthKey(new Date()),
+    periodYearRef: new Date().getFullYear(),
+  };
+
+  // =========================================================================
+  // Storage & Utilities
+  // =========================================================================
+
+  function loadJson(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) return fallback;
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : fallback;
+    } catch {
+      return fallback;
+    }
+  }
+
+  function loadJsonObject(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) return fallback;
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : fallback;
+    } catch {
+      return fallback;
+    }
+  }
+
+  function loadNumber(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      const num = Number(raw);
+      return Number.isFinite(num) && num >= 1 ? Math.floor(num) : fallback;
+    } catch {
+      return fallback;
+    }
+  }
+
+  function persistUiDraft() {
+    if (!window.TBPageState) return;
+    window.TBPageState.saveDraft('pv_ui', {
+      activeTab: state.activeTab === 'config' ? 'vender' : state.activeTab,
+      posStationFilter: state.posStationFilter,
+      posSearch: state.posSearch,
+      cart: state.cart,
+      ticketStep: state.ticketStep,
+      appliedCoupon: state.appliedCoupon,
+      couponPerformedByUserId: state.couponPerformedByUserId,
+      couponPerformedByUsername: state.couponPerformedByUsername,
+      couponPerformedByName: state.couponPerformedByName,
+      apartadoDraftItems: state.apartadoDraftItems,
+      apartadoFilter: state.apartadoFilter,
+      apartadoSearch: state.apartadoSearch,
+      dailyDate: state.dailyDate,
+      periodMode: state.periodMode,
+      periodWeekRef: state.periodWeekRef,
+      periodMonthRef: state.periodMonthRef,
+      periodYearRef: state.periodYearRef,
+    });
+  }
+
+  function restoreUiDraft() {
+    if (!window.TBPageState) return;
+    const d = window.TBPageState.loadDraft('pv_ui', null);
+    if (!d || typeof d !== 'object') return;
+    if (d.activeTab && TAB_META[d.activeTab] && d.activeTab !== 'config') state.activeTab = d.activeTab;
+    if (d.posStationFilter) state.posStationFilter = d.posStationFilter;
+    if (typeof d.posSearch === 'string') state.posSearch = d.posSearch;
+    if (Array.isArray(d.cart)) state.cart = d.cart;
+    if (Number.isFinite(Number(d.ticketStep))) state.ticketStep = Number(d.ticketStep);
+    if (d.appliedCoupon) state.appliedCoupon = d.appliedCoupon;
+    if (typeof d.couponPerformedByUserId === 'string') state.couponPerformedByUserId = d.couponPerformedByUserId;
+    if (typeof d.couponPerformedByUsername === 'string') state.couponPerformedByUsername = d.couponPerformedByUsername;
+    if (typeof d.couponPerformedByName === 'string') state.couponPerformedByName = d.couponPerformedByName;
+    if (Array.isArray(d.apartadoDraftItems)) state.apartadoDraftItems = d.apartadoDraftItems;
+    if (d.apartadoFilter) state.apartadoFilter = d.apartadoFilter;
+    if (typeof d.apartadoSearch === 'string') state.apartadoSearch = d.apartadoSearch;
+    if (d.dailyDate) state.dailyDate = d.dailyDate;
+    if (d.periodMode) state.periodMode = d.periodMode;
+    if (d.periodWeekRef) state.periodWeekRef = d.periodWeekRef;
+    if (d.periodMonthRef) state.periodMonthRef = d.periodMonthRef;
+    if (Number.isFinite(Number(d.periodYearRef))) state.periodYearRef = Number(d.periodYearRef);
+  }
+
+  function saveState() {
+    localStorage.setItem(STORAGE_KEYS.stations, JSON.stringify(state.stations));
+    localStorage.setItem(STORAGE_KEYS.services, JSON.stringify(state.services));
+    localStorage.setItem(STORAGE_KEYS.sales, JSON.stringify(state.sales));
+    localStorage.setItem(STORAGE_KEYS.coupons, JSON.stringify(state.coupons));
+    localStorage.setItem(STORAGE_KEYS.apartados, JSON.stringify(state.apartados));
+    localStorage.setItem(STORAGE_KEYS.nextFolio, String(state.nextFolio));
+    localStorage.setItem(STORAGE_KEYS.nextApartadoFolio, String(state.nextApartadoFolio));
+    persistUiDraft();
+  }
+
+  function generateId(prefix) {
+    return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+  }
+
+  function escapeHtml(value) {
+    return String(value ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  const currencyFormatter = new Intl.NumberFormat('es-MX', {
+    style: 'currency',
+    currency: 'MXN',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+
+  function formatMoney(amount) {
+    const num = Number(amount);
+    return currencyFormatter.format(Number.isFinite(num) ? num : 0);
+  }
+
+  function getLocalDateKey(date) {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
+  function getLocalMonthKey(date) {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    return `${y}-${m}`;
+  }
+
+  function parseLocalDate(dateKey) {
+    const [y, m, d] = String(dateKey).split('-').map(Number);
+    return new Date(y, (m || 1) - 1, d || 1);
+  }
+
+  function formatReadableDate(dateKey) {
+    if (!dateKey) return '—';
+    const d = parseLocalDate(dateKey);
+    return d.toLocaleDateString('es-MX', {
+      weekday: 'long',
+      day: '2-digit',
+      month: 'long',
+      year: 'numeric',
+    });
+  }
+
+  function formatShortDate(date) {
+    return date.toLocaleDateString('es-MX', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    });
+  }
+
+  function formatTime(isoString) {
+    const d = new Date(isoString);
+    return d.toLocaleTimeString('es-MX', {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  }
+
+  function formatFolio(folio) {
+    return `#${String(folio).padStart(4, '0')}`;
+  }
+
+  function getStationName(stationId) {
+    if (!stationId) return 'Sin estación';
+    const found = state.stations.find((s) => s.id === stationId);
+    return found ? found.name : 'Sin estación';
+  }
+
+  // =========================================================================
+  // Toast & Modal Helpers
+  // =========================================================================
+
+  function showToast(message, type = 'info', duration = 3200) {
+    const container = document.getElementById('toast-container');
+    const toast = document.createElement('div');
+    toast.className = `toast ${type}`;
+    toast.textContent = message;
+    container.appendChild(toast);
+
+    setTimeout(() => {
+      toast.style.opacity = '0';
+      toast.style.transform = 'translateX(16px)';
+      toast.style.transition = 'all 180ms ease';
+      setTimeout(() => toast.remove(), 200);
+    }, duration);
+  }
+
+  const modalEl = document.getElementById('app-modal');
+  const modalTitleEl = document.getElementById('modal-title');
+  const modalBodyEl = document.getElementById('modal-body');
+  const modalFooterEl = document.getElementById('modal-footer');
+
+  function openModal({ title, bodyHtml, buttons = [] }) {
+    modalTitleEl.textContent = title;
+    modalBodyEl.innerHTML = bodyHtml;
+    modalFooterEl.innerHTML = '';
+
+    buttons.forEach((btnConfig) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = btnConfig.className || 'btn btn-secondary';
+      btn.textContent = btnConfig.label;
+      btn.addEventListener('click', () => {
+        if (btnConfig.onClick) btnConfig.onClick();
+        if (btnConfig.closeOnClick !== false) closeModal();
+      });
+      modalFooterEl.appendChild(btn);
+    });
+
+    modalEl.classList.add('open');
+  }
+
+  function closeModal() {
+    modalEl.classList.remove('open');
+  }
+
+  document.getElementById('modal-close-x').addEventListener('click', closeModal);
+  modalEl.addEventListener('click', (e) => {
+    if (e.target === modalEl) closeModal();
+  });
+
+  // =========================================================================
+  // Clock & Navigation
+  // =========================================================================
+
+  function updateClock() {
+    const now = new Date();
+    const dateStr = now.toLocaleDateString('es-MX', {
+      weekday: 'short',
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    });
+    const timeStr = now.toLocaleTimeString('es-MX', {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    });
+    document.getElementById('clock-date').textContent = dateStr;
+    document.getElementById('clock-time').textContent = timeStr;
+
+    const openDtEl = document.getElementById('cash-open-datetime');
+    if (openDtEl) {
+      openDtEl.textContent = `${now.toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit', year: 'numeric' })} · ${timeStr}`;
+    }
+  }
+
+  function hashAccessKey(str) {
+    let h1 = 0x811c9dc5;
+    let h2 = 0x9e3779b9;
+    for (let i = 0; i < str.length; i += 1) {
+      const ch = str.charCodeAt(i);
+      h1 ^= ch;
+      h1 = Math.imul(h1, 0x01000193);
+      h2 ^= ch + ((h1 >>> 0) & 0xff);
+      h2 = Math.imul(h2, 0x85ebca6b);
+    }
+    return `${(h1 >>> 0).toString(16).padStart(8, '0')}:${(h2 >>> 0).toString(16).padStart(8, '0')}`;
+  }
+
+  function verifyConfigKey(rawInput) {
+    return hashAccessKey(String(rawInput || '').trim()) === CONFIG_ACCESS_DIGEST;
+  }
+
+  function promptConfigAccess() {
+    openModal({
+      title: 'Acceso a Configuración',
+      bodyHtml: `
+        <p style="font-size:12.5px; color:var(--text-secondary);">Esta sección está protegida. Ingresa la clave para continuar.</p>
+        <div class="form-group">
+          <label class="form-label" for="config-access-key-input">Clave de acceso</label>
+          <input type="password" class="form-control tabular" id="config-access-key-input" placeholder="Ingresa la clave" autocomplete="off" />
+        </div>
+      `,
+      buttons: [
+        { label: 'Cancelar', className: 'btn btn-secondary' },
+        {
+          label: 'Acceder',
+          className: 'btn btn-primary',
+          closeOnClick: false,
+          onClick: () => {
+            const input = document.getElementById('config-access-key-input');
+            if (!input) return;
+            if (verifyConfigKey(input.value)) {
+              state.configUnlocked = true;
+              closeModal();
+              switchTab('config');
+              showToast('Acceso concedido a Configuración.', 'success');
+            } else {
+              input.value = '';
+              input.focus();
+              showToast('Clave incorrecta.', 'error');
+            }
+          },
+        },
+      ],
+    });
+
+    const input = document.getElementById('config-access-key-input');
+    if (input) {
+      setTimeout(() => input.focus(), 40);
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          const confirmBtn = modalFooterEl.querySelector('.btn-primary');
+          if (confirmBtn) confirmBtn.click();
+        }
+      });
+    }
+  }
+
+  function switchTab(tabName) {
+    if (!TAB_META[tabName]) return;
+    if (tabName === 'config' && !state.configUnlocked) {
+      promptConfigAccess();
+      return;
+    }
+    state.activeTab = tabName;
+
+    document.querySelectorAll('.nav-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.tab === tabName);
+    });
+
+    document.querySelectorAll('.tab-panel').forEach((panel) => {
+      panel.classList.toggle('active', panel.id === `tab-${tabName}`);
+    });
+
+    document.getElementById('topbar-title').textContent = TAB_META[tabName].title;
+    document.getElementById('topbar-subtitle').textContent = TAB_META[tabName].subtitle;
+
+    persistUiDraft();
+    renderActiveTab();
+  }
+
+  function updateSidebarStats() {
+    const todayKey = getLocalDateKey(new Date());
+    const todayCount = state.sales.filter((s) => s.dateKey === todayKey).length;
+    const activeApartados = state.apartados.filter((a) => a.status !== 'completed').length;
+
+    document.getElementById('sidebar-stations-count').textContent = String(state.stations.length);
+    document.getElementById('sidebar-services-count').textContent = String(state.services.length);
+    document.getElementById('sidebar-apartados-count').textContent = String(activeApartados);
+    document.getElementById('sidebar-today-count').textContent = String(todayCount);
+  }
+
+  function renderAll() {
+    updateSidebarStats();
+    renderPosView();
+    renderApartadosView();
+    renderDailyView();
+    renderPeriodsView();
+    renderConfigView();
+  }
+
+  function renderActiveTab() {
+    updateSidebarStats();
+    if (state.activeTab === 'vender') renderPosView();
+    if (state.activeTab === 'apartados') renderApartadosView();
+    if (state.activeTab === 'dia') renderDailyView();
+    if (state.activeTab === 'periodos') renderPeriodsView();
+    if (state.activeTab === 'config') renderConfigView();
+  }
+
+  // =========================================================================
+  // TAB 1: VENDER (POS)
+  // =========================================================================
+
+  function renderPosView() {
+    renderPosStationFilters();
+    renderPosServicesGrid();
+    renderTicket();
+  }
+
+  function renderPosStationFilters() {
+    const container = document.getElementById('pos-station-filters');
+    if (state.posStationFilter !== 'all' && !state.stations.some((s) => s.id === state.posStationFilter)) {
+      state.posStationFilter = 'all';
+    }
+
+    const pills = [
+      `<button type="button" class="pill-btn ${state.posStationFilter === 'all' ? 'active' : ''}" data-station="all">Todas</button>`,
+      ...state.stations.map(
+        (station) =>
+          `<button type="button" class="pill-btn ${state.posStationFilter === station.id ? 'active' : ''}" data-station="${escapeHtml(station.id)}">${escapeHtml(station.name)}</button>`
+      ),
+    ];
+    container.innerHTML = pills.join('');
+  }
+
+  function renderPosServicesGrid() {
+    const container = document.getElementById('pos-services-container');
+
+    if (state.stations.length === 0 || state.services.length === 0) {
+      const missingStations = state.stations.length === 0;
+      container.innerHTML = `
+        <div class="empty-state" style="height: 100%;">
+          <div class="empty-state-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 20h9" />
+              <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+            </svg>
+          </div>
+          <h3>${missingStations ? 'Aún no hay estaciones configuradas' : 'Aún no hay servicios registrados'}</h3>
+          <p>${
+            missingStations
+              ? 'Para comenzar a vender, primero registra tus estaciones y agrega los servicios con su precio de venta y precio del salón.'
+              : 'Ya tienes estaciones creadas. Ahora agrega servicios en Configuración para poder cobrarlos aquí.'
+          }</p>
+          <button type="button" class="btn btn-primary" id="btn-go-config-from-pos">Ir a Configuración</button>
+        </div>
+      `;
+      const goBtn = document.getElementById('btn-go-config-from-pos');
+      if (goBtn) goBtn.addEventListener('click', () => switchTab('config'));
+      return;
+    }
+
+    const query = state.posSearch.trim().toLowerCase();
+    const filtered = state.services.filter((service) => {
+      const matchesStation =
+        state.posStationFilter === 'all' || service.stationId === state.posStationFilter;
+      const stationName = getStationName(service.stationId).toLowerCase();
+      const matchesQuery =
+        !query ||
+        service.name.toLowerCase().includes(query) ||
+        stationName.includes(query);
+      return matchesStation && matchesQuery;
+    });
+
+    if (filtered.length === 0) {
+      container.innerHTML = `
+        <div class="empty-state">
+          <h3>Sin coincidencias</h3>
+          <p>No se encontraron servicios con los filtros actuales.</p>
+        </div>
+      `;
+      return;
+    }
+
+    container.innerHTML = `
+      <div class="services-grid">
+        ${filtered
+          .map((service) => {
+            const stationName = getStationName(service.stationId);
+            const hasStation = Boolean(service.stationId && state.stations.some((s) => s.id === service.stationId));
+            return `
+              <button type="button" class="service-card" data-add-service="${escapeHtml(service.id)}" ${hasStation ? '' : 'title="Asigna una estación en Configuración"'}>
+                <div class="service-card-top">
+                  <span class="badge ${hasStation ? 'badge-station' : 'badge-neutral'}">${escapeHtml(stationName)}</span>
+                  <div class="service-card-title">${escapeHtml(service.name)}</div>
+                </div>
+                <div class="service-card-prices">
+                  <div class="price-main">
+                    <span>Venta</span>
+                    <strong class="tabular">${formatMoney(service.salePrice)}</strong>
+                  </div>
+                  <div class="price-salon-tag tabular">Salón: ${formatMoney(service.salonPrice)}</div>
+                </div>
+              </button>
+            `;
+          })
+          .join('')}
+      </div>
+    `;
+  }
+
+  function addServiceToCart(serviceId) {
+    if (!isCashRegisterOpen()) {
+      syncCashRegisterLockUi();
+      return;
+    }
+    const service = state.services.find((s) => s.id === serviceId);
+    if (!service) return;
+
+    if (!service.stationId || !state.stations.some((st) => st.id === service.stationId)) {
+      showToast('Este servicio no tiene una estación asignada. Asígnala en Configuración.', 'error');
+      return;
+    }
+
+    const existing = state.cart.find((item) => item.serviceId === serviceId);
+    if (existing) {
+      existing.qty += 1;
+    } else {
+      state.cart.push({
+        serviceId: service.id,
+        name: service.name,
+        stationId: service.stationId,
+        stationName: getStationName(service.stationId),
+        originalSalePrice: Number(service.salePrice),
+        salePrice: Number(service.salePrice),
+        salonPrice: Number(service.salonPrice),
+        priceModified: false,
+        discountReason: '',
+        performedByUserId: '',
+        performedByUsername: '',
+        performedByName: '',
+        qty: 1,
+      });
+    }
+    renderTicket();
+  }
+
+  function openEditTicketPriceModal(serviceId) {
+    const item = state.cart.find((c) => c.serviceId === serviceId);
+    if (!item) return;
+
+    const basePrice = Number.isFinite(item.originalSalePrice) ? item.originalSalePrice : item.salePrice;
+
+    openModal({
+      title: `Modificar Precio · ${item.name}`,
+      bodyHtml: `
+        <div class="confirm-card">
+          <div class="confirm-row">
+            <span>Precio de catálogo</span>
+            <strong class="tabular">${formatMoney(basePrice)} c/u</strong>
+          </div>
+          <div class="confirm-row">
+            <span>Precio actual en ticket</span>
+            <strong class="tabular">${formatMoney(item.salePrice)} c/u (×${item.qty})</strong>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="modal-edit-price-val">Nuevo precio unitario ($)</label>
+          <input type="number" class="form-control tabular" id="modal-edit-price-val" min="0" step="0.01" value="${Number(item.salePrice).toFixed(2)}" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="modal-edit-price-reason">Confirmación / Motivo de modificación</label>
+          <textarea class="form-control" id="modal-edit-price-reason" rows="2" placeholder="Indica el motivo del descuento o ajuste de precio...">${escapeHtml(item.discountReason || '')}</textarea>
+          <span class="field-hint">Este motivo es de control interno y no se mostrará en el ticket del cliente.</span>
+        </div>
+      `,
+      buttons: [
+        { label: 'Cancelar', className: 'btn btn-secondary' },
+        {
+          label: 'Confirmar Cambio',
+          className: 'btn btn-primary',
+          closeOnClick: false,
+          onClick: () => {
+            const valInput = document.getElementById('modal-edit-price-val');
+            const reasonInput = document.getElementById('modal-edit-price-reason');
+            const newPrice = Number(valInput.value);
+            const reason = reasonInput.value.trim();
+
+            if (!Number.isFinite(newPrice) || newPrice < 0) {
+              showToast('Ingresa un precio válido mayor o igual a 0.', 'error');
+              valInput.focus();
+              return;
+            }
+
+            if (newPrice !== basePrice && !reason) {
+              showToast('Debes escribir el motivo de la modificación de precio.', 'error');
+              reasonInput.focus();
+              return;
+            }
+
+            item.originalSalePrice = basePrice;
+            item.salePrice = newPrice;
+            item.priceModified = newPrice !== basePrice;
+            item.discountReason = item.priceModified ? reason : '';
+
+            closeModal();
+            renderTicket();
+            showToast(
+              item.priceModified
+                ? `Precio actualizado a ${formatMoney(newPrice)} c/u.`
+                : 'Precio restablecido al costo original.',
+              'success'
+            );
+          },
+        },
+      ],
+    });
+
+    setTimeout(() => {
+      const input = document.getElementById('modal-edit-price-val');
+      if (input) {
+        input.focus();
+        input.select();
+      }
+    }, 40);
+  }
+
+  function updateCartQty(serviceId, delta) {
+    const idx = state.cart.findIndex((item) => item.serviceId === serviceId);
+    if (idx === -1) return;
+    state.cart[idx].qty += delta;
+    if (state.cart[idx].qty <= 0) {
+      state.cart.splice(idx, 1);
+    }
+    renderTicket();
+  }
+
+  function applySidebarState() {
+    const shell = document.getElementById('app-shell');
+    if (shell) shell.classList.toggle('sidebar-collapsed', state.sidebarCollapsed);
+  }
+
+  function toggleSidebar() {
+    state.sidebarCollapsed = !state.sidebarCollapsed;
+    applySidebarState();
+  }
+
+  function closeSidebar() {
+    if (state.sidebarCollapsed) return;
+    state.sidebarCollapsed = true;
+    applySidebarState();
+  }
+
+  function getVisitsCountForPhone(phoneRaw) {
+    const normalized = normalizeWhatsappNumber(phoneRaw);
+    if (!normalized) return 0;
+    return state.sales.filter((s) => normalizeWhatsappNumber(s.whatsapp) === normalized).length;
+  }
+
+  function generateUniqueCouponCode() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let code = '';
+    do {
+      let suffix = '';
+      for (let i = 0; i < 4; i += 1) {
+        suffix += chars[Math.floor(Math.random() * chars.length)];
+      }
+      code = `CEJAS-${suffix}`;
+    } while (state.coupons.some((c) => c.code.toUpperCase() === code));
+    return code;
+  }
+
+  function getSalonServicePerformers() {
+    const users = loadJson('tb_users', []);
+    return users.filter((u) => u && u.active && u.performsServices === true);
+  }
+
+  function renderStep2Performers() {
+    const container = document.getElementById('step2-performers-box');
+    if (!container) return;
+
+    const performers = getSalonServicePerformers();
+    const totalServicesCount = state.cart.length + (state.appliedCoupon ? 1 : 0);
+
+    if (performers.length === 0) {
+      container.innerHTML = `
+        <div class="performers-step-header">
+          <strong>¿Quién realizó el servicio?</strong>
+          <span class="badge badge-neutral">Opcional</span>
+        </div>
+        <p class="performers-empty-note">
+          Aún no hay usuarias marcadas con <strong>"Realiza servicios de salón"</strong> en Administración (<strong>ad.html</strong>). Puedes continuar o habilitarlas allá.
+        </p>
+      `;
+      return;
+    }
+
+    // Auto-select automatically when exactly 1 active stylist is configured
+    if (performers.length === 1) {
+      const only = performers[0];
+      const onlyName = only.name || only.username;
+      state.cart.forEach((item) => {
+        if (!item.performedByUserId) {
+          item.performedByUserId = only.id;
+          item.performedByUsername = only.username;
+          item.performedByName = onlyName;
+        }
+      });
+      if (state.appliedCoupon && !state.couponPerformedByUserId) {
+        state.couponPerformedByUserId = only.id;
+        state.couponPerformedByUsername = only.username;
+        state.couponPerformedByName = onlyName;
+      }
+    }
+
+    const buildOptions = (selectedId) => [
+      `<option value="">— Seleccionar quién realizó —</option>`,
+      ...performers.map((u) => {
+        const label = escapeHtml(u.name || u.username);
+        const sel = selectedId === u.id ? 'selected' : '';
+        return `<option value="${escapeHtml(u.id)}" ${sel}>${label}</option>`;
+      }),
+    ].join('');
+
+    const applyAllHtml =
+      totalServicesCount > 1
+        ? `
+          <div class="performer-item-row" style="padding-bottom:6px; border-bottom:1px dashed var(--border-subtle);">
+            <label class="performer-item-label" for="step2-apply-all-performer">
+              <span>Asignar la misma persona a todos</span>
+            </label>
+            <select class="form-control" id="step2-apply-all-performer">
+              ${buildOptions('')}
+            </select>
+          </div>
+        `
+        : '';
+
+    const itemsRowsHtml = state.cart
+      .map(
+        (item) => `
+          <div class="performer-item-row">
+            <label class="performer-item-label">
+              <span>${item.qty} ${escapeHtml(item.name)}</span>
+              <span class="badge badge-station">${escapeHtml(item.stationName)}</span>
+            </label>
+            <select class="form-control" data-item-performer="${escapeHtml(item.serviceId)}">
+              ${buildOptions(item.performedByUserId || '')}
+            </select>
+          </div>
+        `
+      )
+      .join('');
+
+    const couponRowHtml = state.appliedCoupon
+      ? `
+        <div class="performer-item-row">
+          <label class="performer-item-label">
+            <span>1× Laminado de cejas (Cupón)</span>
+            <span class="badge badge-success">Cupón</span>
+          </label>
+          <select class="form-control" id="step2-coupon-performer">
+            ${buildOptions(state.couponPerformedByUserId || '')}
+          </select>
+        </div>
+      `
+      : '';
+
+    container.innerHTML = `
+      <div class="performers-step-header">
+        <strong>¿Quién realizó el servicio?</strong>
+        <span class="badge badge-station">${performers.length} disponibles</span>
+      </div>
+      <div class="performers-step-list">
+        ${applyAllHtml}
+        ${itemsRowsHtml}
+        ${couponRowHtml}
+      </div>
+    `;
+  }
+
+  function validateStep2Performers() {
+    const performers = getSalonServicePerformers();
+    if (performers.length === 0) return { ok: true };
+
+    for (const item of state.cart) {
+      if (!item.performedByUserId || !performers.some((p) => p.id === item.performedByUserId)) {
+        return {
+          ok: false,
+          message: `Selecciona quién realizó "${item.name}".`,
+          selector: `[data-item-performer="${item.serviceId}"]`,
+        };
+      }
+    }
+
+    if (
+      state.appliedCoupon &&
+      (!state.couponPerformedByUserId || !performers.some((p) => p.id === state.couponPerformedByUserId))
+    ) {
+      return {
+        ok: false,
+        message: 'Selecciona quién realizó el servicio del cupón.',
+        selector: '#step2-coupon-performer',
+      };
+    }
+
+    return { ok: true };
+  }
+
+  function setTicketStep(step) {
+    const targetStep = Math.max(1, Math.min(3, Number(step) || 1));
+
+    if (targetStep >= 2 && state.cart.length === 0 && !state.appliedCoupon) {
+      showToast('Primero selecciona al menos un servicio o aplica un cupón válido.', 'error');
+      return;
+    }
+
+    if (targetStep === 3) {
+      const clientInput = document.getElementById('sale-client');
+      const whatsappInput = document.getElementById('sale-whatsapp');
+      const clientName = clientInput.value.trim();
+      const normalizedWa = normalizeWhatsappNumber(whatsappInput.value.trim());
+
+      if (!clientName) {
+        showToast('Ingresa el nombre de la clienta (solo el nombre).', 'error');
+        setTicketStep(2);
+        clientInput.focus();
+        return;
+      }
+
+      if (!normalizedWa) {
+        showToast('Ingresa un número de WhatsApp válido (mínimo 10 dígitos).', 'error');
+        setTicketStep(2);
+        whatsappInput.focus();
+        return;
+      }
+
+      const performerCheck = validateStep2Performers();
+      if (!performerCheck.ok) {
+        showToast(performerCheck.message, 'error');
+        setTicketStep(2);
+        const el = document.querySelector(performerCheck.selector);
+        if (el) el.focus();
+        return;
+      }
+    }
+
+    state.ticketStep = targetStep;
+
+    document.querySelectorAll('[data-ticket-step]').forEach((pill) => {
+      const n = Number(pill.dataset.ticketStep);
+      pill.classList.toggle('active', n === targetStep);
+      pill.classList.toggle('done', n < targetStep);
+    });
+
+    [1, 2, 3].forEach((n) => {
+      const panel = document.getElementById(`ticket-step-${n}`);
+      if (panel) panel.classList.toggle('active', n === targetStep);
+    });
+
+    if (targetStep === 2) {
+      updateClientVisitsPreview();
+      renderStep2Performers();
+    }
+    if (targetStep === 3) renderConfirmStep();
+    persistUiDraft();
+  }
+
+  function updateClientVisitsPreview() {
+    const previewEl = document.getElementById('client-visits-preview');
+    const waValue = document.getElementById('sale-whatsapp').value.trim();
+    const normalized = normalizeWhatsappNumber(waValue);
+
+    if (!normalized) {
+      previewEl.className = 'visits-preview-box';
+      previewEl.innerHTML = '<span></span>';
+      return;
+    }
+
+    const prevVisits = getVisitsCountForPhone(waValue);
+    const nextVisit = prevVisits + 1;
+    const isMilestone = nextVisit % 10 === 0;
+    const modProgress = nextVisit % 10 === 0 ? 10 : nextVisit % 10;
+
+    previewEl.className = isMilestone ? 'visits-preview-box milestone' : 'visits-preview-box';
+    previewEl.innerHTML = `
+      <strong>Visitas anteriores: ${prevVisits} · Esta venta será su visita #${nextVisit}</strong>
+      <span>${
+        isMilestone
+          ? '¡Completa 10 visitas hoy! Al confirmar se generará automáticamente su cupón de Laminado de Cejas GRATIS.'
+          : `Progreso: ${modProgress} de 10 visitas para recibir un Laminado de Cejas GRATIS.`
+      }</span>
+    `;
+  }
+
+  function renderCouponFeedback(type, html) {
+    const el = document.getElementById('coupon-feedback');
+    if (!type) {
+      el.className = 'coupon-feedback';
+      el.innerHTML = '';
+      return;
+    }
+    el.className = `coupon-feedback show ${type}`;
+    el.innerHTML = html;
+  }
+
+  function applyCouponCode(rawCode) {
+    const code = String(rawCode || '').trim().toUpperCase();
+    if (!code) {
+      showToast('Escribe el número de cupón para verificarlo.', 'error');
+      return;
+    }
+
+    const coupon = state.coupons.find((c) => c.code.toUpperCase() === code);
+    if (!coupon) {
+      state.appliedCoupon = null;
+      renderCouponFeedback(null, '');
+      renderTicket();
+      showToast(`No se encontró el cupón "${code}".`, 'error', 5000);
+      return;
+    }
+
+    if (coupon.used) {
+      state.appliedCoupon = null;
+      renderCouponFeedback(
+        'invalid',
+        `<span>Cupón deshabilitado: el cupón fue usado el día: <strong>${escapeHtml(coupon.usedDateKey || '—')}</strong> por la clienta: <strong>${escapeHtml(coupon.usedByName || '—')}</strong>.</span>`
+      );
+      renderTicket();
+      return;
+    }
+
+    state.appliedCoupon = coupon;
+    renderCouponFeedback(
+      'valid',
+      `<span>✓ Cupón <strong>${escapeHtml(coupon.code)}</strong> válido: Laminado de cejas gratis ($0.00)</span>
+       <button type="button" class="btn-danger-ghost" id="btn-remove-coupon" style="padding:3px 7px;">Quitar</button>`
+    );
+    const removeBtn = document.getElementById('btn-remove-coupon');
+    if (removeBtn) {
+      removeBtn.addEventListener('click', () => {
+        state.appliedCoupon = null;
+        document.getElementById('coupon-code-input').value = '';
+        renderCouponFeedback(null, '');
+        renderTicket();
+      });
+    }
+    renderTicket();
+    showToast(`Cupón ${coupon.code} aplicado al ticket.`, 'success');
+  }
+
+  function renderConfirmStep() {
+    const container = document.getElementById('confirm-summary-container');
+    const clientName = document.getElementById('sale-client').value.trim();
+    const whatsapp = document.getElementById('sale-whatsapp').value.trim();
+    const paymentMethod = document.getElementById('sale-payment').value || 'Efectivo';
+
+    const nextVisit = getVisitsCountForPhone(whatsapp) + 1;
+    const isMilestone = nextVisit % 10 === 0;
+    const totalSale = state.cart.reduce((sum, item) => sum + item.salePrice * item.qty, 0);
+
+    const itemsHtml = [
+      ...state.cart.map(
+        (item) => `<br>
+          <div class="confirm-row">
+            <span>${item.qty} ${escapeHtml(item.name)}</small></span>
+            <strong class="tabular">${formatMoney(item.salePrice * item.qty)}</strong>
+          </div>
+        `
+      ),
+      ...(state.appliedCoupon
+        ? [
+            `
+          <div class="confirm-row" style="color: var(--success);">
+            <span>1× Laminado de cejas (Cupón ${escapeHtml(state.appliedCoupon.code)}${state.couponPerformedByName ? ` · Atendió: ${escapeHtml(state.couponPerformedByName)}` : ''})</span>
+            <strong class="tabular">$0.00</strong>
+          </div>
+        `,
+          ]
+        : []),
+    ].join('');
+
+    container.innerHTML = `
+      <div class="confirm-card">
+        <div class="confirm-row">
+          <span>Clienta</span>
+          <strong>${escapeHtml(clientName)}</strong>
+        </div>
+        <div class="confirm-row">
+          <span>WhatsApp</span>
+          <strong class="tabular">${escapeHtml(whatsapp)}</strong>
+        </div>
+        <div class="confirm-row">
+          <span>Método de pago</span>
+          <span class="badge badge-neutral">${escapeHtml(paymentMethod)}</span>
+        </div>
+        <div class="confirm-row">
+          <span>Visita registrada</span>
+          <span class="badge ${isMilestone ? 'badge-station' : 'badge-neutral'} tabular">Visita #${nextVisit}</span>
+        </div>
+
+        <div class="confirm-items-list">
+          ${itemsHtml}
+        </div>
+      </div>
+
+      ${
+        isMilestone
+          ? `
+            <div class="visits-preview-box milestone">
+              <strong>¡Visita #${nextVisit} completada!</strong>
+              <span>Al confirmar esta venta se generará su cupón de Laminado de Cejas GRATIS y aparecerá en su ticket.</span>
+            </div>
+          `
+          : ''
+      }
+
+      <div class="ticket-summary">
+        <div class="summary-row total" style="border-top: none; padding-top: 0;">
+          <span>Total Venta</span>
+          <strong class="tabular">${formatMoney(totalSale)}</strong>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderTicket() {
+    const listEl = document.getElementById('ticket-items-list');
+    const countEl = document.getElementById('ticket-items-count');
+    const saleTotalEl = document.getElementById('ticket-sale-total');
+    const nextBtn = document.getElementById('btn-step1-next');
+
+    const totalQty = state.cart.reduce((sum, item) => sum + item.qty, 0) + (state.appliedCoupon ? 1 : 0);
+    const totalSale = state.cart.reduce((sum, item) => sum + item.salePrice * item.qty, 0);
+
+    countEl.textContent = `${totalQty} ${totalQty === 1 ? 'servicio' : 'servicios'}`;
+    saleTotalEl.textContent = formatMoney(totalSale);
+    nextBtn.disabled = state.cart.length === 0 && !state.appliedCoupon;
+
+    if (state.cart.length === 0 && !state.appliedCoupon) {
+      listEl.innerHTML = `
+        <div class="empty-state" style="height: 100%; padding: 22px 16px;">
+          <div class="empty-state-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="8" cy="21" r="1" />
+              <circle cx="19" cy="21" r="1" />
+              <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" />
+            </svg>
+          </div>
+          <h3>Paso 1: Selecciona servicios</h3>
+          <p>Haz clic en los servicios o productos de la izquierda, o ingresa un cupón arriba.</p>
+        </div>
+      `;
+      if (state.ticketStep === 3) renderConfirmStep();
+      return;
+    }
+
+    const couponCardHtml = state.appliedCoupon
+      ? `
+        <div class="ticket-item coupon-ticket-item">
+          <div class="ticket-item-info">
+            <h4 style="color: var(--success);">Laminado de Cejas (Cupón ${escapeHtml(state.appliedCoupon.code)})</h4>
+            <div class="ticket-item-meta">Recompensa por 10 visitas</div>
+          </div>
+          <div class="ticket-item-controls">
+            <span class="ticket-item-subtotal tabular" style="color: var(--success);">$0.00</span>
+            <button type="button" class="btn-danger-ghost" data-remove-ticket-coupon="1" style="padding: 2px 6px; font-size: 11px;">Quitar</button>
+          </div>
+        </div>
+      `
+      : '';
+
+    listEl.innerHTML =
+      couponCardHtml +
+      state.cart
+        .map(
+          (item) => `
+            <div class="ticket-item">
+              <div class="ticket-item-info">
+                <h4>${escapeHtml(item.name)}</h4>
+                <div class="ticket-item-meta">
+                  ${escapeHtml(item.stationName)} · ${formatMoney(item.salePrice)} c/u
+                  ${item.priceModified ? ' · <span style="color:var(--warning); font-weight:600;">Ajustado</span>' : ''}
+                </div>
+              </div>
+              <div class="ticket-item-controls">
+                <button type="button" class="ticket-price-btn tabular ${item.priceModified ? 'modified' : ''}" data-edit-ticket-price="${escapeHtml(item.serviceId)}" title="Toca para modificar precio">${formatMoney(item.salePrice * item.qty)}</button>
+                <div class="qty-stepper">
+                  <button type="button" data-cart-dec="${escapeHtml(item.serviceId)}" aria-label="Disminuir">−</button>
+                  <span class="tabular">${item.qty}</span>
+                  <button type="button" data-cart-inc="${escapeHtml(item.serviceId)}" aria-label="Aumentar">+</button>
+                </div>
+              </div>
+            </div>
+          `
+        )
+        .join('');
+
+    if (state.ticketStep === 3) renderConfirmStep();
+  }
+
+  function normalizeWhatsappNumber(raw) {
+    const digits = String(raw || '').replace(/\D/g, '');
+    if (digits.length < 10) return '';
+    return digits.length === 10 ? `52${digits}` : digits;
+  }
+
+  function buildWhatsappUrl(sale) {
+    const waNumber = normalizeWhatsappNumber(sale.whatsapp);
+    const clientName = sale.client ? ` ${sale.client}` : '';
+    const message = `¡Hola${clientName}! Muchas gracias por tu preferencia en Total Beauty. Recuerda que ahora puedes agendar tus próximas citas directamente aquí en el chat con nuestra IA.`;
+    return `https://wa.me/${waNumber}?text=${encodeURIComponent(message)}`;
+  }
+
+  let currentReceiptSale = null;
+  let currentReceiptBlob = null;
+
+  function renderCustomerReceiptHtml(sale) {
+    const visitNumber = Number(sale.visitNumber) || getVisitsCountForPhone(sale.whatsapp) || 1;
+    const modProgress = visitNumber % 10 === 0 ? 10 : visitNumber % 10;
+    const remainingVisits = 10 - modProgress;
+
+    const itemsRows = [
+      ...sale.items.map(
+        (item) => `
+          <div class="receipt-item-row">
+            <div>
+              <div class="receipt-item-name">${item.qty} ${escapeHtml(item.name)}</div>
+              
+            </div>
+            <div class="receipt-item-amount tabular">${formatMoney(item.salePrice * item.qty)}</div>
+          </div>
+        `
+      ),
+      ...(sale.redeemedCouponCode
+        ? [
+            `
+          <div class="receipt-item-row">
+            <div>
+              <div class="receipt-item-name" style="color:var(--success);">1× Laminado de Cejas (Cupón ${escapeHtml(sale.redeemedCouponCode)})</div>
+              <div class="receipt-item-sub">Recompensa por 10 visitas · Canjeado</div>
+            </div>
+            <div class="receipt-item-amount tabular" style="color:var(--success);">$0.00</div>
+          </div>
+        `,
+          ]
+        : []),
+    ].join('');
+
+    const dotsHtml = Array.from({ length: 10 }, (_, idx) => `<span class="visit-dot ${idx < modProgress ? 'filled' : ''}"></span>`).join('');
+
+    const couponWonHtml = sale.generatedCouponCode
+      ? `
+        <div class="receipt-coupon-won">
+          <span>¡Felicidades! Completaste 10 visitas</span>
+          <strong class="tabular">${escapeHtml(sale.generatedCouponCode)}</strong>
+          <p>Presenta este número de cupón en tu próxima visita para recibir un <strong>Laminado de Cejas GRATIS</strong>.</p>
+        </div>
+      `
+      : '';
+
+    return `
+      <div class="receipt-hero">
+        <div class="receipt-logo-wrap">
+          <img src="imagenes/logo.png" alt="Total Beauty" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-flex';" />
+          <span class="receipt-logo-fallback" style="display:none;">TB</span>
+        </div>
+        <div class="receipt-kicker"></div>
+        <div class="receipt-folio-row tabular">
+          <span>Ticket ${formatFolio(sale.folio)}</span>
+          <span>·</span>
+          <span>${escapeHtml(sale.dateKey)} ${formatTime(sale.timestamp)}</span>
+        </div>
+      </div>
+
+      <div class="receipt-body">
+        <div class="receipt-client-box">
+          <div class="receipt-client-field">
+            <span>Clienta</span>
+            <strong>${escapeHtml(sale.client)}</strong>
+          </div>
+          <div class="receipt-client-field">
+            <span>WhatsApp</span>
+            <strong class="tabular">${escapeHtml(sale.whatsapp)}</strong>
+          </div>
+          <div class="receipt-client-field" style="grid-column: 1 / -1;">
+            <span>Método de Pago</span>
+            <strong>${escapeHtml(sale.paymentMethod)}</strong>
+          </div>
+        </div>
+
+        <div class="receipt-items-list">
+          ${itemsRows}
+        </div>
+
+        <div class="receipt-total-banner">
+          <span>Total:</span>
+          <strong class="tabular">${formatMoney(sale.totalSale)}</strong>
+        </div>
+
+        <div class="receipt-loyalty-card">
+          <div class="receipt-loyalty-top">
+            <strong>Visitas registradas: ${visitNumber}</strong>
+            <span class="badge badge-station tabular">${modProgress} / 10</span>
+          </div>
+          <div class="receipt-visit-dots">${dotsHtml}</div>
+          <div class="receipt-loyalty-msg">
+            ${
+              sale.generatedCouponCode
+                ? '¡Has completado 10 visitas! Tu premio de <strong>Laminado de Cejas GRATIS</strong> está listo.'
+                : `Al completar 10 visitas recibes un <strong>Laminado de Cejas GRATIS</strong> (te ${remainingVisits === 1 ? 'falta 1 visita' : `faltan ${remainingVisits} visitas`}).`
+            }
+          </div>
+        </div>
+
+        ${couponWonHtml}
+
+        <div class="aplazo-promo-card">
+          <div class="aplazo-logo-badge" aria-label="Aplazo">
+            <img src="imagenes/aplazo.png" alt="Aplazo" class="aplazo-img-logo" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" />
+            <span style="display:none; font-weight:800; font-size:14px; color:#53e2b8;">aplazo</span>
+          </div>
+          <div class="aplazo-promo-text">
+            <strong>¡Paga con Aplazo en tu próximo servicio!</strong>  <br>
+            <p>Divide tu compra en quincenas sin tarjeta de crédito de forma rápida y sencilla.</p>
+          </div>
+        </div>
+
+        <div class="receipt-footer-note">
+          ¡Gracias por tu preferencia!
+        </div>
+      </div>
+    `;
+  }
+
+  function loadLogoImage(src) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      const timer = setTimeout(() => resolve(null), 1200);
+      img.onload = () => {
+        clearTimeout(timer);
+        resolve(img);
+      };
+      img.onerror = () => {
+        clearTimeout(timer);
+        resolve(null);
+      };
+      img.src = src;
+    });
+  }
+
+  function drawRoundedRect(ctx, x, y, w, h, r) {
+    const radius = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + radius, y);
+    ctx.arcTo(x + w, y, x + w, y + h, radius);
+    ctx.arcTo(x + w, y + h, x, y + h, radius);
+    ctx.arcTo(x, y + h, x, y, radius);
+    ctx.arcTo(x, y, x + w, y, radius);
+    ctx.closePath();
+  }
+
+  function wrapCanvasText(ctx, text, maxWidth) {
+    const words = String(text || '').split(/\s+/);
+    const lines = [];
+    let current = '';
+    for (const word of words) {
+      const candidate = current ? `${current} ${word}` : word;
+      if (ctx.measureText(candidate).width <= maxWidth) {
+        current = candidate;
+      } else {
+        if (current) lines.push(current);
+        current = word;
+      }
+    }
+    if (current) lines.push(current);
+    return lines.length ? lines : [''];
+  }
+
+  function drawTicketHeroLogo(ctx, cx, heroH, logoImg, kicker, subLine) {
+    const heroGrad = ctx.createLinearGradient(0, 0, cx * 2, heroH);
+    heroGrad.addColorStop(0, '#17131a');
+    heroGrad.addColorStop(1, '#261e2b');
+    ctx.fillStyle = heroGrad;
+    ctx.fillRect(0, 0, cx * 2, heroH);
+
+    ctx.fillStyle = '#b8864b';
+    ctx.fillRect(0, heroH - 3, cx * 2, 3);
+
+    if (logoImg) {
+      const maxLogo = 114;
+      const ratio = Math.min(maxLogo / logoImg.width, maxLogo / logoImg.height);
+      const dw = logoImg.width * ratio;
+      const dh = logoImg.height * ratio;
+      ctx.drawImage(logoImg, cx - dw / 2, 12 + (maxLogo - dh) / 2, dw, dh);
+    } else {
+      ctx.fillStyle = '#b8864b';
+      ctx.font = '700 28px Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('Total Beauty', cx, 68);
+    }
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#b8864b';
+    ctx.font = '700 10px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    ctx.fillText(kicker, cx, 144);
+
+    ctx.fillStyle = 'rgba(255,255,255,0.82)';
+    ctx.font = '500 12px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    ctx.fillText(subLine, cx, 165);
+  }
+
+  function drawAplazoPromoBox(ctx, padX, y, contentW, aplazoBoxH, aplazoImg, headline) {
+    const aplazoGrad = ctx.createLinearGradient(padX, y, padX + contentW, y + aplazoBoxH);
+    aplazoGrad.addColorStop(0, '#101d1b');
+    aplazoGrad.addColorStop(1, '#172a27');
+    drawRoundedRect(ctx, padX, y, contentW, aplazoBoxH, 12);
+    ctx.fillStyle = aplazoGrad;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(83, 226, 184, 0.35)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    const logoBoxW = 104;
+    const logoBoxH = 34;
+    const logoX = padX + 12;
+    const logoY = y + (aplazoBoxH - logoBoxH) / 2;
+
+    if (aplazoImg) {
+      const ratio = Math.min(logoBoxW / aplazoImg.width, logoBoxH / aplazoImg.height);
+      const dw = aplazoImg.width * ratio;
+      const dh = aplazoImg.height * ratio;
+      ctx.drawImage(aplazoImg, logoX + (logoBoxW - dw) / 2, logoY + (logoBoxH - dh) / 2, dw, dh);
+    } else {
+      drawRoundedRect(ctx, logoX, logoY, logoBoxW, logoBoxH, 17);
+      ctx.fillStyle = '#40d0eb';
+      ctx.fill();
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#101d1b';
+      ctx.font = '800 15px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+      ctx.fillText('aplazo', logoX + logoBoxW / 2, logoY + 22);
+    }
+
+    const textX = padX + 128;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#53e2b8';
+    ctx.font = '700 11.5px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    ctx.fillText(headline, textX, y + 29);
+
+    ctx.fillStyle = 'rgba(255,255,255,0.88)';
+    ctx.font = '400 10.5px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    ctx.fillText('Divide tu compra en quincenas sin tarjeta', textX, y + 46);
+    ctx.fillText('de crédito de forma rápida y sencilla.', textX, y + 60);
+  }
+
+  function buildTicketCanvas(sale, logoImg, aplazoImg) {
+    const width = 460;
+    const scale = 2;
+    const padX = 24;
+    const contentW = width - padX * 2;
+
+    const visitNumber = Number(sale.visitNumber) || getVisitsCountForPhone(sale.whatsapp) || 1;
+    const modProgress = visitNumber % 10 === 0 ? 10 : visitNumber % 10;
+    const remainingVisits = 10 - modProgress;
+
+    const measureCanvas = document.createElement('canvas');
+    const mCtx = measureCanvas.getContext('2d');
+    mCtx.font = '600 13.5px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+
+    const displayItems = [
+      ...sale.items.map((item) => ({
+        title: `${item.qty}× ${item.name}`,
+        sub: `${item.stationName} · ${formatMoney(item.salePrice)} c/u`,
+        amount: formatMoney(item.salePrice * item.qty),
+        isReward: false,
+      })),
+      ...(sale.redeemedCouponCode
+        ? [
+            {
+              title: `1× Laminado de Cejas (Cupón ${sale.redeemedCouponCode})`,
+              sub: 'Recompensa por 10 visitas · Canjeado',
+              amount: '$0.00',
+              isReward: true,
+            },
+          ]
+        : []),
+    ];
+
+    const itemLayouts = displayItems.map((entry) => {
+      const titleLines = wrapCanvasText(mCtx, entry.title, contentW - 105);
+      const rowHeight = Math.max(40, titleLines.length * 17 + 22);
+      return { entry, titleLines, rowHeight };
+    });
+
+    const itemsTotalH = itemLayouts.reduce((sum, l) => sum + l.rowHeight + 8, 0);
+    const heroH = 182;
+    const clientBoxH = 104;
+    const totalBoxH = 56;
+    const loyaltyBoxH = 82;
+    const couponWonBoxH = sale.generatedCouponCode ? 92 : 0;
+    const couponGap = sale.generatedCouponCode ? 12 : 0;
+    const aplazoBoxH = 74;
+    const footerH = 44;
+    const totalHeight =
+      heroH +
+      20 +
+      clientBoxH +
+      16 +
+      itemsTotalH +
+      12 +
+      totalBoxH +
+      12 +
+      loyaltyBoxH +
+      couponGap +
+      couponWonBoxH +
+      12 +
+      aplazoBoxH +
+      14 +
+      footerH +
+      18;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = width * scale;
+    canvas.height = totalHeight * scale;
+    const ctx = canvas.getContext('2d');
+    ctx.scale(scale, scale);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, width, totalHeight);
+
+    const cx = width / 2;
+    drawTicketHeroLogo(
+      ctx,
+      cx,
+      heroH,
+      logoImg,
+      'COMPROBANTE DE COMPRA',
+      `Ticket ${formatFolio(sale.folio)}   ·   ${sale.dateKey} ${formatTime(sale.timestamp)}`
+    );
+
+    // Client box
+    let y = heroH + 20;
+    drawRoundedRect(ctx, padX, y, contentW, clientBoxH, 10);
+    ctx.fillStyle = '#fbf9f6';
+    ctx.fill();
+    ctx.strokeStyle = '#ebe4db';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#8c8291';
+    ctx.font = '700 10px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    ctx.fillText('CLIENTA', padX + 14, y + 22);
+    ctx.fillText('WHATSAPP', padX + contentW / 2 + 6, y + 22);
+    ctx.fillText('MÉTODO DE PAGO', padX + 14, y + 66);
+
+    ctx.fillStyle = '#1a161d';
+    ctx.font = '600 13px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    ctx.fillText(String(sale.client || '').slice(0, 24), padX + 14, y + 40);
+    ctx.fillText(String(sale.whatsapp || '').slice(0, 20), padX + contentW / 2 + 6, y + 40);
+    ctx.fillText(String(sale.paymentMethod || ''), padX + 14, y + 84);
+
+    // Items list (Sale price ONLY)
+    y += clientBoxH + 18;
+    itemLayouts.forEach(({ entry, titleLines, rowHeight }, index) => {
+      ctx.textAlign = 'left';
+      ctx.fillStyle = entry.isReward ? '#247a53' : '#1a161d';
+      ctx.font = '600 13.5px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+      titleLines.forEach((line, li) => {
+        ctx.fillText(line, padX, y + 14 + li * 17);
+      });
+
+      const subY = y + 14 + (titleLines.length - 1) * 17 + 16;
+      ctx.fillStyle = '#5e5563';
+      ctx.font = '400 11.5px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+      ctx.fillText(entry.sub, padX, subY);
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = entry.isReward ? '#247a53' : '#1a161d';
+      ctx.font = '700 14px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+      ctx.fillText(entry.amount, width - padX, y + 16);
+
+      if (index < itemLayouts.length - 1) {
+        ctx.save();
+        ctx.setLineDash([4, 4]);
+        ctx.strokeStyle = '#e5ddd3';
+        ctx.beginPath();
+        ctx.moveTo(padX, y + rowHeight);
+        ctx.lineTo(width - padX, y + rowHeight);
+        ctx.stroke();
+        ctx.restore();
+      }
+      y += rowHeight + 8;
+    });
+
+    // Total Sale Banner
+    y += 6;
+    const totalGrad = ctx.createLinearGradient(padX, y, width - padX, y + totalBoxH);
+    totalGrad.addColorStop(0, '#fbf7f1');
+    totalGrad.addColorStop(1, '#f5ecdf');
+    drawRoundedRect(ctx, padX, y, contentW, totalBoxH, 12);
+    ctx.fillStyle = totalGrad;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(184, 134, 75, 0.4)';
+    ctx.stroke();
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#5e5563';
+    ctx.font = '700 12.5px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    ctx.fillText('TOTAL DE VENTA', padX + 16, y + 33);
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#a1723b';
+    ctx.font = '700 22px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    ctx.fillText(formatMoney(sale.totalSale), width - padX - 16, y + 36);
+
+    // Loyalty Visits Card
+    y += totalBoxH + 12;
+    drawRoundedRect(ctx, padX, y, contentW, loyaltyBoxH, 12);
+    ctx.fillStyle = '#faf6ef';
+    ctx.fill();
+    ctx.strokeStyle = '#e4d6c1';
+    ctx.stroke();
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#1a161d';
+    ctx.font = '700 12.5px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    ctx.fillText(`Visitas registradas: ${visitNumber}`, padX + 14, y + 22);
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#8a5e2b';
+    ctx.font = '700 11.5px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    ctx.fillText(`${modProgress} / 10`, width - padX - 14, y + 22);
+
+    // 10-slot progress bar
+    const barGap = 4;
+    const barTotalW = contentW - 28;
+    const slotW = (barTotalW - barGap * 9) / 10;
+    for (let i = 0; i < 10; i += 1) {
+      const sx = padX + 14 + i * (slotW + barGap);
+      drawRoundedRect(ctx, sx, y + 32, slotW, 8, 4);
+      ctx.fillStyle = i < modProgress ? '#b8864b' : '#e6ddd0';
+      ctx.fill();
+    }
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#5e5563';
+    ctx.font = '500 11px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    const loyaltyLine = sale.generatedCouponCode
+      ? '¡Completaste 10 visitas! Recibes un Laminado de Cejas GRATIS.'
+      : `Al completar 10 visitas recibes un Laminado de Cejas GRATIS (te ${remainingVisits === 1 ? 'falta 1' : `faltan ${remainingVisits}`}).`;
+    ctx.fillText(loyaltyLine, padX + 14, y + 61);
+
+    y += loyaltyBoxH;
+
+    // Generated Coupon Box (when reaching 10, 20, 30... visits)
+    if (sale.generatedCouponCode) {
+      y += 12;
+      const cGrad = ctx.createLinearGradient(padX, y, width - padX, y + couponWonBoxH);
+      cGrad.addColorStop(0, '#1b151e');
+      cGrad.addColorStop(1, '#2a2030');
+      drawRoundedRect(ctx, padX, y, contentW, couponWonBoxH, 12);
+      ctx.fillStyle = cGrad;
+      ctx.fill();
+      ctx.strokeStyle = '#c89b54';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#e4bc7d';
+      ctx.font = '700 10px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+      ctx.fillText('¡FELICIDADES! CUPÓN LAMINADO DE CEJAS GRATIS', cx, y + 24);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '700 21px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+      ctx.fillText(sale.generatedCouponCode, cx, y + 52);
+
+      ctx.fillStyle = 'rgba(255,255,255,0.82)';
+      ctx.font = '400 11px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+      ctx.fillText('Preséntalo en tu próxima visita para canjear tu premio.', cx, y + 74);
+
+      y += couponWonBoxH;
+    }
+
+    // Aplazo Promo Card
+    y += 12;
+    drawAplazoPromoBox(ctx, padX, y, contentW, aplazoBoxH, aplazoImg, '¡Paga con Aplazo en tu próximo servicio!');
+
+    // Footer note
+    y += aplazoBoxH + 22;
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#5e5563';
+    ctx.font = '500 11.5px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    ctx.fillText('¡Gracias por tu preferencia! Agenda tu próxima cita', cx, y);
+    ctx.fillText('directamente en WhatsApp con nuestra IA.', cx, y + 16);
+
+    return canvas;
+  }
+
+  function canvasToBlobAsync(canvas) {
+    return new Promise((resolve, reject) => {
+      try {
+        canvas.toBlob((blob) => {
+          if (blob) resolve(blob);
+          else reject(new Error('No se pudo generar la imagen'));
+        }, 'image/png');
+      } catch (err) {
+        reject(err);
+      }
+    });
+  }
+
+  let currentReceiptKind = 'sale'; // 'sale' | 'apartado'
+
+  async function loadReceiptCanvasAssets() {
+    const assets = window.TB_ASSETS || {};
+    const isFileProtocol = window.location.protocol === 'file:';
+
+    if (isFileProtocol && assets.logo && assets.aplazo) {
+      return Promise.all([loadLogoImage(assets.logo), loadLogoImage(assets.aplazo)]);
+    }
+
+    const [fileLogo, fileAplazo] = await Promise.all([
+      loadLogoImage('imagenes/logo.png'),
+      loadLogoImage('imagenes/aplazo.png'),
+    ]);
+
+    const logoImg = fileLogo || (assets.logo ? await loadLogoImage(assets.logo) : null);
+    const aplazoImg = fileAplazo || (assets.aplazo ? await loadLogoImage(assets.aplazo) : null);
+    return [logoImg, aplazoImg];
+  }
+
+  async function renderTicketToCanvasBlob(sale) {
+    const [logoImg, aplazoImg] = await loadReceiptCanvasAssets();
+    try {
+      const canvas = buildTicketCanvas(sale, logoImg, aplazoImg);
+      return await canvasToBlobAsync(canvas);
+    } catch {
+      const assets = window.TB_ASSETS || {};
+      const [safeLogo, safeAplazo] = await Promise.all([
+        assets.logo ? loadLogoImage(assets.logo) : Promise.resolve(null),
+        assets.aplazo ? loadLogoImage(assets.aplazo) : Promise.resolve(null),
+      ]);
+      try {
+        const safeCanvas = buildTicketCanvas(sale, safeLogo, safeAplazo);
+        return await canvasToBlobAsync(safeCanvas);
+      } catch {
+        const cleanCanvas = buildTicketCanvas(sale, null, null);
+        return await canvasToBlobAsync(cleanCanvas);
+      }
+    }
+  }
+
+  async function renderApartadoToCanvasBlob(apartado) {
+    const [logoImg, aplazoImg] = await loadReceiptCanvasAssets();
+    try {
+      const canvas = buildApartadoCanvas(apartado, logoImg, aplazoImg);
+      return await canvasToBlobAsync(canvas);
+    } catch {
+      const assets = window.TB_ASSETS || {};
+      const [safeLogo, safeAplazo] = await Promise.all([
+        assets.logo ? loadLogoImage(assets.logo) : Promise.resolve(null),
+        assets.aplazo ? loadLogoImage(assets.aplazo) : Promise.resolve(null),
+      ]);
+      try {
+        const safeCanvas = buildApartadoCanvas(apartado, safeLogo, safeAplazo);
+        return await canvasToBlobAsync(safeCanvas);
+      } catch {
+        const cleanCanvas = buildApartadoCanvas(apartado, null, null);
+        return await canvasToBlobAsync(cleanCanvas);
+      }
+    }
+  }
+
+  async function getCurrentReceiptBlob() {
+    if (currentReceiptBlob) return currentReceiptBlob;
+    if (!currentReceiptSale) return null;
+    currentReceiptBlob =
+      currentReceiptKind === 'apartado'
+        ? await renderApartadoToCanvasBlob(currentReceiptSale)
+        : await renderTicketToCanvasBlob(currentReceiptSale);
+    return currentReceiptBlob;
+  }
+
+  async function copyBlobToClipboard(blob) {
+    if (!navigator.clipboard || typeof ClipboardItem === 'undefined') {
+      return { ok: false, reason: 'unavailable' };
+    }
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, reason: err?.message || 'denied' };
+    }
+  }
+
+  function openReceiptModal(sale) {
+    currentReceiptKind = 'sale';
+    currentReceiptSale = sale;
+    currentReceiptBlob = null;
+    document.getElementById('ticket-capture-area').innerHTML = renderCustomerReceiptHtml(sale);
+    const calLinks = document.getElementById('receipt-calendar-links');
+    calLinks.style.display = 'none';
+    calLinks.innerHTML = '';
+    const statusEl = document.getElementById('receipt-clipboard-status');
+    statusEl.className = 'receipt-status-pill';
+    statusEl.textContent = 'Generando captura del ticket...';
+    document.getElementById('receipt-modal').classList.add('open');
+  }
+
+  function openApartadoReceiptModal(apartado) {
+    currentReceiptKind = 'apartado';
+    currentReceiptSale = apartado;
+    currentReceiptBlob = null;
+    document.getElementById('ticket-capture-area').innerHTML = renderApartadoReceiptHtml(apartado);
+
+    const calLinks = document.getElementById('receipt-calendar-links');
+    const sorted = [...apartado.items].sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
+    const uniqueSlots = new Set(sorted.map((i) => `${i.date} ${i.time}`));
+
+    const linksHtml = [
+      `<a class="btn btn-secondary btn-sm" href="${escapeHtml(buildGoogleCalendarUrl(apartado))}" target="_blank" rel="noopener">📅 Abrir evento en Google Calendar (3 invitados)</a>`,
+      ...(uniqueSlots.size > 1
+        ? sorted.map(
+            (item) =>
+              `<a class="btn btn-secondary btn-sm" href="${escapeHtml(buildGoogleCalendarUrl(apartado, item))}" target="_blank" rel="noopener">📅 ${escapeHtml(item.name)} (${escapeHtml(item.date)} ${escapeHtml(item.time)})</a>`
+          )
+        : []),
+    ].join('');
+
+    calLinks.innerHTML = linksHtml;
+    calLinks.style.display = 'flex';
+
+    const statusEl = document.getElementById('receipt-clipboard-status');
+    statusEl.className = 'receipt-status-pill';
+    statusEl.textContent = 'Generando captura del ticket de cita...';
+    document.getElementById('receipt-modal').classList.add('open');
+  }
+
+  function closeReceiptModal() {
+    document.getElementById('receipt-modal').classList.remove('open');
+  }
+
+  async function completeSale() {
+    if (!isCashRegisterOpen()) {
+      syncCashRegisterLockUi();
+      return;
+    }
+    if (state.cart.length === 0 && !state.appliedCoupon) return;
+
+    const clientInput = document.getElementById('sale-client');
+    const whatsappInput = document.getElementById('sale-whatsapp');
+    const paymentSelect = document.getElementById('sale-payment');
+
+    const clientName = clientInput.value.trim();
+    const rawWhatsapp = whatsappInput.value.trim();
+    const normalizedWa = normalizeWhatsappNumber(rawWhatsapp);
+
+    if (!clientName) {
+      showToast('Ingresa el nombre de la clienta (solo el nombre).', 'error');
+      setTicketStep(2);
+      clientInput.focus();
+      return;
+    }
+
+    if (!normalizedWa) {
+      showToast('Ingresa un número de WhatsApp válido (mínimo 10 dígitos).', 'error');
+      setTicketStep(2);
+      whatsappInput.focus();
+      return;
+    }
+
+    const performerCheck = validateStep2Performers();
+    if (!performerCheck.ok) {
+      showToast(performerCheck.message, 'error');
+      setTicketStep(2);
+      const el = document.querySelector(performerCheck.selector);
+      if (el) el.focus();
+      return;
+    }
+
+    const now = new Date();
+    const dateKey = getLocalDateKey(now);
+    const totalSale = state.cart.reduce((sum, item) => sum + item.salePrice * item.qty, 0);
+    const totalSalon = state.cart.reduce((sum, item) => sum + item.salonPrice * item.qty, 0);
+
+    // Count total visits by this phone number (including current sale)
+    const visitNumber = getVisitsCountForPhone(rawWhatsapp) + 1;
+
+    // Redeem coupon if applied in Step 1
+    let redeemedCouponCode = null;
+    if (state.appliedCoupon) {
+      const targetCoupon = state.coupons.find((c) => c.code === state.appliedCoupon.code && !c.used);
+      if (targetCoupon) {
+        targetCoupon.used = true;
+        targetCoupon.usedAt = now.toISOString();
+        targetCoupon.usedDateKey = dateKey;
+        targetCoupon.usedByName = clientName;
+        redeemedCouponCode = targetCoupon.code;
+      }
+    }
+
+    // Generate a new 10-visit coupon when reaching 10, 20, 30... visits
+    let generatedCouponCode = null;
+    if (visitNumber > 0 && visitNumber % 10 === 0) {
+      const newCoupon = {
+        code: generateUniqueCouponCode(),
+        phoneNormalized: normalizedWa,
+        clientName,
+        reward: 'Laminado de cejas gratis',
+        createdAt: now.toISOString(),
+        createdDateKey: dateKey,
+        visitNumber,
+        used: false,
+        usedAt: null,
+        usedDateKey: null,
+        usedByName: null,
+      };
+      state.coupons.unshift(newCoupon);
+      generatedCouponCode = newCoupon.code;
+    }
+
+    const newSale = {
+      id: generateId('sale'),
+      folio: state.nextFolio,
+      timestamp: now.toISOString(),
+      dateKey,
+      client: clientName,
+      whatsapp: rawWhatsapp,
+      paymentMethod: paymentSelect.value || 'Efectivo',
+      items: state.cart.map((item) => ({ ...item })),
+      totalSale,
+      totalSalon,
+      visitNumber,
+      redeemedCouponCode,
+      couponPerformedByUserId: redeemedCouponCode ? state.couponPerformedByUserId : '',
+      couponPerformedByUsername: redeemedCouponCode ? state.couponPerformedByUsername : '',
+      couponPerformedByName: redeemedCouponCode ? state.couponPerformedByName : '',
+      generatedCouponCode,
+    };
+
+    state.sales.unshift(newSale);
+    state.nextFolio += 1;
+    state.cart = [];
+    state.appliedCoupon = null;
+    state.couponPerformedByUserId = '';
+    state.couponPerformedByUsername = '';
+    state.couponPerformedByName = '';
+    clientInput.value = '';
+    whatsappInput.value = '';
+    document.getElementById('coupon-code-input').value = '';
+    renderCouponFeedback(null, '');
+    saveState();
+    if (window.TBPageState) window.TBPageState.saveAllInputs();
+
+    updateSidebarStats();
+    renderTicket();
+    setTicketStep(1);
+    openReceiptModal(newSale);
+    showToast(`Venta ${formatFolio(newSale.folio)} registrada por ${formatMoney(newSale.totalSale)}`, 'success');
+
+    // Capture ONLY the ticket as PNG & copy to clipboard BEFORE opening WhatsApp
+    const statusEl = document.getElementById('receipt-clipboard-status');
+    try {
+      const blob = await renderTicketToCanvasBlob(newSale);
+      currentReceiptBlob = blob;
+      const copyRes = await copyBlobToClipboard(blob);
+      if (copyRes.ok) {
+        statusEl.className = 'receipt-status-pill';
+        statusEl.textContent = '✓ Captura del ticket copiada. En WhatsApp solo presiona Ctrl+V (Pegar) y envía.';
+      } else {
+        statusEl.className = 'receipt-status-pill warning';
+        statusEl.textContent = 'No se pudo copiar automáticamente al portapapeles. Usa "Copiar Imagen" o "Descargar PNG".';
+      }
+    } catch {
+      statusEl.className = 'receipt-status-pill warning';
+      statusEl.textContent = 'No se pudo generar la captura automática.';
+    }
+
+    // Open direct WhatsApp chat with thank-you + AI scheduling text
+    const waUrl = buildWhatsappUrl(newSale);
+    const waWin = window.open(waUrl, '_blank', 'noopener');
+    if (!waWin) {
+      showToast('El navegador bloqueó la ventana de WhatsApp. Haz clic en "Abrir WhatsApp" en el ticket.', 'info');
+    }
+  }
+
+  // =========================================================================
+  // TAB 2: APARTADOS Y CITAS (Google Calendar + Abonos + Venta del Día)
+  // =========================================================================
+
+  function formatApartadoFolio(folio) {
+    return `APT-${String(folio).padStart(4, '0')}`;
+  }
+
+  function toCompactGcalDateTime(dateStr, timeStr) {
+    const cleanDate = String(dateStr || '').replace(/-/g, '');
+    const [hh = '10', mm = '00'] = String(timeStr || '10:00').split(':');
+    return `${cleanDate}T${hh.padStart(2, '0')}${mm.padStart(2, '0')}00`;
+  }
+
+  function addMinutesToDateTime(dateStr, timeStr, minutesToAdd) {
+    const base = parseLocalDate(dateStr);
+    const [hh = 10, mm = 0] = String(timeStr || '10:00').split(':').map(Number);
+    base.setHours(hh || 0, (mm || 0) + minutesToAdd, 0, 0);
+    const y = base.getFullYear();
+    const m = String(base.getMonth() + 1).padStart(2, '0');
+    const d = String(base.getDate()).padStart(2, '0');
+    const outH = String(base.getHours()).padStart(2, '0');
+    const outM = String(base.getMinutes()).padStart(2, '0');
+    return `${y}${m}${d}T${outH}${outM}00`;
+  }
+
+  function buildGoogleCalendarUrl(apartado, specificItem = null) {
+    const sorted = [...apartado.items].sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
+    const first = specificItem || sorted[0];
+    const lastSameDay = sorted.filter((i) => i.date === first.date).slice(-1)[0] || first;
+
+    const startCompact = toCompactGcalDateTime(first.date, first.time);
+    const endCompact = specificItem
+      ? addMinutesToDateTime(first.date, first.time, 60)
+      : addMinutesToDateTime(lastSameDay.date, lastSameDay.time, 60);
+
+    const servicesLines = sorted
+      .map((i) => `• ${i.name} (${i.stationName}) — Día: ${i.date} · Hora: ${i.time} — ${formatMoney(i.salePrice)}`)
+      .join('\n');
+
+    const title = specificItem
+      ? `Cita Total Beauty: ${apartado.client} · ${specificItem.name}`
+      : `Cita Total Beauty: ${apartado.client} (${formatApartadoFolio(apartado.folio)})`;
+
+    const details = [
+      `Clienta: ${apartado.client}`,
+      `Teléfono / WhatsApp: ${apartado.phone}`,
+      `Folio: ${formatApartadoFolio(apartado.folio)}`,
+      '',
+      'Servicios agendados:',
+      servicesLines,
+      '',
+      `Total servicios: ${formatMoney(apartado.totalSale)}`,
+      `Anticipo: ${formatMoney(apartado.deposit)}`,
+      `Resta por pagar el día de la cita: ${formatMoney(apartado.remaining)}`,
+    ].join('\n');
+
+    const params = new URLSearchParams({
+      action: 'TEMPLATE',
+      text: title,
+      dates: `${startCompact}/${endCompact}`,
+      ctz: 'America/Mexico_City',
+      details,
+    });
+    APARTADO_GUESTS.forEach((email) => params.append('add', email));
+    return `https://calendar.google.com/calendar/render?${params.toString()}`;
+  }
+
+  function buildApartadoWhatsappUrl(apartado) {
+    const waNumber = normalizeWhatsappNumber(apartado.phone);
+    const sorted = [...apartado.items].sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
+    const first = sorted[0];
+    const fechaTexto = first ? formatReadableDate(first.date) : 'la fecha acordada';
+    const horaTexto = first ? first.time : '';
+    const serviciosDetalle = sorted
+      .map((i) => `${i.name} (${i.date} a las ${i.time})`)
+      .join(', ');
+
+    const message = `¡Hola ${apartado.client}! Tu cita en Total Beauty se agendó para el día ${fechaTexto}${horaTexto ? ` a las ${horaTexto}` : ''} (${serviciosDetalle}). Tu anticipo fue de ${formatMoney(apartado.paidTotal)} y resta por pagar ${formatMoney(apartado.remaining)} el día de tu cita. Te compartimos tu ticket.`;
+    return `https://wa.me/${waNumber}?text=${encodeURIComponent(message)}`;
+  }
+
+  function renderApartadoReceiptHtml(apartado) {
+    const sorted = [...apartado.items].sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
+    const itemsHtml = sorted
+      .map(
+        (item) => `
+          <div class="receipt-item-row">
+            <div>
+              <div class="receipt-item-name">${escapeHtml(item.name)}</div>
+              <div class="receipt-item-sub">${escapeHtml(item.stationName)} · Día: <strong>${escapeHtml(item.date)}</strong> · Hora: <strong>${escapeHtml(item.time)}</strong></div>
+            </div>
+            <div class="receipt-item-amount tabular">${formatMoney(item.salePrice)}</div>
+          </div>
+        `
+      )
+      .join('');
+
+    return `
+      <div class="receipt-hero">
+        <div class="receipt-logo-wrap">
+          <img src="imagenes/logo.png" alt="Total Beauty" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-flex';" />
+          <span class="receipt-logo-fallback" style="display:none;">TB</span>
+        </div>
+        <div class="receipt-kicker">Cita Agendada Exitosamente</div>
+        <div class="receipt-folio-row tabular">
+          <span>Apartado ${formatApartadoFolio(apartado.folio)}</span>
+          <span>·</span>
+          <span>${escapeHtml(apartado.createdDateKey)}</span>
+        </div>
+      </div>
+
+      <div class="receipt-body">
+        <div class="receipt-client-box">
+          <div class="receipt-client-field">
+            <span>Clienta</span>
+            <strong>${escapeHtml(apartado.client)}</strong>
+          </div>
+          <div class="receipt-client-field">
+            <span>Teléfono</span>
+            <strong class="tabular">${escapeHtml(apartado.phone)}</strong>
+          </div>
+          <div class="receipt-client-field" style="grid-column: 1 / -1;">
+            <span>Estado de Cita</span>
+            <strong style="color: var(--success);">Confirmada y Agendada</strong>
+          </div>
+        </div>
+
+        <div class="receipt-items-list">
+          ${itemsHtml}
+        </div>
+
+        <div class="ticket-summary">
+          <div class="summary-row">
+            <span>Total de Servicios</span>
+            <strong class="tabular">${formatMoney(apartado.totalSale)}</strong>
+          </div>
+          <div class="summary-row">
+            <span>Anticipo / Abonado</span>
+            <strong class="tabular" style="color: var(--success);">${formatMoney(apartado.paidTotal)}</strong>
+          </div>
+        </div>
+
+        <div class="receipt-total-banner">
+          <span>Resta el día de tu cita</span>
+          <strong class="tabular">${formatMoney(apartado.remaining)}</strong>
+        </div>
+
+        <div class="aplazo-promo-card">
+          <div class="aplazo-logo-badge" aria-label="Aplazo">
+            <img src="imagenes/aplazo.png" alt="Aplazo" class="aplazo-img-logo" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" />
+            <span style="display:none; font-weight:800; font-size:14px; color:#53e2b8;">aplazo</span>
+          </div>
+          <div class="aplazo-promo-text">
+            <strong>¡Liquida con Aplazo el día de tu cita!</strong>
+            <p>Divide tu pago en quincenas sin tarjeta de crédito de forma rápida y sencilla.</p>
+          </div>
+        </div>
+
+        <div class="receipt-footer-note">
+          ¡Te esperamos en Total Beauty! Cualquier cambio escríbenos por WhatsApp.
+        </div>
+      </div>
+    `;
+  }
+
+  function buildApartadoCanvas(apartado, logoImg, aplazoImg) {
+    const width = 460;
+    const scale = 2;
+    const padX = 24;
+    const contentW = width - padX * 2;
+    const sorted = [...apartado.items].sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
+
+    const measureCanvas = document.createElement('canvas');
+    const mCtx = measureCanvas.getContext('2d');
+    mCtx.font = '600 13.5px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+
+    const itemLayouts = sorted.map((item) => {
+      const titleLines = wrapCanvasText(mCtx, item.name, contentW - 105);
+      const rowHeight = Math.max(42, titleLines.length * 17 + 24);
+      return { item, titleLines, rowHeight };
+    });
+
+    const itemsTotalH = itemLayouts.reduce((sum, l) => sum + l.rowHeight + 8, 0);
+    const heroH = 182;
+    const clientBoxH = 104;
+    const summaryBoxH = 62;
+    const remainingBoxH = 56;
+    const aplazoBoxH = 74;
+    const footerH = 40;
+    const totalHeight =
+      heroH + 20 + clientBoxH + 16 + itemsTotalH + 12 + summaryBoxH + 10 + remainingBoxH + 14 + aplazoBoxH + 14 + footerH + 18;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = width * scale;
+    canvas.height = totalHeight * scale;
+    const ctx = canvas.getContext('2d');
+    ctx.scale(scale, scale);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, width, totalHeight);
+
+    const cx = width / 2;
+    drawTicketHeroLogo(
+      ctx,
+      cx,
+      heroH,
+      logoImg,
+      'CITA AGENDADA EXITOSAMENTE',
+      `Apartado ${formatApartadoFolio(apartado.folio)}   ·   ${apartado.createdDateKey}`
+    );
+
+    let y = heroH + 20;
+    drawRoundedRect(ctx, padX, y, contentW, clientBoxH, 10);
+    ctx.fillStyle = '#fbf9f6';
+    ctx.fill();
+    ctx.strokeStyle = '#ebe4db';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#8c8291';
+    ctx.font = '700 10px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    ctx.fillText('CLIENTA', padX + 14, y + 22);
+    ctx.fillText('TELÉFONO', padX + contentW / 2 + 6, y + 22);
+    ctx.fillText('ESTADO DE CITA', padX + 14, y + 66);
+
+    ctx.fillStyle = '#1a161d';
+    ctx.font = '600 13px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    ctx.fillText(String(apartado.client || '').slice(0, 24), padX + 14, y + 40);
+    ctx.fillText(String(apartado.phone || '').slice(0, 20), padX + contentW / 2 + 6, y + 40);
+    ctx.fillStyle = '#247a53';
+    ctx.fillText('Confirmada y Agendada', padX + 14, y + 84);
+
+    y += clientBoxH + 18;
+    itemLayouts.forEach(({ item, titleLines, rowHeight }, index) => {
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#1a161d';
+      ctx.font = '600 13.5px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+      titleLines.forEach((line, li) => {
+        ctx.fillText(line, padX, y + 14 + li * 17);
+      });
+
+      const subY = y + 14 + (titleLines.length - 1) * 17 + 16;
+      ctx.fillStyle = '#5e5563';
+      ctx.font = '400 11.5px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+      ctx.fillText(`${item.stationName} · Día: ${item.date} · Hora: ${item.time}`, padX, subY);
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#1a161d';
+      ctx.font = '700 14px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+      ctx.fillText(formatMoney(item.salePrice), width - padX, y + 16);
+
+      if (index < itemLayouts.length - 1) {
+        ctx.save();
+        ctx.setLineDash([4, 4]);
+        ctx.strokeStyle = '#e5ddd3';
+        ctx.beginPath();
+        ctx.moveTo(padX, y + rowHeight);
+        ctx.lineTo(width - padX, y + rowHeight);
+        ctx.stroke();
+        ctx.restore();
+      }
+      y += rowHeight + 8;
+    });
+
+    y += 6;
+    drawRoundedRect(ctx, padX, y, contentW, summaryBoxH, 10);
+    ctx.fillStyle = '#fbf9f6';
+    ctx.fill();
+    ctx.strokeStyle = '#ebe4db';
+    ctx.stroke();
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#5e5563';
+    ctx.font = '600 12px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    ctx.fillText('Total de Servicios', padX + 14, y + 24);
+    ctx.fillText('Anticipo / Abonado', padX + 14, y + 46);
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#1a161d';
+    ctx.font = '700 13px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    ctx.fillText(formatMoney(apartado.totalSale), width - padX - 14, y + 24);
+    ctx.fillStyle = '#247a53';
+    ctx.fillText(formatMoney(apartado.paidTotal), width - padX - 14, y + 46);
+
+    y += summaryBoxH + 10;
+    const remGrad = ctx.createLinearGradient(padX, y, width - padX, y + remainingBoxH);
+    remGrad.addColorStop(0, '#fbf7f1');
+    remGrad.addColorStop(1, '#f5ecdf');
+    drawRoundedRect(ctx, padX, y, contentW, remainingBoxH, 12);
+    ctx.fillStyle = remGrad;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(184, 134, 75, 0.4)';
+    ctx.stroke();
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#5e5563';
+    ctx.font = '700 12px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    ctx.fillText('RESTA EL DÍA DE TU CITA', padX + 16, y + 33);
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#a1723b';
+    ctx.font = '700 21px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    ctx.fillText(formatMoney(apartado.remaining), width - padX - 16, y + 36);
+
+    y += remainingBoxH + 14;
+    drawAplazoPromoBox(ctx, padX, y, contentW, aplazoBoxH, aplazoImg, '¡Liquida con Aplazo el día de tu cita!');
+
+    y += aplazoBoxH + 22;
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#5e5563';
+    ctx.font = '500 11.5px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    ctx.fillText('¡Te esperamos en Total Beauty!', cx, y);
+    ctx.fillText('Cualquier cambio escríbenos por WhatsApp.', cx, y + 16);
+
+    return canvas;
+  }
+
+  function renderApartadosView() {
+    renderApartadosServiceSelect();
+    renderApartadoDraftList();
+    updateApartadoDraftTotals();
+    renderApartadosTable();
+  }
+
+  function renderApartadosServiceSelect() {
+    const selectEl = document.getElementById('apt-service-select');
+    const addBtn = document.getElementById('btn-apt-add-service');
+    const dateInput = document.getElementById('apt-service-date');
+    const timeInput = document.getElementById('apt-service-time');
+    const searchInput = document.getElementById('apt-service-search');
+
+    if (!dateInput.value) dateInput.value = getLocalDateKey(new Date());
+    if (!timeInput.value) timeInput.value = '10:00';
+
+    if (state.services.length === 0) {
+      selectEl.innerHTML = '<option value="">Primero registra servicios en Configuración</option>';
+      selectEl.disabled = true;
+      addBtn.disabled = true;
+      return;
+    }
+
+    const query = (searchInput ? searchInput.value : '').trim().toLowerCase();
+    const filtered = state.services.filter((srv) => {
+      if (!query) return true;
+      const stationName = getStationName(srv.stationId).toLowerCase();
+      return srv.name.toLowerCase().includes(query) || stationName.includes(query);
+    });
+
+    if (filtered.length === 0) {
+      selectEl.innerHTML = '<option value="">Sin coincidencias para la búsqueda</option>';
+      selectEl.disabled = true;
+      addBtn.disabled = true;
+      return;
+    }
+
+    selectEl.disabled = false;
+    addBtn.disabled = false;
+    selectEl.innerHTML = filtered
+      .map(
+        (srv) =>
+          `<option value="${escapeHtml(srv.id)}">${escapeHtml(srv.name)} (${escapeHtml(getStationName(srv.stationId))}) — ${formatMoney(srv.salePrice)}</option>`
+      )
+      .join('');
+  }
+
+  function addServiceToApartadoDraft() {
+    const serviceId = document.getElementById('apt-service-select').value;
+    const dateVal = document.getElementById('apt-service-date').value;
+    const timeVal = document.getElementById('apt-service-time').value;
+
+    const service = state.services.find((s) => s.id === serviceId);
+    if (!service) {
+      showToast('Selecciona un servicio válido.', 'error');
+      return;
+    }
+    if (!dateVal || !timeVal) {
+      showToast('Indica el día y la hora para el servicio.', 'error');
+      return;
+    }
+
+    state.apartadoDraftItems.push({
+      uid: generateId('aptitem'),
+      serviceId: service.id,
+      name: service.name,
+      stationId: service.stationId,
+      stationName: getStationName(service.stationId),
+      salePrice: Number(service.salePrice),
+      salonPrice: Number(service.salonPrice),
+      date: dateVal,
+      time: timeVal,
+    });
+
+    renderApartadoDraftList();
+    updateApartadoDraftTotals();
+  }
+
+  function renderApartadoDraftList() {
+    const container = document.getElementById('apt-draft-items');
+    if (state.apartadoDraftItems.length === 0) {
+      container.innerHTML = `
+        <div class="empty-state" style="padding: 18px 14px;">
+          <p>Agrega arriba los servicios indicando el día y la hora de cada uno.</p>
+        </div>
+      `;
+      return;
+    }
+
+    container.innerHTML = state.apartadoDraftItems
+      .map(
+        (item) => `
+          <div class="apt-draft-item">
+            <div class="apt-draft-top">
+              <div>
+                <strong>${escapeHtml(item.name)}</strong>
+                <span class="badge badge-station" style="margin-left:6px;">${escapeHtml(item.stationName)}</span>
+              </div>
+              <div style="display:flex; align-items:center; gap:8px;">
+                <strong class="tabular">${formatMoney(item.salePrice)}</strong>
+                <button type="button" class="btn-danger-ghost" data-remove-apt-draft="${escapeHtml(item.uid)}" style="padding:2px 6px;">×</button>
+              </div>
+            </div>
+            <div class="apt-draft-schedule">
+              <input type="date" class="form-control tabular" value="${escapeHtml(item.date)}" data-edit-apt-date="${escapeHtml(item.uid)}" aria-label="Día de ${escapeHtml(item.name)}" />
+              <input type="time" class="form-control tabular" value="${escapeHtml(item.time)}" data-edit-apt-time="${escapeHtml(item.uid)}" aria-label="Hora de ${escapeHtml(item.name)}" />
+            </div>
+          </div>
+        `
+      )
+      .join('');
+  }
+
+  function updateApartadoDraftTotals() {
+    const total = state.apartadoDraftItems.reduce((sum, item) => sum + Number(item.salePrice), 0);
+    const depositRaw = Number(document.getElementById('apt-deposit-input').value || 0);
+    const deposit = Number.isFinite(depositRaw) && depositRaw > 0 ? depositRaw : 0;
+    const remaining = Math.max(0, total - deposit);
+
+    document.getElementById('apt-total-display').textContent = formatMoney(total);
+    document.getElementById('apt-remaining-display').textContent = formatMoney(remaining);
+    document.getElementById('btn-apt-submit').disabled = state.apartadoDraftItems.length === 0;
+  }
+
+  async function confirmCreateApartado() {
+    if (state.apartadoDraftItems.length === 0) return;
+
+    const clientInput = document.getElementById('apt-client');
+    const phoneInput = document.getElementById('apt-phone');
+    const depositInput = document.getElementById('apt-deposit-input');
+    const methodSelect = document.getElementById('apt-deposit-method');
+
+    const clientName = clientInput.value.trim();
+    const rawPhone = phoneInput.value.trim();
+    const normalizedPhone = normalizeWhatsappNumber(rawPhone);
+
+    if (!clientName) {
+      showToast('Ingresa el nombre de la clienta (solo el nombre).', 'error');
+      clientInput.focus();
+      return;
+    }
+
+    if (!normalizedPhone) {
+      showToast('Ingresa un número de teléfono válido (mínimo 10 dígitos).', 'error');
+      phoneInput.focus();
+      return;
+    }
+
+    const invalidSchedule = state.apartadoDraftItems.some((i) => !i.date || !i.time);
+    if (invalidSchedule) {
+      showToast('Todos los servicios deben tener día y hora asignados.', 'error');
+      return;
+    }
+
+    const totalSale = state.apartadoDraftItems.reduce((sum, item) => sum + Number(item.salePrice), 0);
+    const totalSalon = state.apartadoDraftItems.reduce((sum, item) => sum + Number(item.salonPrice), 0);
+    const depositVal = Number(depositInput.value || 0);
+
+    if (!Number.isFinite(depositVal) || depositVal < 50) {
+      showToast('El anticipo mínimo para poder apartar es de $50.00.', 'error');
+      depositInput.focus();
+      return;
+    }
+    if (depositVal > totalSale) {
+      showToast('El anticipo no puede ser mayor al total de los servicios.', 'error');
+      depositInput.focus();
+      return;
+    }
+
+    const now = new Date();
+    const dateKey = getLocalDateKey(now);
+    const method = methodSelect.value || 'Efectivo';
+
+    const newApartado = {
+      id: generateId('apt'),
+      folio: state.nextApartadoFolio,
+      createdAt: now.toISOString(),
+      createdDateKey: dateKey,
+      client: clientName,
+      phone: rawPhone,
+      items: state.apartadoDraftItems.map((i) => ({ ...i })),
+      totalSale,
+      totalSalon,
+      deposit: depositVal,
+      paidTotal: depositVal,
+      remaining: Math.max(0, totalSale - depositVal),
+      payments: depositVal > 0 ? [{ amount: depositVal, method, dateKey, timestamp: now.toISOString() }] : [],
+      arrived: false,
+      status: 'scheduled', // 'scheduled' | 'arrived' | 'completed'
+      saleFolio: null,
+      completedAt: null,
+    };
+
+    state.apartados.unshift(newApartado);
+    state.nextApartadoFolio += 1;
+    state.apartadoDraftItems = [];
+    clientInput.value = '';
+    phoneInput.value = '';
+    depositInput.value = '';
+    saveState();
+    if (window.TBPageState) window.TBPageState.saveAllInputs();
+
+    updateSidebarStats();
+    renderApartadosView();
+    openApartadoReceiptModal(newApartado);
+    showToast(`Apartado ${formatApartadoFolio(newApartado.folio)} agendado exitosamente.`, 'success');
+
+    // Capture ONLY the ticket as PNG & copy to clipboard BEFORE opening WhatsApp/Calendar
+    const statusEl = document.getElementById('receipt-clipboard-status');
+    try {
+      const blob = await renderApartadoToCanvasBlob(newApartado);
+      currentReceiptBlob = blob;
+      const copyRes = await copyBlobToClipboard(blob);
+      if (copyRes.ok) {
+        statusEl.className = 'receipt-status-pill';
+        statusEl.textContent = '✓ Ticket de cita copiado. En WhatsApp presiona Ctrl+V (Pegar) para enviarlo.';
+      } else {
+        statusEl.className = 'receipt-status-pill warning';
+        statusEl.textContent = 'Usa "Copiar Imagen" o "Descargar PNG" para pegar el ticket en WhatsApp.';
+      }
+    } catch {
+      statusEl.className = 'receipt-status-pill warning';
+      statusEl.textContent = 'Vista previa lista. Usa los botones debajo para copiar o descargar.';
+    }
+
+    // Open WhatsApp & Google Calendar
+    const waWin = window.open(buildApartadoWhatsappUrl(newApartado), '_blank', 'noopener');
+    const calWin = window.open(buildGoogleCalendarUrl(newApartado), '_blank', 'noopener');
+    if (!waWin || !calWin) {
+      showToast('Si el navegador bloqueó una pestaña, usa los botones "Abrir WhatsApp" y "Google Calendar" en el ticket.', 'info');
+    }
+  }
+
+  function renderApartadosTable() {
+    document.querySelectorAll('[data-apt-filter]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.aptFilter === state.apartadoFilter);
+    });
+
+    const query = state.apartadoSearch.trim().toLowerCase();
+    const filtered = state.apartados.filter((apt) => {
+      const matchesFilter =
+        state.apartadoFilter === 'all' ||
+        (state.apartadoFilter === 'active' && apt.status !== 'completed') ||
+        (state.apartadoFilter === 'completed' && apt.status === 'completed');
+      const folioLabel = formatApartadoFolio(apt.folio).toLowerCase();
+      const matchesQuery =
+        !query ||
+        apt.client.toLowerCase().includes(query) ||
+        apt.phone.toLowerCase().includes(query) ||
+        folioLabel.includes(query);
+      return matchesFilter && matchesQuery;
+    });
+
+    document.getElementById('apt-count-badge').textContent = `${filtered.length} ${filtered.length === 1 ? 'apartado' : 'apartados'}`;
+    const container = document.getElementById('apartados-table-container');
+
+    if (filtered.length === 0) {
+      container.innerHTML = `
+        <div class="empty-state" style="margin: 18px;">
+          <h3>Sin apartados registrados</h3>
+          <p>Crea un apartado a la izquierda con los servicios, día, hora y anticipo para agendar en Google Calendar.</p>
+        </div>
+      `;
+      return;
+    }
+
+    container.innerHTML = `
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Folio</th>
+            <th>Clienta</th>
+            <th>Servicios y Horarios</th>
+            <th class="text-right">Total</th>
+            <th class="text-right">Abonado</th>
+            <th class="text-right">Resta</th>
+            <th>Estado</th>
+            <th class="text-right">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${filtered
+            .map((apt) => {
+              const servicesList = [...apt.items]
+                .sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`))
+                .map(
+                  (i) =>
+                    `<div class="apt-service-Schedule-tag"><strong>${escapeHtml(i.name)}</strong> · ${escapeHtml(i.date)} ${escapeHtml(i.time)}</div>`
+                )
+                .join('');
+
+              let statusBadge = '<span class="badge badge-warning">Agendado</span>';
+              if (apt.status === 'arrived') {
+                statusBadge = '<span class="badge badge-station">Ya vino · En salón</span>';
+              } else if (apt.status === 'completed') {
+                statusBadge = `<span class="badge badge-success">Completado · ${apt.saleFolio ? formatFolio(apt.saleFolio) : 'En Venta'}</span>`;
+              }
+
+              return `
+                <tr>
+                  <td><strong class="tabular">${formatApartadoFolio(apt.folio)}</strong></td>
+                  <td>
+                    <div><strong>${escapeHtml(apt.client)}</strong></div>
+                    <div class="tabular" style="font-size:11px; color:var(--text-secondary);">${escapeHtml(apt.phone)}</div>
+                  </td>
+                  <td>${servicesList}</td>
+                  <td class="text-right tabular">${formatMoney(apt.totalSale)}</td>
+                  <td class="text-right tabular" style="color:var(--success);">${formatMoney(apt.paidTotal)}</td>
+                  <td class="text-right tabular"><strong>${formatMoney(apt.remaining)}</strong></td>
+                  <td>${statusBadge}</td>
+                  <td class="text-right">
+                    ${
+                      apt.status !== 'completed'
+                        ? `<button type="button" class="btn-edit-ghost" data-manage-apt="${escapeHtml(apt.id)}">Asistencia / Liquidar</button>`
+                        : ''
+                    }
+                    <button type="button" class="btn-edit-ghost" data-ticket-apt="${escapeHtml(apt.id)}">Ticket</button>
+                    <a class="btn-edit-ghost" href="${escapeHtml(buildGoogleCalendarUrl(apt))}" target="_blank" rel="noopener" style="text-decoration:none;">Calendar</a>
+                    ${
+                      apt.status !== 'completed'
+                        ? `<button type="button" class="btn-danger-ghost" data-delete-apt="${escapeHtml(apt.id)}">Eliminar</button>`
+                        : ''
+                    }
+                  </td>
+                </tr>
+              `;
+            })
+            .join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  function openApartadoManageModal(apartadoId) {
+    const apt = state.apartados.find((a) => a.id === apartadoId);
+    if (!apt || apt.status === 'completed') return;
+
+    const paymentsHistoryHtml =
+      apt.payments.length > 0
+        ? apt.payments
+            .map(
+              (p) =>
+                `<div class="confirm-row"><span>${escapeHtml(p.dateKey)} (${escapeHtml(p.method)})</span><strong class="tabular">${formatMoney(p.amount)}</strong></div>`
+            )
+            .join('')
+        : '<div style="font-size:11.5px; color:var(--text-muted);">Sin abonos previos registrados.</div>';
+
+    openModal({
+      title: `Seguimiento ${formatApartadoFolio(apt.folio)} · ${apt.client}`,
+      bodyHtml: `
+        <div class="confirm-card">
+          <div class="confirm-row">
+            <span>Total de servicios</span>
+            <strong class="tabular">${formatMoney(apt.totalSale)}</strong>
+          </div>
+          <div class="confirm-row">
+            <span>Abonado hasta ahora</span>
+            <strong class="tabular" style="color:var(--success);">${formatMoney(apt.paidTotal)}</strong>
+          </div>
+          <div class="confirm-row">
+            <span>Resta por pagar</span>
+            <strong class="tabular" style="color:var(--accent-primary-hover);">${formatMoney(apt.remaining)}</strong>
+          </div>
+          <div class="confirm-items-list">${paymentsHistoryHtml}</div>
+        </div>
+
+        <label style="display:flex; align-items:center; gap:8px; font-weight:600; cursor:pointer;">
+          <input type="checkbox" id="modal-apt-arrived" ${apt.arrived ? 'checked' : ''} />
+          <span>Confirmar que la clienta ya vino a su cita</span>
+        </label>
+
+        <div class="ticket-meta-grid">
+          <div class="form-group">
+            <label class="form-label" for="modal-apt-pay">Monto que abona o liquida hoy ($)</label>
+            <input type="number" class="form-control tabular" id="modal-apt-pay" min="0" max="${apt.remaining}" step="0.01" value="${apt.remaining.toFixed(2)}" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="modal-apt-method">Método de pago</label>
+            <select class="form-control" id="modal-apt-method">
+              <option value="Efectivo">Efectivo</option>
+              <option value="Tarjeta">Tarjeta</option>
+              <option value="Transferencia">Transferencia</option>
+              <option value="Aplazo">Aplazo</option>
+            </select>
+          </div>
+        </div>
+
+        <label style="display:flex; align-items:center; gap:8px; font-weight:600; cursor:pointer; padding:10px; border-radius:8px; background:var(--success-soft); color:var(--success);">
+          <input type="checkbox" id="modal-apt-complete" checked />
+          <span>Se completó el servicio — pasar a Venta del Día</span>
+        </label>
+      `,
+      buttons: [
+        { label: 'Cancelar', className: 'btn btn-secondary' },
+        {
+          label: 'Guardar Cambios',
+          className: 'btn btn-primary',
+          closeOnClick: false,
+          onClick: () => {
+            const arrived = document.getElementById('modal-apt-arrived').checked;
+            const payAmount = Number(document.getElementById('modal-apt-pay').value || 0);
+            const payMethod = document.getElementById('modal-apt-method').value || 'Efectivo';
+            const completeNow = document.getElementById('modal-apt-complete').checked;
+
+            if (!Number.isFinite(payAmount) || payAmount < 0 || payAmount > apt.remaining + 0.001) {
+              showToast(`Ingresa un abono entre $0.00 y ${formatMoney(apt.remaining)}.`, 'error');
+              return;
+            }
+
+            const now = new Date();
+            const dateKey = getLocalDateKey(now);
+
+            if (payAmount > 0) {
+              apt.payments.push({
+                amount: payAmount,
+                method: payMethod,
+                dateKey,
+                timestamp: now.toISOString(),
+              });
+              apt.paidTotal += payAmount;
+              apt.remaining = Math.max(0, apt.totalSale - apt.paidTotal);
+            }
+
+            apt.arrived = arrived || completeNow;
+            if (!completeNow) {
+              apt.status = apt.arrived ? 'arrived' : 'scheduled';
+              saveState();
+              closeModal();
+              renderAll();
+              showToast(`Apartado ${formatApartadoFolio(apt.folio)} actualizado.`, 'success');
+              return;
+            }
+
+            // Pass completed service to Ventas del Día
+            const visitNumber = getVisitsCountForPhone(apt.phone) + 1;
+            const normalizedWa = normalizeWhatsappNumber(apt.phone);
+            let generatedCouponCode = null;
+            if (visitNumber > 0 && visitNumber % 10 === 0 && normalizedWa) {
+              const newCoupon = {
+                code: generateUniqueCouponCode(),
+                phoneNormalized: normalizedWa,
+                clientName: apt.client,
+                reward: 'Laminado de cejas gratis',
+                createdAt: now.toISOString(),
+                createdDateKey: dateKey,
+                visitNumber,
+                used: false,
+                usedAt: null,
+                usedDateKey: null,
+                usedByName: null,
+              };
+              state.coupons.unshift(newCoupon);
+              generatedCouponCode = newCoupon.code;
+            }
+
+            const newSale = {
+              id: generateId('sale'),
+              folio: state.nextFolio,
+              timestamp: now.toISOString(),
+              dateKey,
+              client: apt.client,
+              whatsapp: apt.phone,
+              paymentMethod: payMethod,
+              items: apt.items.map((i) => ({
+                serviceId: i.serviceId,
+                name: i.name,
+                stationId: i.stationId,
+                stationName: i.stationName,
+                salePrice: Number(i.salePrice),
+                salonPrice: Number(i.salonPrice),
+                qty: 1,
+              })),
+              totalSale: apt.totalSale,
+              totalSalon: apt.totalSalon,
+              visitNumber,
+              redeemedCouponCode: null,
+              generatedCouponCode,
+              fromApartadoFolio: apt.folio,
+            };
+
+            state.sales.unshift(newSale);
+            state.nextFolio += 1;
+            apt.status = 'completed';
+            apt.arrived = true;
+            apt.saleFolio = newSale.folio;
+            apt.completedAt = now.toISOString();
+
+            saveState();
+            closeModal();
+            renderAll();
+            showToast(
+              `Servicio completado: ${formatApartadoFolio(apt.folio)} pasó a Venta del Día (${formatFolio(newSale.folio)}).`,
+              'success'
+            );
+          },
+        },
+      ],
+    });
+  }
+
+  function confirmDeleteApartado(apartadoId) {
+    const apt = state.apartados.find((a) => a.id === apartadoId);
+    if (!apt) return;
+
+    openModal({
+      title: 'Eliminar Apartado',
+      bodyHtml: `<p>¿Seguro que deseas eliminar el apartado <strong>${formatApartadoFolio(apt.folio)}</strong> de <strong>${escapeHtml(apt.client)}</strong>?</p>`,
+      buttons: [
+        { label: 'Cancelar', className: 'btn btn-secondary' },
+        {
+          label: 'Eliminar',
+          className: 'btn btn-primary',
+          onClick: () => {
+            state.apartados = state.apartados.filter((a) => a.id !== apartadoId);
+            saveState();
+            renderAll();
+            showToast(`Apartado ${formatApartadoFolio(apt.folio)} eliminado.`, 'info');
+          },
+        },
+      ],
+    });
+  }
+
+  // =========================================================================
+  // TAB 3: VENTAS DEL DÍA
+  // =========================================================================
+
+  function renderDailyView() {
+    const dateInput = document.getElementById('daily-date-input');
+    dateInput.value = state.dailyDate;
+    document.getElementById('daily-date-label').textContent = formatReadableDate(state.dailyDate);
+
+    const daySales = state.sales
+      .filter((sale) => sale.dateKey === state.dailyDate)
+      .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+
+    const totalSalon = daySales.reduce((sum, s) => sum + Number(s.totalSalon), 0);
+    const totalItems = daySales.reduce(
+      (sum, s) => sum + s.items.reduce((iSum, item) => iSum + item.qty, 0),
+      0
+    );
+
+    // Collect apartado payments (deposits + abonos + liquidations) received on selected date
+    const dayApartadoPayments = [];
+    state.apartados.forEach((apt) => {
+      (apt.payments || []).forEach((p) => {
+        if (p.dateKey === state.dailyDate) {
+          dayApartadoPayments.push(p);
+        }
+      });
+    });
+
+    const totalApartadosDay = dayApartadoPayments.reduce((sum, p) => sum + Number(p.amount || 0), 0);
+
+    document.getElementById('daily-kpi-count').textContent = String(daySales.length);
+    document.getElementById('daily-kpi-apartados').textContent = formatMoney(totalApartadosDay);
+    document.getElementById('daily-kpi-apartados-sub').textContent = `${dayApartadoPayments.length} ${dayApartadoPayments.length === 1 ? 'abono/anticipo' : 'abonos/anticipos'} en el día`;
+    document.getElementById('daily-kpi-salon').textContent = formatMoney(totalSalon);
+    document.getElementById('daily-kpi-services').textContent = String(totalItems);
+
+    // Breakdown per payment method (direct POS sales + apartado payments on this day, zero double counting)
+    const methods = ['Efectivo', 'Tarjeta', 'Transferencia', 'Aplazo'];
+    let grandTotalMethods = 0;
+
+    const methodCardsHtml = methods
+      .map((method) => {
+        const directSalesSum = daySales
+          .filter((s) => !s.fromApartadoFolio && s.paymentMethod === method)
+          .reduce((sum, s) => sum + Number(s.totalSale || 0), 0);
+        const apartadosSum = dayApartadoPayments
+          .filter((p) => p.method === method)
+          .reduce((sum, p) => sum + Number(p.amount || 0), 0);
+        const totalMethod = directSalesSum + apartadosSum;
+        grandTotalMethods += totalMethod;
+
+        return `
+          <div class="payment-method-box">
+            <span class="payment-method-name">${escapeHtml(method)}</span>
+            <strong class="payment-method-amount tabular">${formatMoney(totalMethod)}</strong>
+            <span class="payment-method-sub tabular">Ventas: ${formatMoney(directSalesSum)} · Apartados: ${formatMoney(apartadosSum)}</span>
+          </div>
+        `;
+      })
+      .join('');
+
+    document.getElementById('daily-payment-methods-grid').innerHTML = methodCardsHtml;
+    document.getElementById('daily-methods-total-badge').textContent = `Total en métodos: ${formatMoney(grandTotalMethods)}`;
+
+    // Daily discounts / price modifications alert
+    const dayDiscounts = [];
+    daySales.forEach((sale) => {
+      (sale.items || []).forEach((item) => {
+        const origUnit = Number.isFinite(item.originalSalePrice) ? Number(item.originalSalePrice) : Number(item.salePrice);
+        if (item.priceModified || (origUnit !== Number(item.salePrice) && item.discountReason)) {
+          dayDiscounts.push({
+            folio: sale.folio,
+            time: formatTime(sale.timestamp),
+            client: sale.client || 'Público general',
+            serviceName: item.name,
+            qty: item.qty,
+            originalTotal: origUnit * item.qty,
+            finalTotal: Number(item.salePrice) * item.qty,
+            reason: item.discountReason || 'Sin motivo especificado',
+          });
+        }
+      });
+    });
+
+    const discountAlertEl = document.getElementById('daily-discounts-alert');
+    if (dayDiscounts.length === 0) {
+      discountAlertEl.style.display = 'none';
+      discountAlertEl.innerHTML = '';
+    } else {
+      discountAlertEl.style.display = 'flex';
+      discountAlertEl.innerHTML = `
+        <div class="discount-alert-header">
+          <div class="discount-alert-title">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+              <line x1="12" y1="9" x2="12" y2="13" />
+              <line x1="12" y1="17" x2="12.01" y2="17" />
+            </svg>
+            <span>Alerta de Descuentos: ${dayDiscounts.length} ${dayDiscounts.length === 1 ? 'descuento realizado' : 'descuentos realizados'} en este día</span>
+          </div>
+          <span class="badge badge-warning tabular">${dayDiscounts.length}</span>
+        </div>
+        <div class="discount-alert-list">
+          ${dayDiscounts
+            .map(
+              (d) => `
+                <div class="discount-alert-row">
+                  <div>
+                    <strong>${formatFolio(d.folio)}</strong> · ${escapeHtml(d.time)} · ${escapeHtml(d.client)} — ${d.qty}× ${escapeHtml(d.serviceName)}
+                    <div class="discount-alert-reason">Motivo: ${escapeHtml(d.reason)}</div>
+                  </div>
+                  <div class="tabular" style="white-space:nowrap;">
+                    <span style="text-decoration:line-through; color:var(--text-muted);">${formatMoney(d.originalTotal)}</span>
+                    → <strong>${formatMoney(d.finalTotal)}</strong>
+                  </div>
+                </div>
+              `
+            )
+            .join('')}
+        </div>
+      `;
+    }
+
+    document.getElementById('daily-table-badge').textContent = `${daySales.length} ${daySales.length === 1 ? 'registro' : 'registros'}`;
+
+    const container = document.getElementById('daily-table-container');
+    if (daySales.length === 0) {
+      container.innerHTML = `
+        <div class="empty-state" style="margin: 20px;">
+          <h3>Sin ventas registradas en esta fecha</h3>
+          <p>Las ventas completadas en el Punto de Venta aparecerán aquí automáticamente.</p>
+        </div>
+      `;
+      return;
+    }
+
+    container.innerHTML = renderSalesTableHtml(daySales, true);
+  }
+
+  function renderSalesTableHtml(salesList, showDelete) {
+    return `
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Folio</th>
+            <th>Fecha / Hora</th>
+            <th>Cliente</th>
+            <th>Servicios</th>
+            <th>Método</th>
+            <th class="text-right">Total Salón</th>
+            <th class="text-right">Total Venta</th>
+            <th class="text-right">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${salesList
+            .map((sale) => {
+              const servicesSummary = sale.items
+                .map((i) => `${i.qty}× ${escapeHtml(i.name)} (${escapeHtml(i.stationName)})`)
+                .join(', ');
+              return `
+                <tr>
+                  <td><strong class="tabular">${formatFolio(sale.folio)}</strong></td>
+                  <td class="tabular">${escapeHtml(sale.dateKey)} · ${formatTime(sale.timestamp)}</td>
+                  <td>
+                    <div>${sale.client ? escapeHtml(sale.client) : '<span style="color: var(--text-muted);">Público general</span>'}</div>
+                    ${sale.whatsapp ? `<div class="tabular" style="font-size:11.5px; color:var(--text-secondary);">WA: ${escapeHtml(sale.whatsapp)}</div>` : ''}
+                  </td>
+                  <td>${servicesSummary}</td>
+                  <td><span class="badge badge-neutral">${escapeHtml(sale.paymentMethod)}</span></td>
+                  <td class="text-right tabular">${formatMoney(sale.totalSalon)}</td>
+                  <td class="text-right tabular"><strong>${formatMoney(sale.totalSale)}</strong></td>
+                  <td class="text-right">
+                    <button type="button" class="btn-edit-ghost" data-view-sale="${escapeHtml(sale.id)}">Detalle</button>
+                    ${
+                      showDelete
+                        ? `<button type="button" class="btn-danger-ghost" data-delete-sale="${escapeHtml(sale.id)}">Eliminar</button>`
+                        : ''
+                    }
+                  </td>
+                </tr>
+              `;
+            })
+            .join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  function openSaleDetailModal(saleId) {
+    const sale = state.sales.find((s) => s.id === saleId);
+    if (!sale) return;
+
+    const itemsRows = sale.items
+      .map(
+        (item) => `
+          <tr>
+            <td>
+              <div>${escapeHtml(item.name)}</div>
+              ${
+                item.priceModified && item.discountReason
+                  ? `<div style="font-size:11px; color:var(--warning);">Motivo ajuste: ${escapeHtml(item.discountReason)}</div>`
+                  : ''
+              }
+            </td>
+            <td><span class="badge badge-station">${escapeHtml(item.stationName)}</span></td>
+            <td class="text-right tabular">${item.qty}</td>
+            <td class="text-right tabular">${formatMoney(item.salonPrice * item.qty)}</td>
+            <td class="text-right tabular"><strong>${formatMoney(item.salePrice * item.qty)}</strong></td>
+          </tr>
+        `
+      )
+      .join('');
+
+    openModal({
+      title: `Ticket ${formatFolio(sale.folio)}`,
+      bodyHtml: `
+        <div style="display:flex; justify-content:space-between; font-size:13px; color:var(--text-secondary);">
+          <span>Fecha: <strong style="color:var(--text-primary);">${escapeHtml(sale.dateKey)} · ${formatTime(sale.timestamp)}</strong></span>
+          <span>Pago: <strong style="color:var(--text-primary);">${escapeHtml(sale.paymentMethod)}</strong></span>
+        </div>
+        <div style="display:flex; justify-content:space-between; font-size:13px; color:var(--text-secondary);">
+          <span>Cliente: <strong style="color:var(--text-primary);">${sale.client ? escapeHtml(sale.client) : 'Público general'}</strong></span>
+          <span>WhatsApp: <strong class="tabular" style="color:var(--text-primary);">${sale.whatsapp ? escapeHtml(sale.whatsapp) : '—'}</strong></span>
+        </div>
+        <div style="border:1px solid var(--border-subtle); border-radius:10px; overflow:hidden; margin-top:4px;">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Servicio</th>
+                <th>Estación</th>
+                <th class="text-right">Cant.</th>
+                <th class="text-right">Salón</th>
+                <th class="text-right">Venta</th>
+              </tr>
+            </thead>
+            <tbody>${itemsRows}</tbody>
+          </table>
+        </div>
+        <div class="ticket-summary">
+          <div class="summary-row">
+            <span>Total Precio del Salón</span>
+            <strong class="tabular">${formatMoney(sale.totalSalon)}</strong>
+          </div>
+          <div class="summary-row total">
+            <span>Total Venta</span>
+            <strong class="tabular">${formatMoney(sale.totalSale)}</strong>
+          </div>
+        </div>
+      `,
+      buttons: [
+        {
+          label: 'Ver Ticket Cliente',
+          className: 'btn btn-secondary',
+          onClick: async () => {
+            openReceiptModal(sale);
+            const statusEl = document.getElementById('receipt-clipboard-status');
+            try {
+              const blob = await renderTicketToCanvasBlob(sale);
+              currentReceiptBlob = blob;
+              const res = await copyBlobToClipboard(blob);
+              if (res.ok) {
+                statusEl.className = 'receipt-status-pill';
+                statusEl.textContent = '✓ Captura del ticket copiada al portapapeles.';
+              } else {
+                statusEl.className = 'receipt-status-pill warning';
+                statusEl.textContent = 'Listo. Usa "Copiar Imagen" o "Descargar PNG".';
+              }
+            } catch {
+              statusEl.className = 'receipt-status-pill warning';
+              statusEl.textContent = 'Vista previa lista.';
+            }
+          },
+        },
+        { label: 'Cerrar', className: 'btn btn-primary' },
+      ],
+    });
+  }
+
+  function confirmDeleteSale(saleId) {
+    const sale = state.sales.find((s) => s.id === saleId);
+    if (!sale) return;
+
+    openModal({
+      title: 'Eliminar Venta',
+      bodyHtml: `<p>¿Deseas eliminar el ticket <strong>${formatFolio(sale.folio)}</strong> por <strong>${formatMoney(sale.totalSale)}</strong>? Esta acción no se puede deshacer.</p>`,
+      buttons: [
+        { label: 'Cancelar', className: 'btn btn-secondary' },
+        {
+          label: 'Eliminar Venta',
+          className: 'btn btn-primary',
+          onClick: () => {
+            state.sales = state.sales.filter((s) => s.id !== saleId);
+            saveState();
+            renderActiveTab();
+            showToast(`Ticket ${formatFolio(sale.folio)} eliminado.`, 'info');
+          },
+        },
+      ],
+    });
+  }
+
+  // =========================================================================
+  // TAB 3: VENTAS POR SEMANA, MES Y AÑO
+  // =========================================================================
+
+  function getWeekBounds(dateKey) {
+    const ref = parseLocalDate(dateKey);
+    const dayOfWeek = ref.getDay(); // 0 = Sun, 1 = Mon...
+    const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+    const monday = new Date(ref);
+    monday.setDate(ref.getDate() + diffToMonday);
+    monday.setHours(0, 0, 0, 0);
+
+    const sunday = new Date(monday);
+    sunday.setDate(monday.getDate() + 6);
+    sunday.setHours(23, 59, 59, 999);
+
+    return { start: monday, end: sunday };
+  }
+
+  function renderPeriodsView() {
+    document.querySelectorAll('[data-period]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.period === state.periodMode);
+    });
+
+    const weekInput = document.getElementById('period-week-input');
+    const monthInput = document.getElementById('period-month-input');
+    const yearInput = document.getElementById('period-year-input');
+
+    weekInput.style.display = state.periodMode === 'week' ? 'block' : 'none';
+    monthInput.style.display = state.periodMode === 'month' ? 'block' : 'none';
+    yearInput.style.display = state.periodMode === 'year' ? 'block' : 'none';
+
+    weekInput.value = state.periodWeekRef;
+    monthInput.value = state.periodMonthRef;
+    yearInput.value = String(state.periodYearRef);
+
+    let filteredSales = [];
+    let rangeLabel = '';
+    let buckets = [];
+
+    if (state.periodMode === 'week') {
+      const { start, end } = getWeekBounds(state.periodWeekRef);
+      const startKey = getLocalDateKey(start);
+      const endKey = getLocalDateKey(end);
+      rangeLabel = `${formatShortDate(start)} — ${formatShortDate(end)}`;
+      filteredSales = state.sales.filter((s) => s.dateKey >= startKey && s.dateKey <= endKey);
+
+      const dayLabels = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+      buckets = dayLabels.map((label, idx) => {
+        const d = new Date(start);
+        d.setDate(start.getDate() + idx);
+        const key = getLocalDateKey(d);
+        const total = filteredSales
+          .filter((s) => s.dateKey === key)
+          .reduce((sum, s) => sum + Number(s.totalSale), 0);
+        return { label: `${label} ${d.getDate()}`, value: total };
+      });
+      document.getElementById('period-chart-title').textContent = 'Ventas por Día de la Semana';
+    } else if (state.periodMode === 'month') {
+      const [yearStr, monthStr] = state.periodMonthRef.split('-');
+      const year = Number(yearStr);
+      const month = Number(monthStr);
+      const daysInMonth = new Date(year, month, 0).getDate();
+      const monthDate = new Date(year, month - 1, 1);
+      rangeLabel = monthDate.toLocaleDateString('es-MX', { month: 'long', year: 'numeric' });
+      rangeLabel = rangeLabel.charAt(0).toUpperCase() + rangeLabel.slice(1);
+
+      const prefix = `${yearStr}-${monthStr}-`;
+      filteredSales = state.sales.filter((s) => s.dateKey.startsWith(prefix));
+
+      buckets = Array.from({ length: daysInMonth }, (_, idx) => {
+        const dayNum = idx + 1;
+        const key = `${prefix}${String(dayNum).padStart(2, '0')}`;
+        const total = filteredSales
+          .filter((s) => s.dateKey === key)
+          .reduce((sum, s) => sum + Number(s.totalSale), 0);
+        return { label: String(dayNum), value: total };
+      });
+      document.getElementById('period-chart-title').textContent = 'Ventas Diarias del Mes';
+    } else {
+      const yearStr = String(state.periodYearRef);
+      rangeLabel = `Año ${yearStr}`;
+      filteredSales = state.sales.filter((s) => s.dateKey.startsWith(`${yearStr}-`));
+
+      const monthNames = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+      buckets = monthNames.map((label, idx) => {
+        const prefix = `${yearStr}-${String(idx + 1).padStart(2, '0')}-`;
+        const total = filteredSales
+          .filter((s) => s.dateKey.startsWith(prefix))
+          .reduce((sum, s) => sum + Number(s.totalSale), 0);
+        return { label, value: total };
+      });
+      document.getElementById('period-chart-title').textContent = 'Ventas Mensuales del Año';
+    }
+
+    filteredSales.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+
+    const totalSale = filteredSales.reduce((sum, s) => sum + Number(s.totalSale), 0);
+    const totalSalon = filteredSales.reduce((sum, s) => sum + Number(s.totalSalon), 0);
+    const avgTicket = filteredSales.length > 0 ? totalSale / filteredSales.length : 0;
+
+    document.getElementById('period-range-label').textContent = rangeLabel;
+    document.getElementById('period-kpi-count').textContent = String(filteredSales.length);
+    document.getElementById('period-kpi-sale').textContent = formatMoney(totalSale);
+    document.getElementById('period-kpi-salon').textContent = formatMoney(totalSalon);
+    document.getElementById('period-kpi-avg').textContent = formatMoney(avgTicket);
+    document.getElementById('period-table-badge').textContent = `${filteredSales.length} ${filteredSales.length === 1 ? 'registro' : 'registros'}`;
+
+    renderBarChart(buckets);
+    renderStationBreakdown(filteredSales);
+
+    const tableContainer = document.getElementById('period-table-container');
+    if (filteredSales.length === 0) {
+      tableContainer.innerHTML = `
+        <div class="empty-state" style="margin: 20px;">
+          <h3>Sin ventas en este periodo</h3>
+          <p>No hay tickets registrados para el rango seleccionado (${escapeHtml(rangeLabel)}).</p>
+        </div>
+      `;
+    } else {
+      tableContainer.innerHTML = renderSalesTableHtml(filteredSales, false);
+    }
+  }
+
+  function renderBarChart(buckets) {
+    const chartEl = document.getElementById('period-bar-chart');
+    const maxVal = Math.max(...buckets.map((b) => b.value), 0);
+    const showTopValues = buckets.length <= 12;
+
+    chartEl.innerHTML = buckets
+      .map((bucket) => {
+        const pct = maxVal > 0 ? Math.max((bucket.value / maxVal) * 100, bucket.value > 0 ? 6 : 2) : 2;
+        const isEmpty = bucket.value <= 0;
+        const labelAmt = showTopValues && !isEmpty ? formatMoney(bucket.value) : '';
+        return `
+          <div class="bar-col" title="${escapeHtml(bucket.label)}: ${formatMoney(bucket.value)}">
+            ${showTopValues ? `<span class="bar-amount tabular">${labelAmt}</span>` : ''}
+            <div class="bar-fill ${isEmpty ? 'empty' : ''}" style="height: ${pct}%;"></div>
+            <span class="bar-label">${escapeHtml(bucket.label)}</span>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
+  function renderStationBreakdown(filteredSales) {
+    const container = document.getElementById('period-station-breakdown');
+    const badge = document.getElementById('period-stations-badge');
+
+    const map = new Map();
+    filteredSales.forEach((sale) => {
+      sale.items.forEach((item) => {
+        const key = item.stationName || 'Sin estación';
+        const current = map.get(key) || { name: key, qty: 0, sale: 0, salon: 0 };
+        current.qty += item.qty;
+        current.sale += item.salePrice * item.qty;
+        current.salon += item.salonPrice * item.qty;
+        map.set(key, current);
+      });
+    });
+
+    const rows = Array.from(map.values()).sort((a, b) => b.sale - a.sale);
+    badge.textContent = `${rows.length} ${rows.length === 1 ? 'estación' : 'estaciones'}`;
+
+    if (rows.length === 0) {
+      container.innerHTML = `
+        <div class="empty-state" style="padding: 28px 18px;">
+          <p>Aquí verás el acumulado por estación cuando haya ventas en el periodo.</p>
+        </div>
+      `;
+      return;
+    }
+
+    container.innerHTML = rows
+      .map(
+        (row) => `
+          <div class="breakdown-row">
+            <div>
+              <strong>${escapeHtml(row.name)}</strong>
+              <div style="font-size:12px; color:var(--text-secondary);">${row.qty} ${row.qty === 1 ? 'servicio' : 'servicios'} · Salón: ${formatMoney(row.salon)}</div>
+            </div>
+            <strong class="tabular" style="font-size:15px; color:var(--accent-primary-hover);">${formatMoney(row.sale)}</strong>
+          </div>
+        `
+      )
+      .join('');
+  }
+
+  // =========================================================================
+  // TAB 4: CONFIGURACIÓN (Estaciones, Servicios y Precios)
+  // =========================================================================
+
+  function renderConfigView() {
+    renderConfigStations();
+    renderConfigServiceFormSelect();
+    renderConfigServicesTable();
+  }
+
+  function renderConfigStations() {
+    const listEl = document.getElementById('config-stations-list');
+    document.getElementById('config-stations-badge').textContent = String(state.stations.length);
+
+    if (state.stations.length === 0) {
+      listEl.innerHTML = `
+        <div class="empty-state" style="padding: 32px 16px;">
+          <h3>Sin estaciones</h3>
+          <p>Agrega tu primera estación arriba para poder asignar tus servicios.</p>
+        </div>
+      `;
+      return;
+    }
+
+    listEl.innerHTML = state.stations
+      .map((station) => {
+        const count = state.services.filter((s) => s.stationId === station.id).length;
+        return `
+          <div class="station-item">
+            <div class="station-item-info">
+              <strong>${escapeHtml(station.name)}</strong>
+              <span>${count} ${count === 1 ? 'servicio asignado' : 'servicios asignados'}</span>
+            </div>
+            <button type="button" class="btn-danger-ghost" data-delete-station="${escapeHtml(station.id)}">Eliminar</button>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
+  function renderConfigServiceFormSelect() {
+    const selectEl = document.getElementById('service-station-select');
+    const submitBtn = document.getElementById('btn-submit-service');
+
+    if (state.stations.length === 0) {
+      selectEl.innerHTML = '<option value="">Primero agrega una estación</option>';
+      selectEl.disabled = true;
+      submitBtn.disabled = true;
+      return;
+    }
+
+    selectEl.disabled = false;
+    submitBtn.disabled = false;
+    selectEl.innerHTML = state.stations
+      .map((s) => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.name)}</option>`)
+      .join('');
+  }
+
+  function renderConfigServicesTable() {
+    const container = document.getElementById('config-services-container');
+    document.getElementById('config-services-badge').textContent = `${state.services.length} ${state.services.length === 1 ? 'servicio' : 'servicios'}`;
+
+    if (state.services.length === 0) {
+      container.innerHTML = `
+        <div class="empty-state" style="margin: 20px;">
+          <h3>Sin servicios registrados</h3>
+          <p>Registra servicios arriba indicando su estación, precio de venta y precio del salón.</p>
+        </div>
+      `;
+      return;
+    }
+
+    const stationOptionsHtml = (selectedId) => {
+      const hasMatch = state.stations.some((s) => s.id === selectedId);
+      const placeholder = hasMatch ? '' : '<option value="" selected>Sin estación (asignar)</option>';
+      return (
+        placeholder +
+        state.stations
+          .map(
+            (s) =>
+              `<option value="${escapeHtml(s.id)}" ${s.id === selectedId ? 'selected' : ''}>${escapeHtml(s.name)}</option>`
+          )
+          .join('')
+      );
+    };
+
+    container.innerHTML = `
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Servicio</th>
+            <th>Estación Asignada</th>
+            <th class="text-right">Precio de Venta</th>
+            <th class="text-right">Precio del Salón</th>
+            <th class="text-right">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${state.services
+            .map(
+              (service) => `
+                <tr>
+                  <td><strong>${escapeHtml(service.name)}</strong></td>
+                  <td>
+                    <select class="inline-select" data-edit-station="${escapeHtml(service.id)}" aria-label="Estación de ${escapeHtml(service.name)}">
+                      ${stationOptionsHtml(service.stationId)}
+                    </select>
+                  </td>
+                  <td class="text-right">
+                    <input type="number" class="inline-price-input tabular" min="0" step="0.01" value="${Number(service.salePrice).toFixed(2)}" data-edit-sale-price="${escapeHtml(service.id)}" aria-label="Precio de venta de ${escapeHtml(service.name)}" />
+                  </td>
+                  <td class="text-right">
+                    <input type="number" class="inline-price-input tabular" min="0" step="0.01" value="${Number(service.salonPrice).toFixed(2)}" data-edit-salon-price="${escapeHtml(service.id)}" aria-label="Precio del salón de ${escapeHtml(service.name)}" />
+                  </td>
+                  <td class="text-right">
+                    <button type="button" class="btn-danger-ghost" data-delete-service="${escapeHtml(service.id)}">Eliminar</button>
+                  </td>
+                </tr>
+              `
+            )
+            .join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  function handleAddStation(e) {
+    e.preventDefault();
+    const input = document.getElementById('station-name-input');
+    const name = input.value.trim();
+    if (!name) return;
+
+    const exists = state.stations.some((s) => s.name.toLowerCase() === name.toLowerCase());
+    if (exists) {
+      showToast('Ya existe una estación con ese nombre.', 'error');
+      return;
+    }
+
+    state.stations.push({ id: generateId('st'), name });
+    saveState();
+    input.value = '';
+    renderAll();
+    showToast(`Estación "${name}" agregada.`, 'success');
+  }
+
+  function confirmDeleteStation(stationId) {
+    const station = state.stations.find((s) => s.id === stationId);
+    if (!station) return;
+
+    const assignedCount = state.services.filter((s) => s.stationId === stationId).length;
+    const warningMsg =
+      assignedCount > 0
+        ? `Esta estación tiene <strong>${assignedCount}</strong> ${assignedCount === 1 ? 'servicio asignado' : 'servicios asignados'}. Si la eliminas, esos servicios quedarán como <em>Sin estación</em> hasta que los reasignes.`
+        : '¿Seguro que deseas eliminar esta estación?';
+
+    openModal({
+      title: `Eliminar "${station.name}"`,
+      bodyHtml: `<p>${warningMsg}</p>`,
+      buttons: [
+        { label: 'Cancelar', className: 'btn btn-secondary' },
+        {
+          label: 'Eliminar Estación',
+          className: 'btn btn-primary',
+          onClick: () => {
+            state.stations = state.stations.filter((s) => s.id !== stationId);
+            state.services = state.services.map((srv) =>
+              srv.stationId === stationId ? { ...srv, stationId: '' } : srv
+            );
+            saveState();
+            renderAll();
+            showToast(`Estación "${station.name}" eliminada.`, 'info');
+          },
+        },
+      ],
+    });
+  }
+
+  function handleAddService(e) {
+    e.preventDefault();
+    const nameInput = document.getElementById('service-name-input');
+    const stationSelect = document.getElementById('service-station-select');
+    const saleInput = document.getElementById('service-sale-price-input');
+    const salonInput = document.getElementById('service-salon-price-input');
+
+    const name = nameInput.value.trim();
+    const stationId = stationSelect.value;
+    const salePrice = Number(saleInput.value);
+    const salonPrice = Number(salonInput.value);
+
+    if (!name || !stationId) {
+      showToast('Completa el nombre y selecciona una estación.', 'error');
+      return;
+    }
+
+    if (!Number.isFinite(salePrice) || salePrice < 0 || !Number.isFinite(salonPrice) || salonPrice < 0) {
+      showToast('Ingresa precios válidos mayores o iguales a cero.', 'error');
+      return;
+    }
+
+    state.services.push({
+      id: generateId('srv'),
+      name,
+      stationId,
+      salePrice,
+      salonPrice,
+    });
+
+    saveState();
+    nameInput.value = '';
+    saleInput.value = '';
+    salonInput.value = '';
+    renderAll();
+    showToast(`Servicio "${name}" agregado.`, 'success');
+  }
+
+  function updateServiceField(serviceId, field, rawValue) {
+    const service = state.services.find((s) => s.id === serviceId);
+    if (!service) return;
+
+    if (field === 'stationId') {
+      service.stationId = rawValue;
+      saveState();
+      renderAll();
+      showToast(`Estación actualizada para "${service.name}".`, 'success');
+      return;
+    }
+
+    const num = Number(rawValue);
+    if (!Number.isFinite(num) || num < 0) {
+      showToast('El precio debe ser un número mayor o igual a 0.', 'error');
+      renderConfigServicesTable();
+      return;
+    }
+
+    service[field] = num;
+    saveState();
+    renderPosServicesGrid();
+    showToast(
+      `${field === 'salePrice' ? 'Precio de venta' : 'Precio del salón'} actualizado para "${service.name}".`,
+      'success'
+    );
+  }
+
+  function confirmDeleteService(serviceId) {
+    const service = state.services.find((s) => s.id === serviceId);
+    if (!service) return;
+
+    openModal({
+      title: 'Eliminar Servicio',
+      bodyHtml: `<p>¿Seguro que deseas eliminar el servicio <strong>${escapeHtml(service.name)}</strong> del catálogo?</p>`,
+      buttons: [
+        { label: 'Cancelar', className: 'btn btn-secondary' },
+        {
+          label: 'Eliminar',
+          className: 'btn btn-primary',
+          onClick: () => {
+            state.services = state.services.filter((s) => s.id !== serviceId);
+            state.cart = state.cart.filter((c) => c.serviceId !== serviceId);
+            saveState();
+            renderAll();
+            showToast(`Servicio "${service.name}" eliminado.`, 'info');
+          },
+        },
+      ],
+    });
+  }
+
+  // =========================================================================
+  // Event Listeners & Initialization
+  // =========================================================================
+
+  function bindEvents() {
+    // Hamburger sidebar toggle & click-outside close
+    document.getElementById('btn-toggle-sidebar').addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleSidebar();
+    });
+
+    document.getElementById('sidebar-backdrop').addEventListener('click', closeSidebar);
+
+    document.addEventListener('click', (e) => {
+      if (state.sidebarCollapsed) return;
+      const clickedSidebar = e.target.closest('#sidebar');
+      const clickedToggle = e.target.closest('#btn-toggle-sidebar');
+      if (!clickedSidebar && !clickedToggle) {
+        closeSidebar();
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeSidebar();
+        closeAplazoPosModal();
+        closeCashCloseModal();
+      }
+    });
+
+    // Aplazo POS iframe modal
+    const APLAZO_POS_URL = 'https://posui.aplazo.mx/authorization/login';
+
+    function openAplazoPosModal(selectPaymentMethod = false) {
+      const modal = document.getElementById('aplazo-pos-modal');
+      const iframe = document.getElementById('aplazo-pos-iframe');
+      const totalEl = document.getElementById('aplazo-modal-ticket-total');
+      if (!modal || !iframe) return;
+
+      if (selectPaymentMethod) {
+        const paySelect = document.getElementById('sale-payment');
+        if (paySelect) paySelect.value = 'Aplazo';
+      }
+
+      const currentTotal = state.cart.reduce((sum, item) => sum + item.salePrice * item.qty, 0);
+      if (totalEl) totalEl.textContent = formatMoney(currentTotal);
+
+      if (!iframe.getAttribute('src')) {
+        iframe.src = APLAZO_POS_URL;
+      }
+
+      modal.classList.add('open');
+    }
+
+    function closeAplazoPosModal() {
+      const modal = document.getElementById('aplazo-pos-modal');
+      if (modal) modal.classList.remove('open');
+    }
+
+    document.getElementById('btn-open-aplazo-pos').addEventListener('click', () => {
+      openAplazoPosModal(false);
+    });
+
+    document.getElementById('btn-ticket-open-aplazo').addEventListener('click', () => {
+      openAplazoPosModal(true);
+    });
+
+    document.getElementById('btn-aplazo-close').addEventListener('click', closeAplazoPosModal);
+
+    document.getElementById('aplazo-pos-modal').addEventListener('click', (e) => {
+      if (e.target.id === 'aplazo-pos-modal') closeAplazoPosModal();
+    });
+
+    document.getElementById('btn-aplazo-reload').addEventListener('click', () => {
+      const iframe = document.getElementById('aplazo-pos-iframe');
+      if (iframe) iframe.src = APLAZO_POS_URL;
+    });
+
+    document.getElementById('btn-aplazo-use-method').addEventListener('click', () => {
+      const paySelect = document.getElementById('sale-payment');
+      if (paySelect) paySelect.value = 'Aplazo';
+      closeAplazoPosModal();
+      switchTab('vender');
+      if (state.cart.length > 0 || state.appliedCoupon) {
+        setTicketStep(2);
+      }
+      showToast('Método de pago actualizado a Aplazo en el ticket.', 'success');
+    });
+
+    // Sidebar navigation
+    document.querySelectorAll('.nav-btn[data-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        switchTab(btn.dataset.tab);
+        closeSidebar();
+      });
+    });
+
+    document.getElementById('btn-pv-logout').addEventListener('click', () => {
+      sessionStorage.removeItem('tb_active_user');
+      window.location.replace('index.html');
+    });
+
+    // Ticket 3-step wizard controls
+    document.querySelectorAll('[data-ticket-step]').forEach((pill) => {
+      pill.addEventListener('click', () => setTicketStep(Number(pill.dataset.ticketStep)));
+    });
+
+    document.getElementById('btn-step1-next').addEventListener('click', () => setTicketStep(2));
+    document.getElementById('btn-step2-back').addEventListener('click', () => setTicketStep(1));
+    document.getElementById('btn-step2-next').addEventListener('click', () => setTicketStep(3));
+    document.getElementById('btn-step3-back').addEventListener('click', () => setTicketStep(2));
+
+    document.getElementById('sale-whatsapp').addEventListener('input', updateClientVisitsPreview);
+
+    // Step 2: Quién realizó cada servicio
+    document.getElementById('step2-performers-box').addEventListener('change', (e) => {
+      const performers = getSalonServicePerformers();
+      const applyAllSel = e.target.closest('#step2-apply-all-performer');
+      if (applyAllSel) {
+        const chosen = performers.find((p) => p.id === applyAllSel.value);
+        const pId = chosen ? chosen.id : '';
+        const pUser = chosen ? chosen.username : '';
+        const pName = chosen ? chosen.name || chosen.username : '';
+        state.cart.forEach((item) => {
+          item.performedByUserId = pId;
+          item.performedByUsername = pUser;
+          item.performedByName = pName;
+        });
+        if (state.appliedCoupon) {
+          state.couponPerformedByUserId = pId;
+          state.couponPerformedByUsername = pUser;
+          state.couponPerformedByName = pName;
+        }
+        renderStep2Performers();
+        return;
+      }
+
+      const itemSel = e.target.closest('[data-item-performer]');
+      if (itemSel) {
+        const targetItem = state.cart.find((c) => c.serviceId === itemSel.dataset.itemPerformer);
+        if (!targetItem) return;
+        const chosen = performers.find((p) => p.id === itemSel.value);
+        targetItem.performedByUserId = chosen ? chosen.id : '';
+        targetItem.performedByUsername = chosen ? chosen.username : '';
+        targetItem.performedByName = chosen ? chosen.name || chosen.username : '';
+        return;
+      }
+
+      const couponSel = e.target.closest('#step2-coupon-performer');
+      if (couponSel) {
+        const chosen = performers.find((p) => p.id === couponSel.value);
+        state.couponPerformedByUserId = chosen ? chosen.id : '';
+        state.couponPerformedByUsername = chosen ? chosen.username : '';
+        state.couponPerformedByName = chosen ? chosen.name || chosen.username : '';
+      }
+    });
+
+    // Coupon input & manager in Step 1
+    document.getElementById('btn-apply-coupon').addEventListener('click', () => {
+      applyCouponCode(document.getElementById('coupon-code-input').value);
+    });
+
+    document.getElementById('coupon-code-input').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        applyCouponCode(e.target.value);
+      }
+    });
+
+    // POS station pills
+    document.getElementById('pos-station-filters').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-station]');
+      if (!btn) return;
+      state.posStationFilter = btn.dataset.station;
+      renderPosStationFilters();
+      renderPosServicesGrid();
+    });
+
+    // POS search
+    document.getElementById('pos-search').addEventListener('input', (e) => {
+      state.posSearch = e.target.value;
+      renderPosServicesGrid();
+    });
+
+    // Add service to cart
+    document.getElementById('pos-services-container').addEventListener('click', (e) => {
+      const card = e.target.closest('[data-add-service]');
+      if (!card) return;
+      addServiceToCart(card.dataset.addService);
+    });
+
+    // Cart qty controls, price modification & applied coupon removal
+    document.getElementById('ticket-items-list').addEventListener('click', (e) => {
+      const editPriceBtn = e.target.closest('[data-edit-ticket-price]');
+      if (editPriceBtn) {
+        openEditTicketPriceModal(editPriceBtn.dataset.editTicketPrice);
+        return;
+      }
+      const removeCouponBtn = e.target.closest('[data-remove-ticket-coupon]');
+      if (removeCouponBtn) {
+        state.appliedCoupon = null;
+        state.couponPerformedByUserId = '';
+        state.couponPerformedByUsername = '';
+        state.couponPerformedByName = '';
+        document.getElementById('coupon-code-input').value = '';
+        renderCouponFeedback(null, '');
+        renderTicket();
+        return;
+      }
+      const decBtn = e.target.closest('[data-cart-dec]');
+      if (decBtn) return updateCartQty(decBtn.dataset.cartDec, -1);
+      const incBtn = e.target.closest('[data-cart-inc]');
+      if (incBtn) return updateCartQty(incBtn.dataset.cartInc, 1);
+    });
+
+    document.getElementById('btn-clear-ticket').addEventListener('click', () => {
+      state.cart = [];
+      state.appliedCoupon = null;
+      state.couponPerformedByUserId = '';
+      state.couponPerformedByUsername = '';
+      state.couponPerformedByName = '';
+      document.getElementById('coupon-code-input').value = '';
+      renderCouponFeedback(null, '');
+      renderTicket();
+    });
+
+    document.getElementById('btn-complete-sale').addEventListener('click', completeSale);
+
+    // Customer receipt modal controls
+    document.getElementById('btn-receipt-close').addEventListener('click', closeReceiptModal);
+    document.getElementById('receipt-modal').addEventListener('click', (e) => {
+      if (e.target.id === 'receipt-modal') closeReceiptModal();
+    });
+
+    document.getElementById('btn-receipt-copy').addEventListener('click', async () => {
+      if (!currentReceiptSale) return;
+      const statusEl = document.getElementById('receipt-clipboard-status');
+      const blob = await getCurrentReceiptBlob();
+      if (!blob) return;
+      const res = await copyBlobToClipboard(blob);
+      if (res.ok) {
+        statusEl.className = 'receipt-status-pill';
+        statusEl.textContent = '✓ Captura del ticket copiada. En WhatsApp presiona Ctrl+V (Pegar).';
+        showToast('Imagen del ticket copiada al portapapeles.', 'success');
+      } else {
+        statusEl.className = 'receipt-status-pill warning';
+        statusEl.textContent = 'Tu navegador bloqueó el portapapeles automático. Usa "Descargar PNG".';
+        showToast('No se pudo copiar automáticamente; puedes usar Descargar PNG.', 'error');
+      }
+    });
+
+    document.getElementById('btn-receipt-download').addEventListener('click', async () => {
+      if (!currentReceiptSale) return;
+      const blob = await getCurrentReceiptBlob();
+      if (!blob) return;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      const prefix = currentReceiptKind === 'apartado' ? 'apartado' : 'ticket';
+      a.download = `${prefix}-${String(currentReceiptSale.folio).padStart(4, '0')}.png`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+
+    document.getElementById('btn-receipt-whatsapp').addEventListener('click', () => {
+      if (!currentReceiptSale) return;
+      const url =
+        currentReceiptKind === 'apartado'
+          ? buildApartadoWhatsappUrl(currentReceiptSale)
+          : buildWhatsappUrl(currentReceiptSale);
+      window.open(url, '_blank', 'noopener');
+    });
+
+    // Apartados controls
+    document.getElementById('apt-service-search').addEventListener('input', renderApartadosServiceSelect);
+    document.getElementById('btn-apt-add-service').addEventListener('click', addServiceToApartadoDraft);
+
+    document.getElementById('apt-draft-items').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-remove-apt-draft]');
+      if (!btn) return;
+      state.apartadoDraftItems = state.apartadoDraftItems.filter((i) => i.uid !== btn.dataset.removeAptDraft);
+      renderApartadoDraftList();
+      updateApartadoDraftTotals();
+    });
+
+    document.getElementById('apt-draft-items').addEventListener('change', (e) => {
+      const dateInput = e.target.closest('[data-edit-apt-date]');
+      if (dateInput) {
+        const target = state.apartadoDraftItems.find((i) => i.uid === dateInput.dataset.editAptDate);
+        if (target) target.date = dateInput.value;
+      }
+      const timeInput = e.target.closest('[data-edit-apt-time]');
+      if (timeInput) {
+        const target = state.apartadoDraftItems.find((i) => i.uid === timeInput.dataset.editAptTime);
+        if (target) target.time = timeInput.value;
+      }
+    });
+
+    document.getElementById('apt-deposit-input').addEventListener('input', updateApartadoDraftTotals);
+
+    document.getElementById('btn-apt-clear').addEventListener('click', () => {
+      state.apartadoDraftItems = [];
+      document.getElementById('apt-client').value = '';
+      document.getElementById('apt-phone').value = '';
+      document.getElementById('apt-service-search').value = '';
+      document.getElementById('apt-deposit-input').value = '';
+      renderApartadosServiceSelect();
+      renderApartadoDraftList();
+      updateApartadoDraftTotals();
+    });
+
+    document.getElementById('btn-apt-submit').addEventListener('click', confirmCreateApartado);
+
+    document.querySelectorAll('[data-apt-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.apartadoFilter = btn.dataset.aptFilter;
+        renderApartadosTable();
+      });
+    });
+
+    document.getElementById('apt-search').addEventListener('input', (e) => {
+      state.apartadoSearch = e.target.value;
+      renderApartadosTable();
+    });
+
+    document.getElementById('apartados-table-container').addEventListener('click', async (e) => {
+      const manageBtn = e.target.closest('[data-manage-apt]');
+      if (manageBtn) return openApartadoManageModal(manageBtn.dataset.manageApt);
+
+      const ticketBtn = e.target.closest('[data-ticket-apt]');
+      if (ticketBtn) {
+        const apt = state.apartados.find((a) => a.id === ticketBtn.dataset.ticketApt);
+        if (!apt) return;
+        openApartadoReceiptModal(apt);
+        const statusEl = document.getElementById('receipt-clipboard-status');
+        try {
+          const blob = await renderApartadoToCanvasBlob(apt);
+          currentReceiptBlob = blob;
+          const res = await copyBlobToClipboard(blob);
+          statusEl.className = res.ok ? 'receipt-status-pill' : 'receipt-status-pill warning';
+          statusEl.textContent = res.ok
+            ? '✓ Captura del ticket copiada al portapapeles.'
+            : 'Vista previa lista. Usa "Copiar Imagen" o "Descargar PNG".';
+        } catch {
+          statusEl.className = 'receipt-status-pill warning';
+          statusEl.textContent = 'Vista previa lista.';
+        }
+        return;
+      }
+
+      const delBtn = e.target.closest('[data-delete-apt]');
+      if (delBtn) return confirmDeleteApartado(delBtn.dataset.deleteApt);
+    });
+
+    // Daily view date picker
+    document.getElementById('daily-date-input').addEventListener('change', (e) => {
+      if (e.target.value) {
+        state.dailyDate = e.target.value;
+        renderDailyView();
+      }
+    });
+
+    document.getElementById('btn-daily-today').addEventListener('click', () => {
+      state.dailyDate = getLocalDateKey(new Date());
+      renderDailyView();
+    });
+
+    // Daily & Period table actions (detail / delete sale)
+    const handleSalesTableClick = (e) => {
+      const viewBtn = e.target.closest('[data-view-sale]');
+      if (viewBtn) return openSaleDetailModal(viewBtn.dataset.viewSale);
+      const delBtn = e.target.closest('[data-delete-sale]');
+      if (delBtn) return confirmDeleteSale(delBtn.dataset.deleteSale);
+    };
+
+    document.getElementById('daily-table-container').addEventListener('click', handleSalesTableClick);
+    document.getElementById('period-table-container').addEventListener('click', handleSalesTableClick);
+
+    // Period controls
+    document.querySelectorAll('[data-period]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.periodMode = btn.dataset.period;
+        renderPeriodsView();
+      });
+    });
+
+    document.getElementById('period-week-input').addEventListener('change', (e) => {
+      if (e.target.value) {
+        state.periodWeekRef = e.target.value;
+        renderPeriodsView();
+      }
+    });
+
+    document.getElementById('period-month-input').addEventListener('change', (e) => {
+      if (e.target.value) {
+        state.periodMonthRef = e.target.value;
+        renderPeriodsView();
+      }
+    });
+
+    document.getElementById('period-year-input').addEventListener('change', (e) => {
+      const y = Number(e.target.value);
+      if (Number.isFinite(y) && y >= 2020 && y <= 2100) {
+        state.periodYearRef = Math.floor(y);
+        renderPeriodsView();
+      }
+    });
+
+    // Configuration forms & inline edits
+    document.getElementById('form-add-station').addEventListener('submit', handleAddStation);
+    document.getElementById('form-add-service').addEventListener('submit', handleAddService);
+
+    document.getElementById('config-stations-list').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-delete-station]');
+      if (btn) confirmDeleteStation(btn.dataset.deleteStation);
+    });
+
+    const configServicesContainer = document.getElementById('config-services-container');
+    configServicesContainer.addEventListener('change', (e) => {
+      const stationSelect = e.target.closest('[data-edit-station]');
+      if (stationSelect) return updateServiceField(stationSelect.dataset.editStation, 'stationId', stationSelect.value);
+
+      const salePriceInput = e.target.closest('[data-edit-sale-price]');
+      if (salePriceInput) return updateServiceField(salePriceInput.dataset.editSalePrice, 'salePrice', salePriceInput.value);
+
+      const salonPriceInput = e.target.closest('[data-edit-salon-price]');
+      if (salonPriceInput) return updateServiceField(salonPriceInput.dataset.editSalonPrice, 'salonPrice', salonPriceInput.value);
+    });
+
+    configServicesContainer.addEventListener('click', (e) => {
+      const delBtn = e.target.closest('[data-delete-service]');
+      if (delBtn) confirmDeleteService(delBtn.dataset.deleteService);
+    });
+
+    // Cash register open / close / reminders
+    document.getElementById('form-cash-open').addEventListener('submit', handleOpenCashRegister);
+    document.getElementById('btn-cash-close').addEventListener('click', openCashCloseModal);
+    document.getElementById('btn-cash-close-x').addEventListener('click', closeCashCloseModal);
+    document.getElementById('btn-cash-close-cancel').addEventListener('click', closeCashCloseModal);
+    document.getElementById('cash-close-modal').addEventListener('click', (e) => {
+      if (e.target.id === 'cash-close-modal') closeCashCloseModal();
+    });
+    document.getElementById('btn-cash-close-confirm').addEventListener('click', confirmCloseCashRegister);
+    document.getElementById('btn-cash-close-copy').addEventListener('click', handleCopyCashCloseCapture);
+    document.getElementById('btn-cash-close-download').addEventListener('click', handleDownloadCashCloseCapture);
+
+    document.getElementById('btn-reminder-open-close').addEventListener('click', () => {
+      hideCashReminderBanner();
+      openCashCloseModal();
+    });
+    document.getElementById('btn-reminder-dismiss').addEventListener('click', hideCashReminderBanner);
+
+    window.addEventListener('storage', (ev) => {
+      if (!ev || !ev.key) return;
+      if (!Object.values(STORAGE_KEYS).includes(ev.key) && ev.key !== 'tb_users') return;
+      state.stations = loadJson(STORAGE_KEYS.stations, []);
+      state.services = loadJson(STORAGE_KEYS.services, []);
+      state.sales = loadJson(STORAGE_KEYS.sales, []);
+      state.coupons = loadJson(STORAGE_KEYS.coupons, []);
+      state.apartados = loadJson(STORAGE_KEYS.apartados, []);
+      state.nextFolio = loadNumber(STORAGE_KEYS.nextFolio, 1);
+      state.nextApartadoFolio = loadNumber(STORAGE_KEYS.nextApartadoFolio, 1);
+      state.cashRegister = loadJsonObject(STORAGE_KEYS.cashRegister, null);
+      state.cashHistory = loadJson(STORAGE_KEYS.cashHistory, []);
+      renderAll();
+      if (ev.key === STORAGE_KEYS.cashRegister) {
+        syncCashRegisterLockUi();
+      }
+    });
+  }
+
+  // =========================================================================
+  // Apertura / Cierre de Caja + Recordatorios constantes 15 / 30 min
+  // =========================================================================
+
+  let cashReminderTimerId = null;
+
+  function isCashRegisterOpen() {
+    return Boolean(state.cashRegister && state.cashRegister.openedAt && !state.cashRegister.closedAt);
+  }
+
+  function saveCashState() {
+    if (state.cashRegister) {
+      localStorage.setItem(STORAGE_KEYS.cashRegister, JSON.stringify(state.cashRegister));
+    } else {
+      localStorage.removeItem(STORAGE_KEYS.cashRegister);
+    }
+    localStorage.setItem(STORAGE_KEYS.cashHistory, JSON.stringify(state.cashHistory));
+  }
+
+  function showCashReminderBanner() {
+    if (!isCashRegisterOpen()) return;
+    const banner = document.getElementById('cash-reminder-banner');
+    const textEl = document.getElementById('cash-reminder-text');
+    const summary = computeShiftCashBreakdown();
+    const userLabel = activeUser.name || activeUser.username;
+    if (textEl) {
+      textEl.textContent = `${userLabel}, recuerda cerrar caja antes de irte: Efectivo ${formatMoney(summary.efectivo)}, Transferencias ${formatMoney(summary.transferencia)} y Tarjeta: ${formatMoney(summary.tarjeta)} van a Santander .`;
+    }
+    if (banner) banner.classList.add('open');
+    showToast('Recordatorio: No olvides cerrar caja y enviar la captura al grupo antes de irte.', 'info', 6000);
+  }
+
+  function hideCashReminderBanner() {
+    const banner = document.getElementById('cash-reminder-banner');
+    if (banner) banner.classList.remove('open');
+  }
+
+  function stopCashReminderLoop() {
+    if (cashReminderTimerId) {
+      clearInterval(cashReminderTimerId);
+      cashReminderTimerId = null;
+    }
+    hideCashReminderBanner();
+  }
+
+  function startCashReminderLoop() {
+    stopCashReminderLoop();
+    if (!isCashRegisterOpen()) return;
+    const mins = Number(state.cashRegister.reminderIntervalMinutes) === 30 ? 30 : 15;
+    const intervalMs = mins * 60 * 1000;
+    cashReminderTimerId = setInterval(() => {
+      if (isCashRegisterOpen()) {
+        showCashReminderBanner();
+      } else {
+        stopCashReminderLoop();
+      }
+    }, intervalMs);
+  }
+
+  function syncCashRegisterLockUi() {
+    const shell = document.getElementById('app-shell');
+    const openModal = document.getElementById('cash-open-modal');
+    const statusTextEl = document.getElementById('cash-status-text');
+    const openUserEl = document.getElementById('cash-open-session-user');
+
+    if (openUserEl) {
+      openUserEl.textContent = `${activeUser.name || activeUser.username}`;
+    }
+
+    const open = isCashRegisterOpen();
+    if (shell) shell.classList.toggle('cash-locked', !open);
+
+    if (!open) {
+      stopCashReminderLoop();
+      if (openModal) openModal.classList.add('open');
+      if (statusTextEl) statusTextEl.textContent = 'Caja cerrada';
+    } else {
+      if (openModal) openModal.classList.remove('open');
+      if (statusTextEl) {
+        statusTextEl.textContent = `Caja abierta · Fondo ${formatMoney(state.cashRegister.openingAmount)}`;
+      }
+      startCashReminderLoop();
+    }
+  }
+
+  function handleOpenCashRegister(e) {
+    e.preventDefault();
+    const amountInput = document.getElementById('cash-open-amount');
+    const reminderSelect = document.getElementById('cash-open-reminder');
+    const notesInput = document.getElementById('cash-open-notes');
+
+    const amount = Number(amountInput.value);
+    if (!Number.isFinite(amount) || amount < 0) {
+      showToast('Ingresa un monto de fondo inicial válido.', 'error');
+      amountInput.focus();
+      return;
+    }
+
+    const reminderMins = Number(reminderSelect.value) === 30 ? 30 : 15;
+    const now = new Date();
+
+    state.cashRegister = {
+      id: generateId('cash'),
+      openedAt: now.toISOString(),
+      openedDateKey: getLocalDateKey(now),
+      openedByUsername: activeUser.username,
+      openedByName: activeUser.name || activeUser.username,
+      openedByRole: activeUser.role || 'Usuario',
+      openingAmount: amount,
+      reminderIntervalMinutes: reminderMins,
+      notes: (notesInput.value || '').trim(),
+      closedAt: null,
+    };
+
+    saveCashState();
+    notesInput.value = '';
+    syncCashRegisterLockUi();
+    showToast(`Caja aperturada con ${formatMoney(amount)}.`, 'success', 4500);
+  }
+
+  function computeShiftCashBreakdown() {
+    const openedMs = state.cashRegister && state.cashRegister.openedAt
+      ? new Date(state.cashRegister.openedAt).getTime()
+      : 0;
+
+    let efectivo = 0;
+    let transferencia = 0;
+    let tarjeta = 0;
+    let aplazo = 0;
+
+    const addAmount = (method, amount) => {
+      const val = Number(amount || 0);
+      if (!Number.isFinite(val) || val <= 0) return;
+      if (method === 'Transferencia') transferencia += val;
+      else if (method === 'Tarjeta') tarjeta += val;
+      else if (method === 'Aplazo') aplazo += val;
+      else efectivo += val;
+    };
+
+    state.sales.forEach((sale) => {
+      const ts = new Date(sale.timestamp || 0).getTime();
+      if (ts >= openedMs) {
+        addAmount(sale.paymentMethod || 'Efectivo', sale.totalSale);
+      }
+    });
+
+    state.apartados.forEach((apt) => {
+      (apt.payments || []).forEach((p) => {
+        const ts = new Date(p.timestamp || 0).getTime();
+        if (ts >= openedMs) {
+          addAmount(p.method || 'Efectivo', p.amount);
+        }
+      });
+    });
+
+    const egresos = loadJson('tb_egresos', []);
+    const egresosShift = egresos
+      .filter((e) => new Date(e.timestamp || 0).getTime() >= openedMs)
+      .reduce((sum, e) => sum + Number(e.amount || 0), 0);
+
+    const opening = state.cashRegister ? Number(state.cashRegister.openingAmount || 0) : 0;
+    const totalCobrado = efectivo + transferencia + tarjeta + aplazo - egresosShift;
+    const efectivoNeto = efectivo - egresosShift;
+    const drawerCashTotal = opening + efectivoNeto;
+
+    return {
+      opening,
+      efectivo: efectivoNeto,
+      efectivoBruto: efectivo,
+      egresosShift,
+      transferencia,
+      tarjeta,
+      aplazo,
+      totalCobrado,
+      drawerCashTotal,
+    };
+  }
+
+  let lastCashCloseMeta = null;
+
+  function openCashCloseModal() {
+    if (!isCashRegisterOpen()) {
+      syncCashRegisterLockUi();
+      return;
+    }
+
+    const now = new Date();
+    const dateStr = now.toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    const timeStr = now.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    const openTime = new Date(state.cashRegister.openedAt).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+
+    const summary = computeShiftCashBreakdown();
+    const datetimeText = `${dateStr} · ${timeStr}`;
+    const userText = `${activeUser.name || activeUser.username} (${activeUser.username})`;
+    const openInfoText = `${openTime} · Fondo ${formatMoney(summary.opening)}`;
+
+    lastCashCloseMeta = {
+      dateKey: getLocalDateKey(now),
+      datetimeText,
+      userText,
+      openInfoText,
+      summary,
+    };
+
+    document.getElementById('cash-close-datetime').textContent = datetimeText;
+    document.getElementById('cash-close-session-user').textContent = userText;
+    document.getElementById('cash-close-open-info').textContent = openInfoText;
+
+    document.getElementById('cash-close-cash-amount').textContent = formatMoney(summary.efectivo);
+    document.getElementById('cash-close-drawer-note').textContent =
+      summary.egresosShift > 0
+        ? `Fondo inicial: ${formatMoney(summary.opening)} · Egresos: -${formatMoney(summary.egresosShift)} · En gaveta: ${formatMoney(summary.drawerCashTotal)}`
+        : `Fondo inicial: ${formatMoney(summary.opening)} · Total en gaveta: ${formatMoney(summary.drawerCashTotal)}`;
+    document.getElementById('cash-close-transfer-amount').textContent = formatMoney(summary.transferencia);
+    document.getElementById('cash-close-card-amount').textContent = formatMoney(summary.tarjeta);
+    document.getElementById('cash-close-aplazo-amount').textContent = formatMoney(summary.aplazo);
+    document.getElementById('cash-close-total-amount').textContent = formatMoney(summary.totalCobrado);
+
+    const statusEl = document.getElementById('cash-close-copy-status');
+    if (statusEl) {
+      statusEl.className = 'receipt-status-pill';
+      statusEl.textContent = 'Presiona "Capturar Resumen" para copiar solo esta tarjeta y pegarla en WhatsApp.';
+    }
+
+    document.getElementById('cash-close-modal').classList.add('open');
+  }
+
+  async function buildCashCloseCaptureBlob() {
+    if (!lastCashCloseMeta) return null;
+    const { datetimeText, userText, openInfoText, summary } = lastCashCloseMeta;
+
+    const [logoImg] = await loadReceiptCanvasAssets();
+    const scale = 2;
+    const w = 540;
+    const h = 585;
+    const canvas = document.createElement('canvas');
+    canvas.width = w * scale;
+    canvas.height = h * scale;
+    const ctx = canvas.getContext('2d');
+    ctx.scale(scale, scale);
+
+    ctx.fillStyle = '#ffffff';
+    drawRoundedRect(ctx, 0, 0, w, h, 16);
+    ctx.fill();
+
+    // Header
+    const heroGrad = ctx.createLinearGradient(0, 0, w, 74);
+    heroGrad.addColorStop(0, '#161219');
+    heroGrad.addColorStop(1, '#251d2a');
+    ctx.fillStyle = heroGrad;
+    ctx.fillRect(0, 0, w, 74);
+    ctx.fillStyle = '#b8864b';
+    ctx.fillRect(0, 72, w, 3);
+
+    if (logoImg) {
+      const r = Math.min(44 / logoImg.width, 44 / logoImg.height);
+      const dw = logoImg.width * r;
+      const dh = logoImg.height * r;
+      ctx.drawImage(logoImg, 20 + (44 - dw) / 2, 15 + (44 - dh) / 2, dw, dh);
+    }
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#e4bc7d';
+    ctx.font = '700 10px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    ctx.fillText('PLATAFORMA KUBO · CORTE DE CAJA', 76, 30);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '700 20px "Cormorant Garamond", Georgia, serif';
+    ctx.fillText('Resumen para Envío al Grupo', 76, 54);
+
+    // Meta bar
+    ctx.fillStyle = '#faf7f2';
+    ctx.fillRect(0, 75, w, 62);
+    ctx.strokeStyle = '#e7dfd4';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, 137);
+    ctx.lineTo(w, 137);
+    ctx.stroke();
+
+    const metaCols = [
+      { label: 'FECHA Y HORA', val: datetimeText, x: 20 },
+      { label: 'INICIÓ SESIÓN', val: userText.slice(0, 24), x: 198 },
+      { label: 'APERTURA', val: openInfoText, x: 378 },
+    ];
+    metaCols.forEach((m) => {
+      ctx.fillStyle = '#8c8291';
+      ctx.font = '700 9px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+      ctx.fillText(m.label, m.x, 97);
+      ctx.fillStyle = '#1a161d';
+      ctx.font = '700 11.5px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+      ctx.fillText(m.val, m.x, 116);
+    });
+
+    // Rows
+    const rows = [
+      {
+        title: 'Efectivo',
+        sub: 'Depositar esta cantidad a la cuenta ',
+        note: `Fondo inicial: ${formatMoney(summary.opening)} · Total en gaveta: ${formatMoney(summary.drawerCashTotal)}`,
+        amount: formatMoney(summary.efectivo),
+        muted: false,
+      },
+      {
+        title: 'Transferencias',
+        sub: 'Deben ser transferidas a la cuenta ',
+        note: '',
+        amount: formatMoney(summary.transferencia),
+        muted: false,
+      },
+      {
+        title: 'Pagos con Tarjeta',
+        sub: 'Deben ser transferidas a la cuenta ',
+        note: '',
+        amount: formatMoney(summary.tarjeta),
+        muted: false,
+      },
+      {
+        title: 'Aplazo',
+        sub: 'Cobros autorizados con Aplazo en el turno',
+        note: '',
+        amount: formatMoney(summary.aplazo),
+        muted: true,
+      },
+    ];
+
+    let ry = 154;
+    rows.forEach((row) => {
+      const rh = row.note ? 76 : 64;
+      drawRoundedRect(ctx, 20, ry, w - 40, rh, 12);
+      ctx.fillStyle = row.muted ? '#f8f5f1' : '#fcfaf6';
+      ctx.fill();
+      ctx.strokeStyle = row.muted ? '#e7dfd4' : '#e6dac8';
+      ctx.stroke();
+
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#1a161d';
+      ctx.font = '700 13.5px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+      ctx.fillText(row.title, 34, ry + 23);
+
+      ctx.fillStyle = '#6b4b22';
+      ctx.font = '600 11.5px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+      ctx.fillText(row.sub, 34, ry + 41);
+
+      if (row.note) {
+        ctx.fillStyle = '#6d6473';
+        ctx.font = '500 10.5px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+        ctx.fillText(row.note, 34, ry + 59);
+      }
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#161219';
+      ctx.font = '800 18px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+      ctx.fillText(row.amount, w - 34, ry + rh / 2 + 6);
+
+      ry += rh + 10;
+    });
+
+    // Total bar
+    drawRoundedRect(ctx, 20, ry + 4, w - 40, 52, 12);
+    ctx.fillStyle = '#17131a';
+    ctx.fill();
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '700 13px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    ctx.fillText('Total Cobrado en el Turno', 36, ry + 35);
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#f4d99b';
+    ctx.font = '800 19px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    ctx.fillText(formatMoney(summary.totalCobrado), w - 36, ry + 36);
+
+    return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+  }
+
+  async function handleCopyCashCloseCapture() {
+    const statusEl = document.getElementById('cash-close-copy-status');
+    try {
+      const blob = await buildCashCloseCaptureBlob();
+      if (!blob) return;
+      const res = await copyBlobToClipboard(blob);
+      if (res.ok) {
+        if (statusEl) {
+          statusEl.className = 'receipt-status-pill';
+          statusEl.textContent = '✓ Captura copiada. Pega en WhatsApp (Ctrl+V).';
+        }
+        showToast('Captura copiada, pega en WhatsApp.', 'success', 4500);
+      } else {
+        if (statusEl) {
+          statusEl.className = 'receipt-status-pill warning';
+          statusEl.textContent = 'El navegador bloqueó el portapapeles automático. Usa "Descargar PNG".';
+        }
+        showToast('No se pudo copiar automático; usa "Descargar PNG".', 'error', 4000);
+      }
+    } catch {
+      showToast('No se pudo generar la captura del resumen.', 'error');
+    }
+  }
+
+  async function handleDownloadCashCloseCapture() {
+    if (!lastCashCloseMeta) return;
+    const blob = await buildCashCloseCaptureBlob();
+    if (!blob) return;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `corte-caja-${lastCashCloseMeta.dateKey}.png`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast('Resumen descargado en PNG. Compártelo en WhatsApp.', 'success');
+  }
+
+  function closeCashCloseModal() {
+    const modal = document.getElementById('cash-close-modal');
+    if (modal) modal.classList.remove('open');
+  }
+
+  function confirmCloseCashRegister() {
+    if (!isCashRegisterOpen()) return;
+    const now = new Date();
+    const summary = computeShiftCashBreakdown();
+
+    const closedRecord = {
+      ...state.cashRegister,
+      closedAt: now.toISOString(),
+      closedDateKey: getLocalDateKey(now),
+      closedByUsername: activeUser.username,
+      closedByName: activeUser.name || activeUser.username,
+      summary,
+    };
+
+    state.cashHistory.unshift(closedRecord);
+    state.cashRegister = null;
+    saveCashState();
+    stopCashReminderLoop();
+    closeCashCloseModal();
+    sessionStorage.setItem(
+      'tb_resdia_cierre_trigger',
+      JSON.stringify({ closedId: closedRecord.id, dateKey: closedRecord.closedDateKey, ts: Date.now() })
+    );
+    window.location.href = 'resdia.html?cierre=1';
+  }
+
+  function hidePageLoader() {
+    const loader = document.getElementById('page-loader');
+    if (!loader || loader.classList.contains('hidden')) return;
+    loader.classList.add('hidden');
+    setTimeout(() => {
+      loader.style.display = 'none';
+    }, 450);
+  }
+
+  function setupPageLoader() {
+    const minDisplayMs = 950;
+    const startAt = Date.now();
+    const dismiss = () => {
+      const elapsed = Date.now() - startAt;
+      const wait = Math.max(0, minDisplayMs - elapsed);
+      setTimeout(hidePageLoader, wait);
+    };
+
+    if (document.readyState === 'complete') {
+      dismiss();
+    } else {
+      window.addEventListener('load', dismiss, { once: true });
+      setTimeout(hidePageLoader, 2500);
+    }
+  }
+
+  function init() {
+    restoreUiDraft();
+    applySidebarState();
+    updateClock();
+    setInterval(updateClock, 1000);
+    bindEvents();
+    renderAll();
+    if (window.TBPageState) window.TBPageState.restoreInputs();
+    if (state.activeTab && state.activeTab !== 'vender' && state.activeTab !== 'config') {
+      switchTab(state.activeTab);
+    }
+    if (state.ticketStep > 1 && (state.cart.length > 0 || state.appliedCoupon)) {
+      setTicketStep(state.ticketStep);
+    }
+    window.addEventListener('pagehide', persistUiDraft);
+    window.addEventListener('beforeunload', persistUiDraft);
+    if (window.TBPageState) setTimeout(() => window.TBPageState.restoreScrolls(), 70);
+    syncCashRegisterLockUi();
+    setupPageLoader();
+  }
+
+  init();
+})();

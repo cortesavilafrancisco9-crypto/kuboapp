@@ -1,0 +1,212 @@
+/* ==========================================================================
+   Plataforma Kubo — Resumen del Día Completo (resdia.html)
+   Extiende tokens y componentes base de pv.css
+   ========================================================================== */
+
+.sidebar-nav-divider {
+  margin: 10px 10px 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.nav-link-anchor {
+  text-decoration: none;
+}
+
+.resdia-summary-card {
+  overflow: hidden;
+  border-color: #dfd2be;
+}
+
+.resdia-summary-hero {
+  background: linear-gradient(135deg, #17131a 0%, #241c2b 100%);
+  color: #ffffff;
+  padding: 16px 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  border-bottom: 2px solid var(--accent-primary);
+}
+
+.resdia-brand-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.resdia-brand-left img {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+}
+
+.resdia-kicker {
+  display: block;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #e4bc7d;
+}
+
+.resdia-brand-left h2 {
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.resdia-session-stamp {
+  text-align: right;
+  font-size: 11.5px;
+  color: rgba(247, 244, 240, 0.78);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.resdia-session-stamp strong {
+  color: #f4d99b;
+}
+
+.resdia-kpi-row {
+  padding: 16px 22px 12px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.resdia-kpi-box {
+  padding: 13px 15px;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-alt);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.resdia-kpi-box span {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.resdia-kpi-box strong {
+  font-size: 23px;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.resdia-kpi-box small {
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.resdia-kpi-box.expense strong {
+  color: var(--danger);
+}
+
+.resdia-kpi-box.net {
+  background: linear-gradient(135deg, #17131a 0%, #241c2b 100%);
+  border-color: rgba(212, 166, 86, 0.48);
+}
+
+.resdia-kpi-box.net span {
+  color: #e4bc7d;
+}
+
+.resdia-kpi-box.net strong {
+  color: #f4d99b;
+}
+
+.resdia-kpi-box.net small {
+  color: rgba(247, 244, 240, 0.72);
+}
+
+.resdia-methods-strip {
+  padding: 0 22px 16px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.resdia-method-pill {
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  background: #fcfaf6;
+  border: 1px solid #e6dac8;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.resdia-method-pill span {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.resdia-method-pill strong {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.resdia-bottom-summary {
+  padding: 13px 18px;
+  background: var(--bg-surface-alt);
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+
+.resdia-foot-net {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.resdia-foot-net strong {
+  font-size: 16px;
+  color: var(--accent-primary-hover);
+}
+
+.resdia-cierre-card {
+  width: 520px;
+}
+
+.resdia-cierre-msg {
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: #fef6e6;
+  border: 1.5px dashed #c89138;
+  color: #5e3d0c;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.resdia-cierre-msg strong {
+  font-size: 13.5px;
+}
+
+.resdia-cierre-msg p {
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.resdia-cierre-footer {
+  justify-content: space-between !important;
+  flex-wrap: wrap;
+}
+
+.badge-danger {
+  background: var(--danger-soft);
+  color: var(--danger);
+}

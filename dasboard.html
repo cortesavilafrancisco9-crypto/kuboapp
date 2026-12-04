@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=1200, initial-scale=1.0" />
+  <title>Plataforma Kubo — Dashboard Ejecutivo</title>
+  <link rel="icon" type="image/png" href="imagenes/logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/pv.css" />
+  <link rel="stylesheet" href="css/dashboard.css" />
+  <link rel="stylesheet" href="css/monthly-theme.css" />
+  <script src="js/window-guard.js"></script>
+</head>
+<body>
+  <!-- Luxury Page Loader -->
+  <div class="page-loader" id="page-loader" aria-hidden="true">
+    <div class="loader-ambient"></div>
+    <div class="loader-stage">
+      <div class="loader-crest">
+        <div class="loader-ring loader-ring-outer"></div>
+        <div class="loader-ring loader-ring-inner"></div>
+        <img src="imagenes/kubo.png" alt="Plataforma Kubo" class="loader-logo" />
+      </div>
+      <div class="loader-bar-track">
+        <div class="loader-bar-fill"></div>
+      </div>
+      <p class="loader-caption">Cargando Dashboard Ejecutivo</p>
+    </div>
+  </div>
+
+  <div class="app-shell sidebar-collapsed" id="app-shell">
+    <!-- Sidebar Navigation (Hamburger Drawer) -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand-block">
+        <img src="imagenes/logoh.png" alt="Plataforma Kubo" class="sidebar-brand-logo" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+        <div class="brand-title" style="display:none;">Plataforma Kubo</div>
+      </div>
+
+      <div class="nav-section-label">Dashboard</div>
+      <nav class="nav-list" aria-label="Navegación del dashboard">
+        <button class="nav-btn active" data-tab="resumen" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect width="7" height="9" x="3" y="3" rx="1" />
+            <rect width="7" height="5" x="14" y="3" rx="1" />
+            <rect width="7" height="9" x="14" y="12" rx="1" />
+            <rect width="7" height="5" x="3" y="16" rx="1" />
+          </svg>
+          <span>Resumen General</span>
+        </button>
+
+        <button class="nav-btn" data-tab="finanzas" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="1" x2="12" y2="23" />
+            <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+          </svg>
+          <span>Finanzas y Descuentos</span>
+        </button>
+
+        <button class="nav-btn" data-tab="equipo" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+            <circle cx="9" cy="7" r="4" />
+            <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+            <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+          </svg>
+          <span>Academia y Equipo</span>
+        </button>
+
+        <div class="sidebar-nav-divider"></div>
+
+        <a class="nav-btn nav-link-anchor" href="menu.html">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+            <polyline points="9 22 9 12 15 12 15 22" />
+          </svg>
+          <span>Menú Principal</span>
+        </a>
+
+        <a class="nav-btn nav-link-anchor" href="pv.html">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+            <path d="M3 6h18" />
+            <path d="M16 10a4 4 0 0 1-8 0" />
+          </svg>
+          <span>Punto de Venta</span>
+        </a>
+
+        <a class="nav-btn nav-link-anchor" href="academia.html">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
+            <path d="M6 12v5c3 3 9 3 12 0v-5" />
+          </svg>
+          <span>Academia</span>
+        </a>
+
+        <a class="nav-btn nav-link-anchor" href="checador.html">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10" />
+            <polyline points="12 6 12 12 16 14" />
+          </svg>
+          <span>Checador</span>
+        </a>
+
+        <button class="nav-btn nav-btn-logout" id="btn-dash-logout" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+            <polyline points="16 17 21 12 16 7" />
+            <line x1="21" y1="12" x2="9" y2="12" />
+          </svg>
+          <span>Cerrar Sesión</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="sidebar-stat">
+          <span>Tickets POS</span>
+          <strong class="tabular" id="dash-side-sales">0</strong>
+        </div>
+        <div class="sidebar-stat">
+          <span>Apartados</span>
+          <strong class="tabular" id="dash-side-apartados">0</strong>
+        </div>
+        <div class="sidebar-stat">
+          <span>Alumnas</span>
+          <strong class="tabular" id="dash-side-students">0</strong>
+        </div>
+        <div class="sidebar-stat">
+          <span>Personal</span>
+          <strong class="tabular" id="dash-side-staff">0</strong>
+        </div>
+      </div>
+    </aside>
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+    <!-- Main Workspace -->
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="hamburger-btn" id="btn-toggle-sidebar" aria-label="Mostrar u ocultar menú" title="Menú">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <line x1="3" y1="12" x2="21" y2="12" />
+              <line x1="3" y1="18" x2="21" y2="18" />
+            </svg>
+          </button>
+          <div class="topbar-title-group">
+            <h1 id="topbar-title">Dashboard · Plataforma Kubo</h1>
+            <p id="topbar-subtitle">Visión ejecutiva de ingresos, ventas, apartados, academia y asistencia en tiempo real.</p>
+          </div>
+        </div>
+        <div class="topbar-meta">
+          <a href="menu.html" class="btn btn-secondary btn-sm btn-topbar-menu" style="text-decoration: none;">← Menú</a>
+          <div class="dash-user-pill" id="dash-user-pill">—</div>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-dash-refresh">Actualizar</button>
+          <div class="live-clock">
+            <span id="dash-clock-date">—</span>
+            <span>·</span>
+            <strong class="tabular" id="dash-clock-time">00:00:00</strong>
+          </div>
+        </div>
+      </header>
+
+      <main class="workspace-content">
+        <!-- ================================================================
+             TAB 1: RESUMEN GENERAL
+             ================================================================ -->
+        <section class="tab-panel scroll-panel active" id="tab-resumen">
+          <!-- Executive Hero + Range Selector -->
+          <div class="dash-hero">
+            <div class="dash-hero-left">
+              <span class="dash-hero-kicker">Plataforma Kubo · Centro Ejecutivo</span>
+              <h2>Control Total del Negocio</h2>
+              <p id="dash-hero-period-label">Mostrando resultados consolidados en tiempo real.</p>
+            </div>
+            <div class="dash-hero-controls">
+              <div class="segmented-control dash-range-pills" role="tablist" aria-label="Rango del dashboard">
+                <button type="button" class="segmented-btn active" data-dash-range="today">Hoy</button>
+                <button type="button" class="segmented-btn" data-dash-range="week">Semana</button>
+                <button type="button" class="segmented-btn" data-dash-range="month">Mes</button>
+                <button type="button" class="segmented-btn" data-dash-range="all">Todo</button>
+              </div>
+              <input type="date" class="form-control" id="dash-date-input" style="width: 158px;" title="Fecha de referencia" />
+            </div>
+          </div>
+
+          <!-- 6 Key KPI Cards -->
+          <div class="dash-kpi-grid">
+            <div class="card kpi-card dash-kpi-highlight">
+              <span class="kpi-label">Ingresos Consolidados</span>
+              <strong class="kpi-value accent tabular" id="dash-kpi-revenue">$0.00</strong>
+              <span class="kpi-sub" id="dash-kpi-revenue-sub">POS + Apartados + Academia</span>
+            </div>
+            <div class="card kpi-card">
+              <span class="kpi-label">Ventas POS</span>
+              <strong class="kpi-value tabular" id="dash-kpi-pos">$0.00</strong>
+              <span class="kpi-sub" id="dash-kpi-pos-sub">0 tickets · Salón $0.00</span>
+            </div>
+            <div class="card kpi-card">
+              <span class="kpi-label">Apartados</span>
+              <strong class="kpi-value tabular" id="dash-kpi-apartados">$0.00</strong>
+              <span class="kpi-sub" id="dash-kpi-apartados-sub">0 activos · Saldo $0.00</span>
+            </div>
+            <div class="card kpi-card">
+              <span class="kpi-label">Academia</span>
+              <strong class="kpi-value tabular" id="dash-kpi-academia">$0.00</strong>
+              <span class="kpi-sub" id="dash-kpi-academia-sub">0 alumnas · 0 leads</span>
+            </div>
+            <div class="card kpi-card">
+              <span class="kpi-label">Descuentos Aplicados</span>
+              <strong class="kpi-value tabular" id="dash-kpi-discounts">$0.00</strong>
+              <span class="kpi-sub" id="dash-kpi-discounts-sub">0 ajustes registrados</span>
+            </div>
+            <div class="card kpi-card">
+              <span class="kpi-label">Personal y Checadas</span>
+              <strong class="kpi-value tabular" id="dash-kpi-staff">0</strong>
+              <span class="kpi-sub" id="dash-kpi-staff-sub">0 en turno · 0h 00m periodo</span>
+            </div>
+          </div>
+
+          <!-- Visual Analytics Grid -->
+          <div class="dash-analytics-grid">
+            <div class="card chart-card">
+              <div class="chart-card-header">
+                <h3>Ingresos por Línea de Negocio</h3>
+                <span class="badge badge-station" id="dash-lines-badge">Periodo</span>
+              </div>
+              <div class="dash-bars-list" id="dash-lines-breakdown">
+                <!-- Populated dynamically -->
+              </div>
+            </div>
+
+            <div class="card chart-card">
+              <div class="chart-card-header">
+                <h3>Cobros por Método de Pago</h3>
+                <span class="badge badge-neutral">POS + Apartados + Academia</span>
+              </div>
+              <div class="dash-bars-list" id="dash-methods-breakdown">
+                <!-- Populated dynamically -->
+              </div>
+            </div>
+
+            <div class="card chart-card">
+              <div class="chart-card-header">
+                <h3>Tendencia Diaria (Últimos 7 días)</h3>
+                <span class="badge badge-neutral">Ingreso consolidado</span>
+              </div>
+              <div class="bar-chart" id="dash-trend-chart">
+                <!-- Populated dynamically -->
+              </div>
+            </div>
+
+            <div class="card chart-card">
+              <div class="chart-card-header">
+                <h3>Top Servicios Más Vendidos</h3>
+                <span class="badge badge-neutral" id="dash-top-services-badge">0 servicios</span>
+              </div>
+              <div class="breakdown-list" id="dash-top-services">
+                <!-- Populated dynamically -->
+              </div>
+            </div>
+          </div>
+
+          <!-- Live Activity & Today Staff -->
+          <div class="dash-bottom-split">
+            <div class="card table-card">
+              <div class="table-card-header">
+                <h3>Actividad Reciente en Plataforma Kubo</h3>
+                <span class="badge badge-neutral tabular" id="dash-activity-badge">0 eventos</span>
+              </div>
+              <div class="table-scroll" id="dash-recent-activity">
+                <!-- Populated dynamically -->
+              </div>
+            </div>
+
+            <div class="card table-card">
+              <div class="table-card-header">
+                <h3>Estado del Equipo Hoy (Checador)</h3>
+                <span class="badge badge-station tabular" id="dash-staff-today-badge">0 activos</span>
+              </div>
+              <div class="table-scroll" id="dash-staff-today">
+                <!-- Populated dynamically -->
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             TAB 2: FINANZAS, APARTADOS Y DESCUENTOS
+             ================================================================ -->
+        <section class="tab-panel scroll-panel" id="tab-finanzas">
+          <div class="dash-finanzas-grid">
+            <div class="card table-card">
+              <div class="table-card-header">
+                <h3>Rendimiento por Estación (POS)</h3>
+                <span class="badge badge-neutral" id="dash-stations-badge">0 estaciones</span>
+              </div>
+              <div class="table-scroll" id="dash-station-table">
+                <!-- Populated dynamically -->
+              </div>
+            </div>
+
+            <div class="card table-card">
+              <div class="table-card-header">
+                <h3>Cupones de Fidelidad (10 Visitas)</h3>
+                <span class="badge badge-neutral" id="dash-coupons-badge">0 cupones</span>
+              </div>
+              <div class="table-scroll" id="dash-coupons-table">
+                <!-- Populated dynamically -->
+              </div>
+            </div>
+          </div>
+
+          <div class="card table-card">
+            <div class="table-card-header">
+              <h3>Auditoría de Descuentos en Ticket Actual</h3>
+              <span class="badge badge-warning tabular" id="dash-discounts-table-badge">0 descuentos</span>
+            </div>
+            <div class="table-scroll" id="dash-discounts-table">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+
+          <div class="card table-card">
+            <div class="table-card-header">
+              <h3>Apartados Activos Pendientes por Liquidar</h3>
+              <span class="badge badge-station tabular" id="dash-apartados-table-badge">0 activos</span>
+            </div>
+            <div class="table-scroll" id="dash-pending-apartados-table">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             TAB 3: ACADEMIA Y EQUIPO
+             ================================================================ -->
+        <section class="tab-panel scroll-panel" id="tab-equipo">
+          <div class="kpi-grid">
+            <div class="card kpi-card">
+              <span class="kpi-label">Alumnas Inscritas</span>
+              <strong class="kpi-value tabular" id="dash-aca-students-kpi">0</strong>
+              <span class="kpi-sub">Total con matrícula</span>
+            </div>
+            <div class="card kpi-card">
+              <span class="kpi-label">Leads / Prospectos</span>
+              <strong class="kpi-value tabular" id="dash-aca-leads-kpi">0</strong>
+              <span class="kpi-sub" id="dash-aca-leads-sub">0 en seguimiento · 0 convertidas</span>
+            </div>
+            <div class="card kpi-card">
+              <span class="kpi-label">Saldo por Cobrar Academia</span>
+              <strong class="kpi-value accent tabular" id="dash-aca-pending-kpi">$0.00</strong>
+              <span class="kpi-sub">Mensualidades pendientes</span>
+            </div>
+            <div class="card kpi-card">
+              <span class="kpi-label">Horas Semana (Lun–Dom)</span>
+              <strong class="kpi-value tabular" id="dash-chk-hours-kpi">0h 00m</strong>
+              <span class="kpi-sub">Acumulado del equipo</span>
+            </div>
+          </div>
+
+          <div class="dash-finanzas-grid">
+            <div class="card table-card">
+              <div class="table-card-header">
+                <h3>Embudo de Leads y Cursos</h3>
+                <span class="badge badge-neutral" id="dash-leads-badge">0 leads</span>
+              </div>
+              <div class="table-scroll" id="dash-leads-pipeline">
+                <!-- Populated dynamically -->
+              </div>
+            </div>
+
+            <div class="card table-card">
+              <div class="table-card-header">
+                <h3>Alumnas con Saldo Pendiente</h3>
+                <span class="badge badge-warning" id="dash-students-bal-badge">0 pendientes</span>
+              </div>
+              <div class="table-scroll" id="dash-students-balance-table">
+                <!-- Populated dynamically -->
+              </div>
+            </div>
+          </div>
+
+          <div class="card table-card">
+            <div class="table-card-header">
+              <h3>Resumen Semanal de Horas por Trabajador (Lun–Dom)</h3>
+              <span class="badge badge-station" id="dash-weekly-hours-badge">—</span>
+            </div>
+            <div class="table-scroll" id="dash-weekly-hours-table">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Toast Notifications -->
+  <div class="toast-container" id="toast-container" aria-live="polite"></div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="js/firebase-config.js"></script>
+  <script src="js/firebase-sync.js"></script>
+  <script src="js/page-state.js"></script>
+  <script src="js/monthly-theme.js"></script>
+  <script src="js/dashboard.js"></script>
+</body>
+</html>

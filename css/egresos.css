@@ -1,0 +1,88 @@
+/* ==========================================================================
+   Plataforma Kubo — Control de Egresos (egresos.html)
+   Extiende tokens y componentes base de pv.css
+   ========================================================================== */
+
+.sidebar-nav-divider {
+  margin: 10px 10px 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.nav-link-anchor {
+  text-decoration: none;
+}
+
+.egr-quick-tabs {
+  display: inline-flex;
+  align-self: flex-start;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 4px;
+  gap: 4px;
+  box-shadow: var(--shadow-sm);
+  flex-shrink: 0;
+}
+
+.egr-split-layout {
+  display: grid;
+  grid-template-columns: 375px 1fr;
+  gap: 16px;
+  min-height: 430px;
+  flex: 1 0 auto;
+}
+
+.egr-form-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-height: 0;
+}
+
+.egr-form-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.egr-pass-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.egr-pass-wrap .form-control {
+  padding-right: 38px;
+}
+
+.egr-pass-eye {
+  position: absolute;
+  right: 8px;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  transition: color var(--transition), background var(--transition);
+}
+
+.egr-pass-eye:hover {
+  color: var(--text-primary);
+  background: var(--bg-surface-alt);
+}
+
+.egr-pass-eye svg {
+  width: 15px;
+  height: 15px;
+}
+
+.badge-danger {
+  background: var(--danger-soft);
+  color: var(--danger);
+}

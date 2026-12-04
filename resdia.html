@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=1200, initial-scale=1.0" />
+  <title>Plataforma Kubo — Resumen del Día</title>
+  <link rel="icon" type="image/png" href="imagenes/logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/pv.css" />
+  <link rel="stylesheet" href="css/resdia.css" />
+  <link rel="stylesheet" href="css/monthly-theme.css" />
+  <script src="js/window-guard.js"></script>
+</head>
+<body>
+  <!-- Luxury Page Loader -->
+  <div class="page-loader" id="page-loader" aria-hidden="true">
+    <div class="loader-ambient"></div>
+    <div class="loader-stage">
+      <div class="loader-crest">
+        <div class="loader-ring loader-ring-outer"></div>
+        <div class="loader-ring loader-ring-inner"></div>
+        <img src="imagenes/kubo.png" alt="Plataforma Kubo" class="loader-logo" />
+      </div>
+      <div class="loader-bar-track">
+        <div class="loader-bar-fill"></div>
+      </div>
+      <p class="loader-caption">Cargando Resumen del Día</p>
+    </div>
+  </div>
+
+  <div class="app-shell sidebar-collapsed" id="app-shell">
+    <!-- Sidebar Navigation (Hamburger Drawer) -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand-block">
+        <img src="imagenes/logoh.png" alt="Plataforma Kubo" class="sidebar-brand-logo" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+        <div class="brand-title" style="display:none;">Plataforma Kubo</div>
+      </div>
+
+      <div class="nav-section-label">Operación del Día</div>
+      <nav class="nav-list" aria-label="Navegación de resumen del día">
+        <a class="nav-btn nav-link-anchor" href="menu.html">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+            <polyline points="9 22 9 12 15 12 15 22" />
+          </svg>
+          <span>Menú Principal</span>
+        </a>
+
+        <a class="nav-btn nav-link-anchor" href="pv.html">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+            <path d="M3 6h18" />
+            <path d="M16 10a4 4 0 0 1-8 0" />
+          </svg>
+          <span>Punto de Venta</span>
+        </a>
+
+        <a class="nav-btn nav-link-anchor" href="egresos.html">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2v20" />
+            <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+          </svg>
+          <span>Egresos</span>
+        </a>
+
+        <a class="nav-btn nav-link-anchor" href="dasboard.html">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect width="7" height="9" x="3" y="3" rx="1" />
+            <rect width="7" height="5" x="14" y="3" rx="1" />
+            <rect width="7" height="9" x="14" y="12" rx="1" />
+            <rect width="7" height="5" x="3" y="16" rx="1" />
+          </svg>
+          <span>Dashboard</span>
+        </a>
+
+        <button class="nav-btn nav-btn-logout" id="btn-resdia-logout" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+            <polyline points="16 17 21 12 16 7" />
+            <line x1="21" y1="12" x2="9" y2="12" />
+          </svg>
+          <span>Cerrar Sesión</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="sidebar-stat">
+          <span>Ingresos hoy</span>
+          <strong class="tabular" id="resdia-side-income">$0.00</strong>
+        </div>
+        <div class="sidebar-stat">
+          <span>Egresos hoy</span>
+          <strong class="tabular" id="resdia-side-expenses">$0.00</strong>
+        </div>
+        <div class="sidebar-stat">
+          <span>Restante neto</span>
+          <strong class="tabular" id="resdia-side-net">$0.00</strong>
+        </div>
+      </div>
+    </aside>
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+    <!-- Main Workspace -->
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="hamburger-btn" id="btn-toggle-sidebar" aria-label="Mostrar u ocultar menú" title="Menú">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <line x1="3" y1="12" x2="21" y2="12" />
+              <line x1="3" y1="18" x2="21" y2="18" />
+            </svg>
+          </button>
+          <div class="topbar-title-group">
+            <h1>Resumen del Día Completo</h1>
+            <p>Balance operativo diario, desglose y movimientos completos de ingresos y egresos.</p>
+          </div>
+        </div>
+        <div class="topbar-meta">
+          <button type="button" class="btn btn-primary btn-sm" id="btn-resdia-capture">Capturar y Enviar al Grupo</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-resdia-download">Descargar PNG</button>
+          <a href="menu.html" class="btn btn-secondary btn-sm" style="text-decoration: none;">← Menú</a>
+          <div class="live-clock">
+            <span id="clock-date">—</span>
+            <span>·</span>
+            <strong class="tabular" id="clock-time">00:00:00</strong>
+          </div>
+        </div>
+      </header>
+
+      <main class="workspace-content">
+        <section class="tab-panel scroll-panel active" id="tab-resdia">
+          <!-- Date & Session Filter Bar -->
+          <div class="card section-header-bar">
+            <div class="filter-group">
+              <label class="form-label" for="resdia-date-input">Fecha del resumen:</label>
+              <input type="date" class="form-control" id="resdia-date-input" style="width: 170px;" />
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-resdia-today">Hoy</button>
+              <div class="segmented-control" role="tablist" aria-label="Filtrar movimientos">
+                <button type="button" class="segmented-btn active" data-mov-filter="all">Todos</button>
+                <button type="button" class="segmented-btn" data-mov-filter="in">Ingresos</button>
+                <button type="button" class="segmented-btn" data-mov-filter="out">Egresos</button>
+              </div>
+            </div>
+            <span class="badge badge-station tabular" id="resdia-date-badge">—</span>
+          </div>
+
+          <!-- Top Resumen Completo del Día Card (Used for Auto Capture) -->
+          <div class="card resdia-summary-card" id="resdia-summary-card">
+            <div class="resdia-summary-hero">
+              <div class="resdia-brand-left">
+                <img src="imagenes/logo.png" alt="Plataforma Kubo" onerror="this.style.display='none'" />
+                <div>
+                  <span class="resdia-kicker">Plataforma Kubo · Resumen Diario Oficial</span>
+                  <h2>Corte y Balance del Día</h2>
+                </div>
+              </div>
+              <div class="resdia-session-stamp">
+                <div><span>Sesión activa:</span> <strong id="resdia-session-user">—</strong></div>
+                <div><span>Fecha y hora:</span> <strong class="tabular" id="resdia-now-stamp">—</strong></div>
+              </div>
+            </div>
+
+            <div class="resdia-kpi-row">
+              <div class="resdia-kpi-box">
+                <span>Ingreso Total del Salón</span>
+                <strong class="tabular" id="resdia-kpi-income">$0.00</strong>
+                <small id="resdia-kpi-income-sub">POS $0.00 · Apt $0.00 · Acad $0.00</small>
+              </div>
+              <div class="resdia-kpi-box expense">
+                <span>Gastos / Egresos del Día</span>
+                <strong class="tabular" id="resdia-kpi-expenses">$0.00</strong>
+                <small id="resdia-kpi-expenses-sub">0 egresos registrados</small>
+              </div>
+              <div class="resdia-kpi-box net">
+                <span>Restante Neto (Ingresos − Gastos)</span>
+                <strong class="tabular" id="resdia-kpi-net">$0.00</strong>
+                <small id="resdia-kpi-cash-note">Efectivo neto − egresos aplicado</small>
+              </div>
+            </div>
+
+            <div class="resdia-methods-strip">
+              <div class="resdia-method-pill">
+                <span>Efectivo</span>
+                <strong class="tabular" id="resdia-method-cash">$0.00</strong>
+              </div>
+              <div class="resdia-method-pill">
+                <span>Transferencias</span>
+                <strong class="tabular" id="resdia-method-transfer">$0.00</strong>
+              </div>
+              <div class="resdia-method-pill">
+                <span>Tarjeta</span>
+                <strong class="tabular" id="resdia-method-card">$0.00</strong>
+              </div>
+              <div class="resdia-method-pill">
+                <span>Aplazo</span>
+                <strong class="tabular" id="resdia-method-aplazo">$0.00</strong>
+              </div>
+            </div>
+          </div>
+
+          <!-- Abajo: Movimientos del Día (Ingresos y Egresos) + Resumen Final -->
+          <div class="card table-card">
+            <div class="table-card-header">
+              <h3>Movimientos del Día (Ingresos y Egresos)</h3>
+              <span class="badge badge-neutral tabular" id="resdia-movements-badge">0 movimientos</span>
+            </div>
+            <div class="table-scroll" id="resdia-movements-container">
+              <!-- Populated dynamically -->
+            </div>
+            <div class="resdia-bottom-summary" id="resdia-bottom-summary">
+              <div>
+                <span>Total Ingresos: <strong class="tabular" id="resdia-foot-income">$0.00</strong></span>
+                <span style="margin-left: 14px;">Total Egresos: <strong class="tabular" style="color: var(--danger);" id="resdia-foot-expenses">$0.00</strong></span>
+              </div>
+              <div class="resdia-foot-net">
+                <span>Restante Completo del Día:</span>
+                <strong class="tabular" id="resdia-foot-net">$0.00</strong>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Cuadro de Diálogo Automático tras Cierre de Caja -->
+  <div class="modal-backdrop cash-backdrop" id="resdia-cierre-modal" role="dialog" aria-modal="true" aria-labelledby="resdia-cierre-title">
+    <div class="modal-card resdia-cierre-card">
+      <div class="cash-modal-hero">
+        <img src="imagenes/logo.png" alt="Plataforma Kubo" class="cash-modal-logo" onerror="this.style.display='none'" />
+        <div>
+          <span class="cash-modal-kicker">Cierre de Caja Completado</span>
+          <h3 id="resdia-cierre-title">Captura Automática Lista</h3>
+        </div>
+      </div>
+
+      <div class="modal-body">
+        <div class="resdia-cierre-msg">
+          <strong>Se tomó una captura automática del Resumen del Día.</strong>
+          <p>
+            Solo envíala al grupo de WhatsApp pegando la imagen o presionando <strong>Ctrl + V</strong> en el chat del grupo.
+          </p>
+        </div>
+
+        <div class="confirm-card">
+          <div class="confirm-row">
+            <span>Ingresos del Día</span>
+            <strong class="tabular" id="modal-cierre-income">$0.00</strong>
+          </div>
+          <div class="confirm-row">
+            <span>Egresos del Día</span>
+            <strong class="tabular" style="color: var(--danger);" id="modal-cierre-expenses">$0.00</strong>
+          </div>
+          <div class="confirm-row">
+            <span>Restante Neto</span>
+            <strong class="tabular" id="modal-cierre-net">$0.00</strong>
+          </div>
+        </div>
+
+        <div class="receipt-status-pill" id="resdia-modal-clip-status">
+          Preparando captura del resumen...
+        </div>
+      </div>
+
+      <div class="modal-footer resdia-cierre-footer">
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-resdia-modal-download">Descargar PNG</button>
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="btn btn-secondary" id="btn-resdia-modal-close">Cerrar</button>
+          <button type="button" class="btn btn-primary" id="btn-resdia-listo">Listo · Ir al Grupo WhatsApp</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notifications -->
+  <div class="toast-container" id="toast-container" aria-live="polite"></div>
+
+  <script src="js/logos-data.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="js/firebase-config.js"></script>
+  <script src="js/firebase-sync.js"></script>
+  <script src="js/page-state.js"></script>
+  <script src="js/monthly-theme.js"></script>
+  <script src="js/resdia.js"></script>
+</body>
+</html>
