@@ -16,6 +16,7 @@
     'tb_aca_leads',
     'tb_aca_students',
     'tb_egresos',
+    'tb_retoques',
   ];
 
   const SCALAR_KEYS = [

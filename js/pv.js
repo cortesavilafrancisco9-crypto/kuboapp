@@ -48,6 +48,7 @@
     sidebarCollapsed: 'tb_pv_sidebar_collapsed',
     cashRegister: 'tb_pv_cash_register',
     cashHistory: 'tb_pv_cash_history',
+    retoques: 'tb_retoques',
   };
 
   const APARTADO_GUESTS = [
@@ -95,6 +96,7 @@
     nextApartadoFolio: loadNumber(STORAGE_KEYS.nextApartadoFolio, 1),
     cashRegister: loadJsonObject(STORAGE_KEYS.cashRegister, null),
     cashHistory: loadJson(STORAGE_KEYS.cashHistory, []),
+    retoques: loadJson(STORAGE_KEYS.retoques, []),
 
     // Vender view state
     posStationFilter: 'all',
@@ -105,6 +107,8 @@
     couponPerformedByUserId: '',
     couponPerformedByUsername: '',
     couponPerformedByName: '',
+    retoqueChoice: '', // '' | 'no' | 'si'
+    retoqueDate: '',
 
     // Apartados view state
     apartadoDraftItems: [],
@@ -169,6 +173,8 @@
       couponPerformedByUserId: state.couponPerformedByUserId,
       couponPerformedByUsername: state.couponPerformedByUsername,
       couponPerformedByName: state.couponPerformedByName,
+      retoqueChoice: state.retoqueChoice,
+      retoqueDate: state.retoqueDate,
       apartadoDraftItems: state.apartadoDraftItems,
       apartadoFilter: state.apartadoFilter,
       apartadoSearch: state.apartadoSearch,
@@ -193,6 +199,10 @@
     if (typeof d.couponPerformedByUserId === 'string') state.couponPerformedByUserId = d.couponPerformedByUserId;
     if (typeof d.couponPerformedByUsername === 'string') state.couponPerformedByUsername = d.couponPerformedByUsername;
     if (typeof d.couponPerformedByName === 'string') state.couponPerformedByName = d.couponPerformedByName;
+    if (d.retoqueChoice === 'no' || d.retoqueChoice === 'si' || d.retoqueChoice === '') {
+      state.retoqueChoice = d.retoqueChoice;
+    }
+    if (typeof d.retoqueDate === 'string') state.retoqueDate = d.retoqueDate;
     if (Array.isArray(d.apartadoDraftItems)) state.apartadoDraftItems = d.apartadoDraftItems;
     if (d.apartadoFilter) state.apartadoFilter = d.apartadoFilter;
     if (typeof d.apartadoSearch === 'string') state.apartadoSearch = d.apartadoSearch;
@@ -209,6 +219,7 @@
     localStorage.setItem(STORAGE_KEYS.sales, JSON.stringify(state.sales));
     localStorage.setItem(STORAGE_KEYS.coupons, JSON.stringify(state.coupons));
     localStorage.setItem(STORAGE_KEYS.apartados, JSON.stringify(state.apartados));
+    localStorage.setItem(STORAGE_KEYS.retoques, JSON.stringify(state.retoques));
     localStorage.setItem(STORAGE_KEYS.nextFolio, String(state.nextFolio));
     localStorage.setItem(STORAGE_KEYS.nextApartadoFolio, String(state.nextApartadoFolio));
     persistUiDraft();
@@ -1104,6 +1115,81 @@
         </div>
       </div>
     `;
+    syncStep3RetoqueUi();
+  }
+
+  function addDaysToDateKey(dateKey, days) {
+    const base = dateKey ? new Date(`${dateKey}T12:00:00`) : new Date();
+    base.setDate(base.getDate() + Number(days || 0));
+    return getLocalDateKey(base);
+  }
+
+  function formatRetoqueReadableDate(dateKey) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dateKey || ''))) return dateKey || '—';
+    const d = new Date(`${dateKey}T12:00:00`);
+    return d.toLocaleDateString('es-MX', {
+      weekday: 'long',
+      day: '2-digit',
+      month: 'long',
+      year: 'numeric',
+    });
+  }
+
+  function syncStep3RetoqueUi() {
+    const noBtn = document.getElementById('btn-retoque-no');
+    const siBtn = document.getElementById('btn-retoque-si');
+    const datePanel = document.getElementById('retoque-date-panel');
+    const dateInput = document.getElementById('sale-retoque-date');
+    const hintEl = document.getElementById('step3-retoque-hint');
+    const badgeEl = document.getElementById('step3-retoque-badge');
+    const completeBtn = document.getElementById('btn-complete-sale');
+    if (!noBtn || !siBtn || !datePanel || !dateInput || !hintEl || !completeBtn) return;
+
+    const todayKey = getLocalDateKey(new Date());
+    dateInput.min = todayKey;
+
+    if (dateInput.value !== (state.retoqueDate || '')) {
+      dateInput.value = state.retoqueDate || '';
+    }
+
+    noBtn.classList.toggle('active', state.retoqueChoice === 'no');
+    siBtn.classList.toggle('active', state.retoqueChoice === 'si');
+    datePanel.style.display = state.retoqueChoice === 'si' ? 'flex' : 'none';
+
+    const hasValidDate = /^\d{4}-\d{2}-\d{2}$/.test(String(state.retoqueDate || ''));
+    const canConfirm = state.retoqueChoice === 'no' || (state.retoqueChoice === 'si' && hasValidDate);
+
+    completeBtn.disabled = !canConfirm;
+
+    if (state.retoqueChoice === 'no') {
+      hintEl.className = 'retoque-status-hint ready';
+      hintEl.textContent = '✓ Venta sin retoque posterior. Ya puedes confirmar la venta.';
+      if (badgeEl) {
+        badgeEl.className = 'badge badge-success';
+        badgeEl.textContent = 'Listo';
+      }
+    } else if (state.retoqueChoice === 'si' && hasValidDate) {
+      hintEl.className = 'retoque-status-hint ready';
+      hintEl.textContent = `✓ Retoque guardado para el ${formatRetoqueReadableDate(state.retoqueDate)}. Ya puedes confirmar.`;
+      if (badgeEl) {
+        badgeEl.className = 'badge badge-success';
+        badgeEl.textContent = 'Listo';
+      }
+    } else if (state.retoqueChoice === 'si') {
+      hintEl.className = 'retoque-status-hint pending';
+      hintEl.textContent = 'Selecciona en el calendario el día que le toca retoque para habilitar Confirmar Venta.';
+      if (badgeEl) {
+        badgeEl.className = 'badge badge-danger';
+        badgeEl.textContent = 'Falta fecha';
+      }
+    } else {
+      hintEl.className = 'retoque-status-hint pending';
+      hintEl.textContent = 'Responde obligatoriamente si la clienta necesita retoque para habilitar Confirmar Venta.';
+      if (badgeEl) {
+        badgeEl.className = 'badge badge-danger';
+        badgeEl.textContent = 'Obligatorio';
+      }
+    }
   }
 
   function renderTicket() {
@@ -1863,6 +1949,16 @@
       return;
     }
 
+    const hasValidRetoqueDate = /^\d{4}-\d{2}-\d{2}$/.test(String(state.retoqueDate || ''));
+    if (state.retoqueChoice !== 'no' && !(state.retoqueChoice === 'si' && hasValidRetoqueDate)) {
+      showToast('Debes responder si la clienta necesita retoque (y elegir fecha si aplica) antes de confirmar.', 'error');
+      setTicketStep(3);
+      syncStep3RetoqueUi();
+      const cardEl = document.getElementById('step3-retoque-card');
+      if (cardEl) cardEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+
     const now = new Date();
     const dateKey = getLocalDateKey(now);
     const totalSale = state.cart.reduce((sum, item) => sum + item.salePrice * item.qty, 0);
@@ -1904,6 +2000,9 @@
       generatedCouponCode = newCoupon.code;
     }
 
+    const needsRetoque = state.retoqueChoice === 'si';
+    const retoqueDateKey = needsRetoque ? state.retoqueDate : '';
+
     const newSale = {
       id: generateId('sale'),
       folio: state.nextFolio,
@@ -1921,7 +2020,39 @@
       couponPerformedByUsername: redeemedCouponCode ? state.couponPerformedByUsername : '',
       couponPerformedByName: redeemedCouponCode ? state.couponPerformedByName : '',
       generatedCouponCode,
+      needsRetoque,
+      retoqueDateKey,
     };
+
+    if (needsRetoque && retoqueDateKey) {
+      const servicesList = newSale.items.map((item) => ({
+        name: item.name,
+        qty: item.qty,
+        performedByName: item.performedByName || '',
+      }));
+      state.retoques.unshift({
+        id: generateId('ret'),
+        saleId: newSale.id,
+        folio: newSale.folio,
+        clientName,
+        whatsapp: rawWhatsapp,
+        whatsappNormalized: normalizedWa,
+        services: servicesList,
+        servicesText: servicesList.map((i) => `${i.qty > 1 ? `${i.qty}× ` : ''}${i.name}`).join(', '),
+        visitDateKey: dateKey,
+        retoqueDateKey,
+        status: 'pending', // 'pending' | 'scheduled' | 'blacklisted'
+        whatsappSentCount: 0,
+        lastWhatsappSentAt: null,
+        scheduledAt: null,
+        scheduledBy: '',
+        blacklistedAt: null,
+        blacklistReason: '',
+        blacklistedBy: '',
+        createdAt: now.toISOString(),
+        createdBy: activeUser.name || activeUser.username,
+      });
+    }
 
     state.sales.unshift(newSale);
     state.nextFolio += 1;
@@ -1930,10 +2061,15 @@
     state.couponPerformedByUserId = '';
     state.couponPerformedByUsername = '';
     state.couponPerformedByName = '';
+    state.retoqueChoice = '';
+    state.retoqueDate = '';
     clientInput.value = '';
     whatsappInput.value = '';
     document.getElementById('coupon-code-input').value = '';
+    const retoqueDateEl = document.getElementById('sale-retoque-date');
+    if (retoqueDateEl) retoqueDateEl.value = '';
     renderCouponFeedback(null, '');
+    syncStep3RetoqueUi();
     saveState();
     if (window.TBPageState) window.TBPageState.saveAllInputs();
 
@@ -3791,9 +3927,48 @@
       state.couponPerformedByUserId = '';
       state.couponPerformedByUsername = '';
       state.couponPerformedByName = '';
+      state.retoqueChoice = '';
+      state.retoqueDate = '';
       document.getElementById('coupon-code-input').value = '';
+      const retoqueDateEl = document.getElementById('sale-retoque-date');
+      if (retoqueDateEl) retoqueDateEl.value = '';
       renderCouponFeedback(null, '');
+      syncStep3RetoqueUi();
       renderTicket();
+    });
+
+    // Step 3: Retoque posterior obligatorio
+    document.querySelectorAll('[data-retoque-choice]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const choice = btn.dataset.retoqueChoice === 'si' ? 'si' : 'no';
+        state.retoqueChoice = choice;
+        if (choice === 'no') {
+          state.retoqueDate = '';
+        }
+        syncStep3RetoqueUi();
+        persistUiDraft();
+        if (choice === 'si') {
+          const dateEl = document.getElementById('sale-retoque-date');
+          if (dateEl && !dateEl.value) dateEl.focus();
+        }
+      });
+    });
+
+    document.getElementById('sale-retoque-date').addEventListener('change', (e) => {
+      state.retoqueChoice = 'si';
+      state.retoqueDate = e.target.value || '';
+      syncStep3RetoqueUi();
+      persistUiDraft();
+    });
+
+    document.querySelectorAll('[data-retoque-days]').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        const days = Number(chip.dataset.retoqueDays) || 15;
+        state.retoqueChoice = 'si';
+        state.retoqueDate = addDaysToDateKey(getLocalDateKey(new Date()), days);
+        syncStep3RetoqueUi();
+        persistUiDraft();
+      });
     });
 
     document.getElementById('btn-complete-sale').addEventListener('click', completeSale);
@@ -4036,6 +4211,7 @@
       state.nextApartadoFolio = loadNumber(STORAGE_KEYS.nextApartadoFolio, 1);
       state.cashRegister = loadJsonObject(STORAGE_KEYS.cashRegister, null);
       state.cashHistory = loadJson(STORAGE_KEYS.cashHistory, []);
+      state.retoques = loadJson(STORAGE_KEYS.retoques, []);
       renderAll();
       if (ev.key === STORAGE_KEYS.cashRegister) {
         syncCashRegisterLockUi();

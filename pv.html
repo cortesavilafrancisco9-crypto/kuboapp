@@ -300,14 +300,58 @@
 
               <!-- PASO 3: Confirmar venta -->
               <div class="ticket-step-panel" id="ticket-step-3">
-                <div class="ticket-step-body" id="confirm-summary-container">
-                  <!-- Populated dynamically -->
+                <div class="ticket-step-body">
+                  <div id="confirm-summary-container">
+                    <!-- Populated dynamically -->
+                  </div>
+
+                  <div class="step3-retoque-card" id="step3-retoque-card">
+                    <div class="step3-retoque-head">
+                      <div>
+                        <span class="step3-retoque-kicker">Seguimiento obligatorio</span>
+                        <h4>¿Necesita un retoque posterior?</h4>
+                      </div>
+                      <span class="badge badge-danger" id="step3-retoque-badge">Obligatorio</span>
+                    </div>
+
+                    <div class="retoque-choice-grid">
+                      <button type="button" class="retoque-choice-btn" id="btn-retoque-no" data-retoque-choice="no">
+                        <span class="retoque-choice-dot"></span>
+                        <div>
+                          <strong>No</strong>
+                          <span>No requiere retoque</span>
+                        </div>
+                      </button>
+                      <button type="button" class="retoque-choice-btn" id="btn-retoque-si" data-retoque-choice="si">
+                        <span class="retoque-choice-dot"></span>
+                        <div>
+                          <strong>Sí</strong>
+                          <span>Programar fecha de retoque</span>
+                        </div>
+                      </button>
+                    </div>
+
+                    <div class="retoque-date-panel" id="retoque-date-panel" style="display: none;">
+                      <label class="form-label" for="sale-retoque-date">Día que le toca retoque (Calendario) *</label>
+                      <input type="date" class="form-control tabular" id="sale-retoque-date" />
+                      <div class="retoque-quick-chips" aria-label="Sugerencias rápidas de días">
+                        <button type="button" class="retoque-chip-btn" data-retoque-days="7">+7 días</button>
+                        <button type="button" class="retoque-chip-btn" data-retoque-days="15">+15 días</button>
+                        <button type="button" class="retoque-chip-btn" data-retoque-days="21">+21 días</button>
+                        <button type="button" class="retoque-chip-btn" data-retoque-days="30">+30 días</button>
+                      </div>
+                    </div>
+
+                    <p class="retoque-status-hint pending" id="step3-retoque-hint">
+                      Responde si necesita retoque para habilitar Confirmar Venta.
+                    </p>
+                  </div>
                 </div>
 
                 <div class="ticket-footer">
                   <div class="ticket-actions">
                     <button type="button" class="btn btn-secondary" id="btn-step3-back">← Atrás</button>
-                    <button type="button" class="btn btn-primary" id="btn-complete-sale">Confirmar Venta</button>
+                    <button type="button" class="btn btn-primary" id="btn-complete-sale" disabled>Confirmar Venta</button>
                   </div>
                 </div>
               </div>

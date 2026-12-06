@@ -18,6 +18,7 @@
     'egresos.html': 'Egresos · Plataforma Kubo',
     'resdia.html': 'Resumen del Día · Plataforma Kubo',
     'dasboard.html': 'Dashboard · Plataforma Kubo',
+    'retoque.html': 'Seguimiento de Retoques · Plataforma Kubo',
   };
 
   function getCurrentPageFile() {
