@@ -5,6 +5,7 @@
   // Todas las colecciones compartidas de Plataforma Kubo
   const ARRAY_COLLECTIONS = [
     'tb_users',
+    'tb_security_policies',
     'tb_pv_stations',
     'tb_pv_services',
     'tb_pv_sales',
@@ -15,7 +16,9 @@
     'tb_aca_courses',
     'tb_aca_leads',
     'tb_aca_students',
+    'tb_public_recognitions',
     'tb_egresos',
+    'tb_retoques',
   ];
 
   const SCALAR_KEYS = [
@@ -328,9 +331,12 @@
         });
       }
 
-      // Prioritize users collection, then hydrate remaining collections and scalars concurrently
-      await initArrayCollection('tb_users');
-      const otherArrays = ARRAY_COLLECTIONS.filter((k) => k !== 'tb_users');
+      // Prioritize users & security policies, then hydrate remaining collections and scalars concurrently
+      await Promise.all([
+        initArrayCollection('tb_users'),
+        initArrayCollection('tb_security_policies'),
+      ]);
+      const otherArrays = ARRAY_COLLECTIONS.filter((k) => k !== 'tb_users' && k !== 'tb_security_policies');
       await Promise.all([
         ...otherArrays.map((k) => initArrayCollection(k)),
         ...SCALAR_KEYS.map((k) => initScalarKey(k)),
@@ -342,6 +348,83 @@
       firebaseReady = false;
       return { connected: false, reason: err?.message || 'init_error' };
     }
+  }
+
+  async function fetchUserSecurityPolicy(username) {
+    try {
+      await Promise.race([
+        readyPromise,
+        new Promise((resolve) => setTimeout(resolve, 2400)),
+      ]);
+    } catch {
+      // Continue with local cache fallback
+    }
+
+    const unameLower = String(username || '').trim().toLowerCase();
+    let cloudPolicies = null;
+    let cloudUsers = null;
+    let fetchedFromCloud = false;
+
+    if (firebaseReady && db) {
+      try {
+        const [polSnap, usrSnap] = await Promise.all([
+          db.collection('kubo_collections').doc('tb_security_policies').collection('items').get(),
+          db.collection('kubo_collections').doc('tb_users').collection('items').get(),
+        ]);
+
+        if (!polSnap.empty) {
+          cloudPolicies = polSnap.docs
+            .map((d) => d.data())
+            .sort((a, b) => Number(a.orderIndex ?? 999999) - Number(b.orderIndex ?? 999999))
+            .map((d) => d.payload)
+            .filter(Boolean);
+          isApplyingRemote = true;
+          try {
+            nativeSetItem.call(window.localStorage, 'tb_security_policies', JSON.stringify(cloudPolicies));
+          } finally {
+            isApplyingRemote = false;
+          }
+        }
+
+        if (!usrSnap.empty) {
+          cloudUsers = usrSnap.docs
+            .map((d) => d.data())
+            .sort((a, b) => Number(a.orderIndex ?? 999999) - Number(b.orderIndex ?? 999999))
+            .map((d) => d.payload)
+            .filter(Boolean);
+          isApplyingRemote = true;
+          try {
+            nativeSetItem.call(window.localStorage, 'tb_users', JSON.stringify(cloudUsers));
+          } finally {
+            isApplyingRemote = false;
+          }
+        }
+        fetchedFromCloud = true;
+      } catch (err) {
+        console.warn('[Firebase Sync] Error descargando política de seguridad:', err);
+      }
+    }
+
+    const policies = cloudPolicies || safeJsonParse(localStorage.getItem('tb_security_policies'), []);
+    const users = cloudUsers || safeJsonParse(localStorage.getItem('tb_users'), []);
+    const polRec = Array.isArray(policies)
+      ? policies.find((p) => String(p.username || '').toLowerCase() === unameLower)
+      : null;
+    const usrRec = Array.isArray(users)
+      ? users.find((u) => String(u.username || '').toLowerCase() === unameLower)
+      : null;
+
+    return {
+      username: (polRec && polRec.username) || (usrRec && usrRec.username) || username,
+      role: (polRec && polRec.role) || (usrRec && usrRec.role) || 'Usuario',
+      allowedSections:
+        polRec && Array.isArray(polRec.allowedSections)
+          ? [...polRec.allowedSections]
+          : usrRec && Array.isArray(usrRec.allowedSections)
+            ? [...usrRec.allowedSections]
+            : null,
+      fetchedFromCloud,
+    };
   }
 
   async function pushAllLocalToCloud() {
@@ -363,6 +446,7 @@
     isConfigured: () => hasValidConfig(window.TB_FIREBASE_CONFIG),
     isConnected: () => firebaseReady,
     ready: readyPromise,
+    fetchUserSecurityPolicy,
     pushAllLocalToCloud,
     syncedKeys: [...ALL_SYNCED_KEYS],
   };

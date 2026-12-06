@@ -7,16 +7,23 @@
     user: document.getElementById('view-step-user'),
     pass: document.getElementById('view-step-pass'),
     validating: document.getElementById('view-validating'),
+    forcePass: document.getElementById('view-force-password'),
   };
 
   const userInput = document.getElementById('login-user');
   const passInput = document.getElementById('login-password');
   const errorUser = document.getElementById('error-user');
   const errorPass = document.getElementById('error-pass');
+  const forceNewPassInput = document.getElementById('force-new-pass');
+  const forceConfirmPassInput = document.getElementById('force-confirm-pass');
+  const errorForcePass = document.getElementById('error-force-pass');
   const chipAvatar = document.getElementById('chip-avatar');
   const chipUsername = document.getElementById('chip-username');
 
+  const DEFAULT_TEMP_PASSWORD = 'TotalB26';
   let enteredUsername = '';
+  let pendingForceUser = null;
+  let pendingDownloadedPolicy = null;
 
   function spawnGoldParticles() {
     const container = document.getElementById('gold-particles');
@@ -41,7 +48,7 @@
     Object.entries(views).forEach(([name, el]) => {
       el.classList.toggle('active', name === key);
     });
-    if (window.TBPageState && key !== 'validating') {
+    if (window.TBPageState && key !== 'validating' && key !== 'forcePass') {
       window.TBPageState.saveDraft('login_ui', { view: key, enteredUsername });
     }
   }
@@ -110,7 +117,13 @@
       return { ok: false, reason: 'No hay usuarios configurados. Crea un usuario en ad.html.' };
     }
     const found = users.find((u) => String(u.username || '').toLowerCase() === username.toLowerCase());
-    if (!found || found.passwordHash !== hashCredential(password)) {
+    if (!found) {
+      return { ok: false, reason: 'Usuario o contraseña incorrectos.' };
+    }
+    if (found.canLogin === false || found.role === 'Instructora') {
+      return { ok: false, reason: 'El rol Instructora no inicia sesión en Plataforma Kubo.' };
+    }
+    if (found.passwordHash !== hashCredential(password)) {
       return { ok: false, reason: 'Usuario o contraseña incorrectos.' };
     }
     if (!found.active) {
@@ -133,6 +146,26 @@
     startThreeSecondValidation(passVal);
   }
 
+  function completeLoginRedirect(userRecord, policyObj) {
+    if (window.TBSessionManager) {
+      window.TBSessionManager.startSession(userRecord, policyObj);
+    } else {
+      sessionStorage.setItem(
+        'tb_active_user',
+        JSON.stringify({
+          username: userRecord.username,
+          name: userRecord.name,
+          role: userRecord.role,
+          greetingGender: userRecord.greetingGender === 'o' ? 'o' : 'a',
+        })
+      );
+    }
+    setTimeout(() => {
+      if (window.TBPageState) window.TBPageState.clearDraft('login_ui');
+      window.location.href = 'menu.html';
+    }, 420);
+  }
+
   function startThreeSecondValidation(passVal) {
     showView('validating');
 
@@ -149,8 +182,14 @@
     statusText.textContent = 'Verificando credenciales...';
     timerText.textContent = '3s';
 
+    // Descargar política de seguridad desde Firebase para este usuario durante la animación
+    const policyPromise =
+      window.TBFirebaseSync && typeof window.TBFirebaseSync.fetchUserSecurityPolicy === 'function'
+        ? window.TBFirebaseSync.fetchUserSecurityPolicy(enteredUsername).catch(() => null)
+        : Promise.resolve(null);
+
     setTimeout(() => {
-      statusText.textContent = 'Validando sesión segura...';
+      statusText.textContent = 'Descargando política de seguridad...';
       timerText.textContent = '2s';
     }, 1000);
 
@@ -160,16 +199,7 @@
     }, 2000);
 
     setTimeout(async () => {
-      if (window.TBFirebaseSync && window.TBFirebaseSync.ready) {
-        try {
-          await Promise.race([
-            window.TBFirebaseSync.ready,
-            new Promise((resolve) => setTimeout(resolve, 2500)),
-          ]);
-        } catch {
-          // Fallback to localStorage cache
-        }
-      }
+      const downloadedPolicy = await policyPromise;
       const result = verifyCredentials(enteredUsername, passVal);
       if (!result.ok) {
         fill.classList.remove('running');
@@ -181,24 +211,66 @@
         return;
       }
 
+      const mustChange = passVal === DEFAULT_TEMP_PASSWORD || Boolean(result.user.mustChangePassword);
+      if (mustChange) {
+        fill.classList.remove('running');
+        pendingForceUser = result.user;
+        pendingDownloadedPolicy = downloadedPolicy;
+        forceNewPassInput.value = '';
+        forceConfirmPassInput.value = '';
+        errorForcePass.textContent = '';
+        showView('forcePass');
+        setTimeout(() => forceNewPassInput.focus(), 80);
+        return;
+      }
+
       crest.classList.add('done');
       statusText.textContent = '¡Acceso confirmado!';
       timerText.textContent = 'Listo';
-      sessionStorage.setItem(
-        'tb_active_user',
-        JSON.stringify({
-          username: result.user.username,
-          name: result.user.name,
-          role: result.user.role,
-          greetingGender: result.user.greetingGender === 'o' ? 'o' : 'a',
-        })
-      );
-
-      setTimeout(() => {
-        if (window.TBPageState) window.TBPageState.clearDraft('login_ui');
-        window.location.href = 'menu.html';
-      }, 420);
+      completeLoginRedirect(result.user, downloadedPolicy);
     }, 3000);
+  }
+
+  function handleForcePasswordSubmit(e) {
+    e.preventDefault();
+    if (!pendingForceUser) {
+      showView('user');
+      return;
+    }
+
+    const newPass = forceNewPassInput.value;
+    const confirmPass = forceConfirmPassInput.value;
+
+    if (!newPass || newPass.length < 6) {
+      errorForcePass.textContent = 'La nueva contraseña debe tener al menos 6 caracteres.';
+      triggerShake(forceNewPassInput);
+      forceNewPassInput.focus();
+      return;
+    }
+    if (newPass === DEFAULT_TEMP_PASSWORD) {
+      errorForcePass.textContent = 'Debes elegir una contraseña distinta a TotalB26.';
+      triggerShake(forceNewPassInput);
+      forceNewPassInput.focus();
+      return;
+    }
+    if (newPass !== confirmPass) {
+      errorForcePass.textContent = 'Las contraseñas no coinciden.';
+      triggerShake(forceConfirmPassInput);
+      forceConfirmPassInput.focus();
+      return;
+    }
+
+    const users = loadConfiguredUsers();
+    const target = users.find((u) => String(u.username || '').toLowerCase() === String(pendingForceUser.username || '').toLowerCase());
+    if (target) {
+      target.passwordHash = hashCredential(newPass);
+      target.mustChangePassword = false;
+      localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(users));
+      pendingForceUser = target;
+    }
+
+    errorForcePass.textContent = '';
+    completeLoginRedirect(pendingForceUser, pendingDownloadedPolicy);
   }
 
   function bindEvents() {
@@ -233,6 +305,21 @@
     passInput.addEventListener('input', () => {
       if (errorPass.textContent) errorPass.textContent = '';
       pulseInputWrap(passInput);
+    });
+
+    views.forcePass.addEventListener('submit', handleForcePasswordSubmit);
+    document.getElementById('btn-force-cancel').addEventListener('click', () => {
+      pendingForceUser = null;
+      pendingDownloadedPolicy = null;
+      showView('pass');
+    });
+    forceNewPassInput.addEventListener('input', () => {
+      if (errorForcePass.textContent) errorForcePass.textContent = '';
+      pulseInputWrap(forceNewPassInput);
+    });
+    forceConfirmPassInput.addEventListener('input', () => {
+      if (errorForcePass.textContent) errorForcePass.textContent = '';
+      pulseInputWrap(forceConfirmPassInput);
     });
   }
 

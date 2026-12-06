@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="css/login.css" />
   <link rel="stylesheet" href="css/monthly-theme.css" />
   <script src="js/window-guard.js"></script>
+  <script src="js/session-manager.js"></script>
 </head>
 <body>
   <main class="login-viewport">
@@ -161,6 +162,42 @@
             <div class="val-status-text" id="val-status-text">Verificando credenciales...</div>
             <div class="val-timer-text" id="val-timer-text">3s</div>
           </div>
+
+          <!-- STAGE 4: Cambio obligatorio si ingresó con TotalB26 -->
+          <form class="auth-view" id="view-force-password" novalidate>
+            <div class="auth-badge-row" style="margin-bottom: 10px;">
+              <span class="badge badge-danger" style="padding: 5px 10px; border-radius: 999px; font-size: 11px;">Cambio de clave obligatorio</span>
+            </div>
+            <h2 class="auth-heading" style="font-size: 25px;">Cambia tu contraseña</h2>
+            <p class="auth-subtitle" style="margin-bottom: 14px;">
+              Ingresaste con la clave inicial <strong>TotalB26</strong>. Por seguridad debes crear una contraseña personal nueva antes de entrar.
+            </p>
+
+            <div class="gold-field-group">
+              <label class="gold-label" for="force-new-pass">Nueva contraseña (mín. 6 caracteres)</label>
+              <div class="gold-input-wrap">
+                <input type="password" class="gold-input" id="force-new-pass" placeholder="Escribe tu nueva contraseña" autocomplete="new-password" />
+              </div>
+            </div>
+
+            <div class="gold-field-group" style="margin-top: 10px;">
+              <label class="gold-label" for="force-confirm-pass">Confirmar nueva contraseña</label>
+              <div class="gold-input-wrap">
+                <input type="password" class="gold-input" id="force-confirm-pass" placeholder="Repite tu nueva contraseña" autocomplete="new-password" />
+              </div>
+              <div class="field-error-msg" id="error-force-pass"></div>
+            </div>
+
+            <div class="auth-actions-row" style="margin-top: 16px;">
+              <button type="button" class="btn-ghost-gold" id="btn-force-cancel">Cancelar</button>
+              <button type="submit" class="btn-gold" id="btn-force-submit">
+                <span>Guardar y Entrar</span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="20 6 9 17 4 12" />
+                </svg>
+              </button>
+            </div>
+          </form>
         </div>
 
         <div class="auth-footer-note">

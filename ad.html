@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="css/ad.css" />
   <link rel="stylesheet" href="css/monthly-theme.css" />
   <script src="js/window-guard.js"></script>
+  <script src="js/session-manager.js"></script>
 </head>
 <body>
   <!-- Luxury Page Loader -->
@@ -155,62 +156,102 @@
 
               <div class="admin-form-body">
                 <div class="form-group">
-                  <label class="form-label" for="usr-name">Nombre (opcional)</label>
-                  <input type="text" class="form-control" id="usr-name" placeholder="Ej. Dayana" autocomplete="off" />
-                </div>
-
-                <div class="form-group">
-                  <label class="form-label" for="usr-username">Usuario</label>
-                  <input type="text" class="form-control" id="usr-username" placeholder="Nombre de usuario para iniciar sesión" required autocomplete="off" />
-                </div>
-
-                <div class="form-group">
-                  <label class="form-label" for="usr-password">Contraseña</label>
-                  <div class="password-input-wrap">
-                    <input type="password" class="form-control" id="usr-password" placeholder="Ingresa la contraseña" required autocomplete="new-password" />
-                    <button type="button" class="password-eye-btn" id="btn-toggle-usr-pass" aria-label="Mostrar u ocultar contraseña">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
-                        <circle cx="12" cy="12" r="3" />
-                      </svg>
-                    </button>
-                  </div>
-                </div>
-
-                <div class="form-group">
-                  <label class="form-label" for="usr-confirm-password">Confirmar contraseña</label>
-                  <input type="password" class="form-control" id="usr-confirm-password" placeholder="Repite la contraseña" required autocomplete="new-password" />
-                </div>
-
-                <div class="form-group">
                   <label class="form-label" for="usr-role">Rol en el salón</label>
                   <select class="form-control" id="usr-role">
                     <option value="Administrador">Administrador</option>
+                    <option value="Gerente">Gerente</option>
+                    <option value="Instructora">Instructora</option>
                     <option value="Recepción / Caja">Recepción / Caja</option>
                     <option value="Estilista">Estilista</option>
                   </select>
                 </div>
 
                 <div class="form-group">
-                  <label class="form-label" for="usr-greeting">Saludo en Menú (a / o)</label>
-                  <select class="form-control" id="usr-greeting">
-                    <option value="a">a — Mostrar "Bienvenida"</option>
-                    <option value="o">o — Mostrar "Bienvenido"</option>
-                  </select>
+                  <label class="form-label" for="usr-name" id="usr-name-label">Nombre (opcional)</label>
+                  <input type="text" class="form-control" id="usr-name" placeholder="Ej. Dayana" autocomplete="off" />
                 </div>
 
-                <div class="form-group">
-                  <label class="admin-check-tile" for="usr-performs-services">
-                    <input type="checkbox" id="usr-performs-services" />
-                    <div>
-                      <strong>Realiza servicios de salón</strong>
-                      <span>Habilita este usuario para asignarle servicios en Punto de Venta (Paso 2) y contar su total mensual en Menú.</span>
+                <div class="admin-role-extra-card" id="usr-role-extra-card" style="display:none;">
+                  <div class="form-group" id="usr-assigned-course-group" style="display:none;">
+                    <label class="form-label" for="usr-assigned-course">Curso asignado para impartir</label>
+                    <div class="course-assign-row">
+                      <select class="form-control" id="usr-assigned-course"></select>
+                      <button type="button" class="btn btn-secondary btn-sm btn-add-course-chip" id="btn-add-usr-course" title="Agregar otro curso a esta instructora">+</button>
                     </div>
-                  </label>
+                    <div class="assigned-courses-chips" id="usr-assigned-courses-chips"></div>
+                  </div>
+
+                  <div class="form-group" id="usr-signature-group">
+                    <div class="admin-sections-header">
+                      <label class="form-label" style="margin:0;">Cuadro para firma (Reconocimientos)</label>
+                      <button type="button" class="btn-edit-ghost" id="btn-clear-usr-signature">Limpiar firma</button>
+                    </div>
+                    <div class="signature-pad-wrap">
+                      <canvas id="usr-signature-pad" class="signature-pad-canvas" width="960" height="345"></canvas>
+                      <span class="signature-pad-guide" id="usr-signature-guide">Traza aquí la firma autógrafa</span>
+                    </div>
+                  </div>
                 </div>
 
-                <div class="admin-info-note">
-                  Los usuarios configurados aquí se validarán directamente al iniciar sesión en <strong>index.html</strong>.
+                <div id="usr-kubo-auth-fields" style="display:flex; flex-direction:column; gap:12px;">
+                  <div class="form-group">
+                    <label class="form-label" for="usr-username">Usuario</label>
+                    <input type="text" class="form-control" id="usr-username" placeholder="Nombre de usuario para iniciar sesión" required autocomplete="off" />
+                  </div>
+
+                  <div class="form-group">
+                    <label class="form-label" for="usr-password">Contraseña (por defecto: TotalB26)</label>
+                    <div class="password-input-wrap">
+                      <input type="text" class="form-control" id="usr-password" value="TotalB26" placeholder="Por defecto: TotalB26" required autocomplete="new-password" />
+                      <button type="button" class="password-eye-btn" id="btn-toggle-usr-pass" aria-label="Mostrar u ocultar contraseña">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+                          <circle cx="12" cy="12" r="3" />
+                        </svg>
+                      </button>
+                    </div>
+                    <span style="font-size:11px; color:var(--text-muted);">Si se deja <strong>TotalB26</strong>, el usuario deberá cambiarla al iniciar sesión.</span>
+                  </div>
+
+                  <div class="form-group">
+                    <label class="form-label" for="usr-confirm-password">Confirmar contraseña</label>
+                    <input type="text" class="form-control" id="usr-confirm-password" value="TotalB26" placeholder="Repite la contraseña" required autocomplete="new-password" />
+                  </div>
+
+                  <div class="form-group">
+                    <label class="form-label" for="usr-greeting">Saludo en Menú (a / o)</label>
+                    <select class="form-control" id="usr-greeting">
+                      <option value="a">a — Mostrar "Bienvenida"</option>
+                      <option value="o">o — Mostrar "Bienvenido"</option>
+                    </select>
+                  </div>
+
+                  <div class="form-group">
+                    <label class="admin-check-tile" for="usr-performs-services">
+                      <input type="checkbox" id="usr-performs-services" />
+                      <div>
+                        <strong>Realiza servicios de salón</strong>
+                        <span>Habilita este usuario para asignarle servicios en Punto de Venta (Paso 2) y contar su total mensual en Menú.</span>
+                      </div>
+                    </label>
+                  </div>
+
+                  <div class="form-group">
+                    <div class="admin-sections-header">
+                      <label class="form-label" style="margin:0;">Permisos por Sección (Acceso en la nube)</label>
+                      <div class="admin-sections-actions">
+                        <button type="button" class="btn-edit-ghost" id="btn-usr-sec-all">Todas</button>
+                        <button type="button" class="btn-edit-ghost" id="btn-usr-sec-ops">Operación</button>
+                      </div>
+                    </div>
+                    <div class="admin-sections-grid" id="usr-sections-grid">
+                      <!-- Populated dynamically -->
+                    </div>
+                  </div>
+                </div>
+
+                <div class="admin-info-note" id="usr-form-info-note">
+                  Los usuarios configurados y sus políticas de acceso se guardan en Firebase y se descargan al iniciar sesión.
                 </div>
               </div>
 

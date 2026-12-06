@@ -95,31 +95,52 @@
     document.getElementById('menu-user-role').textContent = activeUser.role || 'Usuario';
     document.getElementById('menu-greeting').textContent = `${greetingWord}, ${displayName}`;
 
-    const isAdmin = activeUser.role === 'Administrador';
-    const adminCard = document.getElementById('card-admin');
-    const adminCardd = document.getElementById('card-dashboard');
+    const hasAccess = (secKey) => {
+      if (window.TBSessionManager && typeof window.TBSessionManager.hasSectionAccess === 'function') {
+        return window.TBSessionManager.hasSectionAccess(secKey);
+      }
+      if (secKey === 'ad' || secKey === 'dashboard') {
+        return activeUser.role === 'Administrador';
+      }
+      return true;
+    };
 
-    
+    const cardMap = [
+      { elId: 'card-pv', section: 'pv', label: 'Punto de Venta' },
+      { elId: 'btn-menu-retoques-more', section: 'retoque', label: 'Seguimiento de Retoques', containerId: 'card-retoques' },
+      { elId: 'card-checador', section: 'checador', label: 'Checador' },
+      { elId: 'card-academia', section: 'academia', label: 'Gestión de Academia' },
+      { elId: 'card-egresos', section: 'egresos', label: 'Egresos' },
+      { elId: 'card-resdia', section: 'resdia', label: 'Resumen del Día' },
+      { elId: 'card-dashboard', section: 'dashboard', label: 'Dashboard' },
+      { elId: 'card-admin', section: 'ad', label: 'Administración' },
+      { elId: 'card-manual', section: 'manual', label: 'Manual de Usuario' },
+    ];
+
+    cardMap.forEach((cfg) => {
+      const targetEl = document.getElementById(cfg.elId);
+      const cardEl = cfg.containerId ? document.getElementById(cfg.containerId) : targetEl;
+      if (!targetEl || !cardEl) return;
+
+      const allowed = hasAccess(cfg.section);
+      if (!allowed) {
+        cardEl.classList.add('locked');
+        targetEl.addEventListener('click', (e) => {
+          e.preventDefault();
+          showToast(`No tienes permiso en tu política de seguridad para entrar a ${cfg.label}.`, 'error', 4000);
+        });
+      }
+    });
+
     const adminBadge = document.getElementById('badge-admin-access');
     const adminFooter = document.getElementById('footer-admin-label');
-
-    if (!isAdmin) {
-      adminCard.classList.add('locked');
-      adminCardd.classList.add('locked');
-      adminBadge.className = 'badge badge-danger';
-      adminBadge.textContent = 'Restringido';
-      adminFooter.textContent = 'Requiere rol Administrador';
-      adminCard.addEventListener('click', (e) => {
-        e.preventDefault();
-        showToast('No tienes autorizacion nivel 5 para acceder.', 'error', 4000);
-      });
-       adminCardd.addEventListener('click', (e) => {
-        e.preventDefault();
-        showToast('No tienes autorizacion nivel 5 para acceder..', 'error', 4000);
-      });
-    } else {
-      adminBadge.className = 'badge badge-success';
-      adminBadge.textContent = 'Autorizado';
+    const adminAllowed = hasAccess('ad');
+    if (adminBadge) {
+      adminBadge.className = adminAllowed ? 'badge badge-success' : 'badge badge-danger';
+      adminBadge.textContent = adminAllowed ? 'Autorizado' : 'Restringido';
+    }
+    if (adminFooter && !adminAllowed) {
+      adminFooter.textContent = 'Sin permiso de acceso';
     }
   }
 
@@ -261,22 +282,141 @@
     return `${y}-${m}-${d}`;
   }
 
+  function addDaysToDateKey(dateKey, days) {
+    const base = dateKey ? new Date(`${dateKey}T12:00:00`) : new Date();
+    base.setDate(base.getDate() + Number(days || 0));
+    return getLocalDateKey(base);
+  }
+
+  function diffDaysBetweenKeys(fromKey, toKey) {
+    const a = new Date(`${fromKey}T12:00:00`);
+    const b = new Date(`${toKey}T12:00:00`);
+    return Math.round((b - a) / 86400000);
+  }
+
+  function formatShortDateEs(dateKey) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dateKey || ''))) return '—';
+    const d = new Date(`${dateKey}T12:00:00`);
+    return d.toLocaleDateString('es-MX', { weekday: 'short', day: '2-digit', month: 'short' });
+  }
+
+  function renderRetoquesPreview() {
+    const listEl = document.getElementById('menu-retoques-list');
+    const badgeEl = document.getElementById('menu-retoques-count-badge');
+    if (!listEl || !badgeEl) return;
+
+    let retoques = [];
+    try {
+      const raw = localStorage.getItem('tb_retoques');
+      const parsed = raw ? JSON.parse(raw) : [];
+      retoques = Array.isArray(parsed) ? parsed : [];
+    } catch {
+      retoques = [];
+    }
+
+    const todayKey = getLocalDateKey(new Date());
+    const windowEndKey = addDaysToDateKey(todayKey, 4);
+
+    // Pendientes vencidos (ayer hacia atrás) o dentro de los próximos 4 días primero
+    const allPending = retoques
+      .filter((r) => r && r.status === 'pending' && r.retoqueDateKey)
+      .sort((a, b) => String(a.retoqueDateKey).localeCompare(String(b.retoqueDateKey)));
+
+    const priorityList = allPending.filter((r) => r.retoqueDateKey <= windowEndKey);
+    const overdueCount = allPending.filter((r) => r.retoqueDateKey < todayKey).length;
+    const dueCount = priorityList.length;
+
+    const displayList = priorityList.slice(0, 3);
+
+    if (overdueCount > 0) {
+      badgeEl.className = 'badge badge-danger tabular';
+      badgeEl.textContent = `${dueCount} por contactar · ${overdueCount} vencido${overdueCount === 1 ? '' : 's'}`;
+    } else if (dueCount > 0) {
+      badgeEl.className = 'badge badge-station tabular';
+      badgeEl.textContent = `${dueCount} próximo${dueCount === 1 ? '' : 's'} (4 días)`;
+    } else if (allPending.length > 0) {
+      badgeEl.className = 'badge badge-neutral tabular';
+      badgeEl.textContent = `${allPending.length} más adelante`;
+    } else {
+      badgeEl.className = 'badge badge-neutral tabular';
+      badgeEl.textContent = '0 pendientes';
+    }
+
+    if (displayList.length === 0) {
+      listEl.innerHTML = allPending.length > 0
+        ? `
+          <div class="retoques-empty-box">
+            Sin retoques vencidos ni en los próximos 4 días. Tienes <strong>${allPending.length}</strong> clienta(s) programada(s) para después; toca <strong>Ver más</strong> para consultarlas.
+          </div>
+        `
+        : `
+          <div class="retoques-empty-box">
+            No hay clientas pendientes de retoque por ahora. Cuando marques "Sí" en el Paso 3 del Punto de Venta, aparecerán aquí automáticamente.
+          </div>
+        `;
+      return;
+    }
+
+    listEl.innerHTML = displayList
+      .map((r) => {
+        const diff = diffDaysBetweenKeys(todayKey, r.retoqueDateKey);
+        let itemClass = 'retoque-mini-item';
+        let statusBadge = '';
+        if (diff < 0) {
+          itemClass += ' overdue';
+          const lateDays = Math.abs(diff);
+          statusBadge = `<span class="badge badge-danger">Vencido hace ${lateDays}d</span>`;
+        } else if (diff === 0) {
+          itemClass += ' today';
+          statusBadge = `<span class="badge badge-station">Toca hoy</span>`;
+        } else if (diff === 1) {
+          statusBadge = `<span class="badge badge-success">Mañana</span>`;
+        } else {
+          statusBadge = `<span class="badge badge-neutral">En ${diff} días</span>`;
+        }
+
+        return `
+          <article class="${itemClass}">
+            <div class="retoque-mini-top">
+              <strong class="retoque-mini-name">${escapeHtml(r.clientName || 'Clienta')}</strong>
+              ${statusBadge}
+            </div>
+            <div class="retoque-mini-service" title="${escapeHtml(r.servicesText || '')}">
+              ${escapeHtml(r.servicesText || 'Servicio de salón')}
+            </div>
+            <div class="retoque-mini-foot">
+              <span class="tabular">📅 ${escapeHtml(formatShortDateEs(r.retoqueDateKey))}</span>
+              <span class="tabular">${escapeHtml(r.whatsapp || 'Sin teléfono')}</span>
+            </div>
+          </article>
+        `;
+      })
+      .join('');
+  }
+
   function renderDailySummaryInMenu() {
     // Resumen completo vive ahora en resdia.html (#card-resdia)
   }
 
   document.getElementById('btn-menu-logout').addEventListener('click', () => {
-    sessionStorage.removeItem('tb_active_user');
-    window.location.replace('index.html');
+    if (window.TBSessionManager) window.TBSessionManager.manualLogout('index.html');
+    else {
+      sessionStorage.removeItem('tb_active_user');
+      window.location.replace('index.html');
+    }
   });
 
-  if (new URLSearchParams(window.location.search).get('denied') === 'admin') {
-    showToast('Acceso denegado: solo el rol Administrador puede ingresar a ad.html.', 'error', 4500);
+  const deniedParam = new URLSearchParams(window.location.search).get('denied');
+  if (deniedParam === 'admin' || deniedParam === 'section') {
+    showToast('Acceso denegado: tu política de seguridad no tiene permiso para esa sección.', 'error', 4500);
   }
 
   window.addEventListener('storage', (ev) => {
     if (ev.key === 'tb_pv_sales' || ev.key === 'tb_users') {
       renderMonthlyServiceCounters();
+    }
+    if (ev.key === 'tb_retoques') {
+      renderRetoquesPreview();
     }
     if (
       ev.key === 'tb_pv_sales' ||
@@ -289,6 +429,7 @@
   });
 
   renderUserContext();
+  renderRetoquesPreview();
   renderDailySummaryInMenu();
   renderMonthlyServiceCounters();
   updateClock();

@@ -32,6 +32,7 @@
     leads: 'tb_aca_leads',
     students: 'tb_aca_students',
     nextMatricula: 'tb_aca_next_matricula',
+    publicRecognitions: 'tb_public_recognitions',
   };
 
   const TAB_META = {
@@ -66,6 +67,7 @@
     leadSearch: '',
     paySearch: '',
     activeCredentialStudentId: null,
+    activeRecognitionStudentId: null,
   };
 
   // =========================================================================
@@ -93,11 +95,113 @@
     }
   }
 
+  function formatNameAndOneSurname(fullName) {
+    const words = String(fullName || '').trim().split(/\s+/).filter(Boolean);
+    if (words.length <= 2) return words.join(' ');
+    const particles = new Set(['de', 'del', 'la', 'las', 'los', 'y']);
+    let endIdx = words.length - 1;
+    while (endIdx > 2 && particles.has(words[endIdx - 1].toLowerCase())) {
+      endIdx -= 1;
+    }
+    return words.slice(0, Math.max(2, endIdx)).join(' ');
+  }
+
+  function resolveCourseSigners(stu) {
+    const users = loadJson('tb_users', []);
+    const activeUsers = Array.isArray(users) ? users.filter((u) => u && u.active !== false) : [];
+    const norm = (val) =>
+      String(val || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .trim()
+        .toLowerCase();
+
+    const targetCourseId = stu ? String(stu.courseId || '') : '';
+    const targetCourseName = stu ? norm(stu.courseName) : '';
+
+    const getAssignedList = (u) => {
+      if (Array.isArray(u.assignedCourses) && u.assignedCourses.length > 0) {
+        return u.assignedCourses.filter((c) => c && (c.id || c.name));
+      }
+      if (u.assignedCourseId || u.assignedCourseName) {
+        return [{ id: String(u.assignedCourseId || ''), name: String(u.assignedCourseName || '') }];
+      }
+      return [];
+    };
+
+    const instructorList = activeUsers.filter((u) => u.role === 'Instructora');
+    const matchedInstructor =
+      instructorList.find((u) =>
+        getAssignedList(u).some(
+          (c) =>
+            (targetCourseId && String(c.id || '') === targetCourseId) ||
+            (targetCourseName && norm(c.name) === targetCourseName)
+        )
+      ) ||
+      instructorList.find((u) => getAssignedList(u).some((c) => String(c.id || '') === '__ALL__')) ||
+      instructorList[0] ||
+      null;
+
+    const managerList = activeUsers.filter((u) => u.role === 'Gerente');
+    const fallbackAdmins = activeUsers.filter((u) => u.role === 'Administrador');
+    const matchedManager =
+      managerList.find((u) => u.signatureDataUrl) ||
+      managerList[0] ||
+      fallbackAdmins.find((u) => u.signatureDataUrl) ||
+      fallbackAdmins[0] ||
+      null;
+
+    return {
+      instructorName: formatNameAndOneSurname(
+        matchedInstructor
+          ? String(matchedInstructor.name || matchedInstructor.username || 'Instructora')
+          : 'Instructora por asignar'
+      ),
+      instructorSignature: matchedInstructor && matchedInstructor.signatureDataUrl ? matchedInstructor.signatureDataUrl : '',
+      managerName: formatNameAndOneSurname(
+        matchedManager
+          ? String(matchedManager.name || matchedManager.username || 'Gerente')
+          : 'Gerente por asignar'
+      ),
+      managerSignature: matchedManager && matchedManager.signatureDataUrl ? matchedManager.signatureDataUrl : '',
+    };
+  }
+
+  function buildPublicRecognitionsPayload() {
+    return state.students
+      .filter((s) => Boolean(s.showRecognitionOnWeb))
+      .map((s) => {
+        const signers = resolveCourseSigners(s);
+        return {
+          id: s.id,
+          studentId: s.id,
+          name: formatNameAndOneSurname(s.name),
+          fullName: s.name,
+          matricula: s.matricula,
+          courseName: s.courseName,
+          durationDays: Number(s.durationDays || 1),
+          modality: s.modality || '',
+          startDate: s.startDate || '',
+          endDate: s.endDate || '',
+          recognitionDate: s.recognitionDate || s.endDate || getLocalDateKey(new Date()),
+          recognitionMention:
+            s.recognitionMention ||
+            'Por haber concluido satisfactoriamente su formación, demostrando dedicación, compromiso y habilidad en el desarrollo de técnicas y conocimientos, destacando su creatividad, práctica y pasión por la belleza, en el curso de:',
+          instructorName: signers.instructorName,
+          instructorSignature: signers.instructorSignature,
+          managerName: signers.managerName,
+          managerSignature: signers.managerSignature,
+          publishedAt: s.recognitionPublishedAt || s.createdAt || new Date().toISOString(),
+        };
+      });
+  }
+
   function saveState() {
     localStorage.setItem(STORAGE_KEYS.courses, JSON.stringify(state.courses));
     localStorage.setItem(STORAGE_KEYS.leads, JSON.stringify(state.leads));
     localStorage.setItem(STORAGE_KEYS.students, JSON.stringify(state.students));
     localStorage.setItem(STORAGE_KEYS.nextMatricula, String(state.nextMatricula));
+    localStorage.setItem(STORAGE_KEYS.publicRecognitions, JSON.stringify(buildPublicRecognitionsPayload()));
   }
 
   function generateId(prefix) {
@@ -178,6 +282,21 @@
     return `${prefix}${String(Date.now()).slice(-4)}`;
   }
 
+  function ensureRecognitionMetadata(stu) {
+    if (!stu) return false;
+    let changed = false;
+    if (!stu.recognitionDate) {
+      stu.recognitionDate = stu.endDate || getLocalDateKey(new Date());
+      changed = true;
+    }
+    if (!stu.recognitionMention) {
+      stu.recognitionMention =
+        'Por haber concluido satisfactoriamente su formación, demostrando dedicación, compromiso y habilidad en el desarrollo de técnicas y conocimientos, destacando su creatividad, práctica y pasión por la belleza, en el curso de:';
+      changed = true;
+    }
+    return changed;
+  }
+
   function formatDateKeyDMY(dateKey) {
     const parts = String(dateKey || '').split('-');
     if (parts.length !== 3) return String(dateKey || '—');
@@ -215,15 +334,18 @@
       reader.onload = () => {
         const img = new Image();
         img.onload = () => {
-          const maxW = 320;
+          const maxW = 960;
           const ratio = Math.min(1, maxW / img.width);
           const w = Math.round(img.width * ratio);
           const h = Math.round(img.height * ratio);
           const canvas = document.createElement('canvas');
           canvas.width = w;
           canvas.height = h;
-          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-          resolve(canvas.toDataURL('image/jpeg', 0.72));
+          const ctx = canvas.getContext('2d');
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve(canvas.toDataURL('image/jpeg', 0.94));
         };
         img.onerror = () => resolve('');
         img.src = reader.result;
@@ -409,7 +531,8 @@
       const matchesFilter =
         state.stuFilter === 'all' ||
         (state.stuFilter === 'pending' && rem > 0) ||
-        (state.stuFilter === 'paid' && rem <= 0);
+        (state.stuFilter === 'paid' && rem <= 0) ||
+        (state.stuFilter === 'web' && Boolean(stu.showRecognitionOnWeb));
       const matchesQuery =
         !query ||
         stu.name.toLowerCase().includes(query) ||
@@ -428,7 +551,7 @@
           <h3>${state.students.length === 0 ? 'Aún no hay alumnas inscritas' : 'Sin coincidencias'}</h3>
           <p>${
             state.students.length === 0
-              ? 'Cuando un Lead realice su primer pago o inscribas una alumna directa aparecerá aquí con su matrícula y credencial.'
+              ? 'Cuando un Lead realice su primer pago o inscribas una alumna directa aparecerá aquí con su matrícula, credencial y reconocimiento.'
               : 'No se encontraron alumnas con los filtros actuales.'
           }</p>
         </div>
@@ -447,6 +570,7 @@
             <th class="text-right">Abonado</th>
             <th class="text-right">Resta</th>
             <th>Estado de Pago</th>
+            <th>Web Salón</th>
             <th class="text-right">Acciones</th>
           </tr>
         </thead>
@@ -457,6 +581,7 @@
                 ? `<img src="${escapeHtml(stu.photo)}" alt="${escapeHtml(stu.name)}" class="student-mini-avatar" />`
                 : `<span class="student-mini-initial">${escapeHtml(stu.name.charAt(0))}</span>`;
               const isPaidFull = Number(stu.remaining || 0) <= 0;
+              const isWebOn = Boolean(stu.showRecognitionOnWeb);
               return `
                 <tr>
                   <td><strong class="tabular">${escapeHtml(stu.matricula)}</strong></td>
@@ -481,7 +606,22 @@
                       ${isPaidFull ? 'Liquidada' : 'Saldo pendiente'}
                     </span>
                   </td>
+                  <td>
+                    <button
+                      type="button"
+                      class="toggle-switch ${isWebOn ? 'is-on' : ''}"
+                      data-toggle-web-student="${escapeHtml(stu.id)}"
+                      role="switch"
+                      aria-checked="${isWebOn ? 'true' : 'false'}"
+                      title="${isWebOn ? 'Ocultar reconocimiento en la web del salón' : 'Generar y mostrar reconocimiento en la web del salón'}"
+                    >
+                      <span class="toggle-track"><span class="toggle-thumb"></span></span>
+                      <span class="toggle-state-text">${isWebOn ? 'ON' : 'OFF'}</span>
+                    </button>
+                    <div class="web-folio-hint">${isWebOn ? 'Visible con matrícula' : 'Oculto en web'}</div>
+                  </td>
                   <td class="text-right">
+                    <button type="button" class="btn-rec-gold" data-rec-student="${escapeHtml(stu.id)}">Reconocimiento</button>
                     <button type="button" class="btn-edit-ghost" data-cred-student="${escapeHtml(stu.id)}">Credencial</button>
                     <button type="button" class="btn-edit-ghost" data-pay-student="${escapeHtml(stu.id)}">Pagos / Abonar</button>
                     <button type="button" class="btn-danger-ghost" data-del-student="${escapeHtml(stu.id)}">Eliminar</button>
@@ -902,11 +1042,13 @@
 
     const w = 460;
     const h = 290;
-    const scale = 2;
+    const scale = 8;
     const canvas = document.createElement('canvas');
     canvas.width = w * scale;
     canvas.height = h * scale;
     const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
     ctx.scale(scale, scale);
 
     ctx.fillStyle = '#ffffff';
@@ -1031,7 +1173,443 @@
       canvas.toBlob((blob) => {
         if (blob) resolve(blob);
         else reject(new Error('No se pudo exportar credencial'));
-      }, 'image/png');
+      }, 'image/png', 1.0);
+    });
+  }
+
+  // =========================================================================
+  // RECONOCIMIENTO DE CONCLUSIÓN DE CURSO (Modal + Web ON/OFF + PNG)
+  // =========================================================================
+
+  function getCornerOrnamentSvg(posClass) {
+    return `
+      <svg class="rec-corner-ornament ${posClass}" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+        <path d="M6 48 V12 C6 8.5 8.5 6 12 6 H48" />
+        <path d="M12 36 V14 C12 12.8 12.8 12 14 12 H36" stroke-opacity="0.65" />
+        <path d="M6 18 C14 18 18 14 18 6" />
+        <circle cx="14" cy="14" r="2.2" fill="currentColor" />
+      </svg>
+    `;
+  }
+
+  function renderRecognitionHtml(stu) {
+    ensureRecognitionMetadata(stu);
+    const signers = resolveCourseSigners(stu);
+    const recYear = String(stu.recognitionDate || '').slice(0, 4) || String(new Date().getFullYear());
+
+    const leftSigHtml = signers.instructorSignature
+      ? `<img src="${escapeHtml(signers.instructorSignature)}" alt="Firma de ${escapeHtml(signers.instructorName)}" class="rec-dip-sign-img" />`
+      : `<div class="rec-dip-sign-placeholder">${escapeHtml(signers.instructorName)}</div>`;
+
+    const rightSigHtml = signers.managerSignature
+      ? `<img src="${escapeHtml(signers.managerSignature)}" alt="Firma de ${escapeHtml(signers.managerName)}" class="rec-dip-sign-img" />`
+      : `<div class="rec-dip-sign-placeholder">${escapeHtml(signers.managerName)}</div>`;
+
+    return `
+      ${getCornerOrnamentSvg('rec-corner-tl')}
+      ${getCornerOrnamentSvg('rec-corner-tr')}
+      ${getCornerOrnamentSvg('rec-corner-bl')}
+      ${getCornerOrnamentSvg('rec-corner-br')}
+
+      <div class="rec-dip-header">
+        <div class="rec-dip-brand">
+          <img src="imagenes/logo.png" alt="Total Beauty" />
+          <div>
+            <span>Academia de Belleza</span>
+            <strong>Total Beauty</strong>
+          </div>
+        </div>
+        <div class="rec-dip-edition-pill">
+          <strong class="tabular">Generación ${escapeHtml(recYear)}</strong>
+        </div>
+      </div>
+
+      <div class="rec-dip-body">
+        <div class="rec-dip-kicker">✦ Otorga el presente ✦</div>
+        <h2 class="rec-dip-heading">Reconocimiento</h2>
+        <div class="rec-dip-divider"><span></span>✦<span></span></div>
+
+        <div class="rec-dip-student-name">${escapeHtml(formatNameAndOneSurname(stu.name))}</div>
+
+        <p class="rec-dip-text">${escapeHtml(stu.recognitionMention)}</p>
+
+        <div class="rec-dip-course-pill">${escapeHtml(stu.courseName)}</div>
+
+        <div class="rec-dip-meta-strip">
+          <span>Duración: <strong>${Number(stu.durationDays || 1)} días</strong></span>
+          ${stu.modality ? `<span>Modalidad: <strong>${escapeHtml(stu.modality)}</strong></span>` : ''}
+          <span>Conclusión: <strong class="tabular">${escapeHtml(formatDateKeyDMY(stu.recognitionDate))}</strong></span>
+        </div>
+
+        <div class="rec-dip-footer">
+          <div class="rec-dip-sign">
+            <div class="rec-dip-sign-img-box">${leftSigHtml}</div>
+            <div class="rec-dip-sign-line"></div>
+            <strong>${escapeHtml(signers.instructorName)}</strong>
+            <span>Instructora</span>
+          </div>
+
+          <div class="rec-dip-seal">
+            <span>★ ★ ★</span>
+            <span>Curso<br />Concluido</span>
+
+
+          </div>
+
+          <div class="rec-dip-sign">
+            <div class="rec-dip-sign-img-box">${rightSigHtml}</div>
+            <div class="rec-dip-sign-line"></div>
+            <strong>${escapeHtml(signers.managerName)}</strong>
+            <span>Gerente</span>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function syncRecognitionModalWebToggle(stu) {
+    const btn = document.getElementById('btn-rec-modal-toggle-web');
+    const txt = document.getElementById('rec-modal-web-state-text');
+    if (!btn || !txt || !stu) return;
+    const isOn = Boolean(stu.showRecognitionOnWeb);
+    btn.classList.toggle('is-on', isOn);
+    btn.setAttribute('aria-checked', String(isOn));
+    txt.textContent = isOn ? 'ON' : 'OFF';
+  }
+
+  function openRecognitionModal(studentId) {
+    const stu = state.students.find((s) => s.id === studentId);
+    if (!stu) return;
+    state.activeRecognitionStudentId = studentId;
+    if (ensureRecognitionMetadata(stu)) {
+      saveState();
+      renderStudentsTab();
+    }
+
+    document.getElementById('rec-modal-title').textContent = `Reconocimiento · ${stu.name}`;
+    document.getElementById('rec-date-input').value = stu.recognitionDate || getLocalDateKey(new Date());
+    document.getElementById('rec-mention-input').value =
+      stu.recognitionMention ||
+      'Por haber concluido satisfactoriamente su formación, demostrando dedicación, compromiso y habilidad en el desarrollo de técnicas y conocimientos, destacando su creatividad, práctica y pasión por la belleza, en el curso de:';
+
+    syncRecognitionModalWebToggle(stu);
+    document.getElementById('recognition-capture-area').innerHTML = renderRecognitionHtml(stu);
+    document.getElementById('recognition-modal').classList.add('open');
+  }
+
+  function closeRecognitionModal() {
+    document.getElementById('recognition-modal').classList.remove('open');
+  }
+
+  function toggleStudentWebVisibility(studentId) {
+    const stu = state.students.find((s) => s.id === studentId);
+    if (!stu) return;
+    ensureRecognitionMetadata(stu);
+    stu.showRecognitionOnWeb = !Boolean(stu.showRecognitionOnWeb);
+    if (stu.showRecognitionOnWeb && !stu.recognitionPublishedAt) {
+      stu.recognitionPublishedAt = new Date().toISOString();
+    }
+    saveState();
+    renderStudentsTab();
+    if (state.activeRecognitionStudentId === stu.id && document.getElementById('recognition-modal').classList.contains('open')) {
+      syncRecognitionModalWebToggle(stu);
+      document.getElementById('recognition-capture-area').innerHTML = renderRecognitionHtml(stu);
+    }
+    showToast(
+      stu.showRecognitionOnWeb
+        ? `Reconocimiento de ${stu.name} activado (ON). Ya puede consultarlo en la web con su nombre y matrícula ${stu.matricula}.`
+        : `Reconocimiento de ${stu.name} ocultado en la web (OFF).`,
+      stu.showRecognitionOnWeb ? 'success' : 'info'
+    );
+  }
+
+  function wrapCanvasText(ctx, text, centerX, startY, maxWidth, lineHeight) {
+    const words = String(text || '').split(/\s+/);
+    let line = '';
+    let y = startY;
+    for (let i = 0; i < words.length; i += 1) {
+      const testLine = line ? `${line} ${words[i]}` : words[i];
+      if (ctx.measureText(testLine).width > maxWidth && line) {
+        ctx.fillText(line, centerX, y);
+        line = words[i];
+        y += lineHeight;
+      } else {
+        line = testLine;
+      }
+    }
+    if (line) {
+      ctx.fillText(line, centerX, y);
+      y += lineHeight;
+    }
+    return y;
+  }
+
+  function drawCanvasCornerFlourish(ctx, x, y, sx, sy) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(sx, sy);
+    ctx.strokeStyle = '#b8864b';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(0, 44);
+    ctx.lineTo(0, 8);
+    ctx.quadraticCurveTo(0, 0, 8, 0);
+    ctx.lineTo(44, 0);
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(184,134,75,0.6)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(9, 32);
+    ctx.lineTo(9, 11);
+    ctx.quadraticCurveTo(9, 9, 11, 9);
+    ctx.lineTo(32, 9);
+    ctx.stroke();
+
+    ctx.fillStyle = '#c9a15a';
+    ctx.beginPath();
+    ctx.arc(13, 13, 2.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  async function renderRecognitionToBlob(stu) {
+    ensureRecognitionMetadata(stu);
+    const signers = resolveCourseSigners(stu);
+    const assets = window.TB_ASSETS || {};
+    const logoSrc = window.location.protocol === 'file:' && assets.logo ? assets.logo : 'imagenes/logo.png';
+    let logoImg = await loadImage(logoSrc);
+    if (!logoImg && assets.logo) logoImg = await loadImage(assets.logo);
+    const [instructorSigImg, managerSigImg] = await Promise.all([
+      signers.instructorSignature ? loadImage(signers.instructorSignature) : Promise.resolve(null),
+      signers.managerSignature ? loadImage(signers.managerSignature) : Promise.resolve(null),
+    ]);
+
+    const w = 1280;
+    const h = 880;
+    const scale = 3.5;
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(w * scale);
+    canvas.height = Math.round(h * scale);
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.scale(scale, scale);
+    const cx = w / 2;
+
+    // Warm ivory + subtle radial gold halo background
+    const bgGrad = ctx.createLinearGradient(0, 0, w, h);
+    bgGrad.addColorStop(0, '#fffdf9');
+    bgGrad.addColorStop(0.5, '#f9f0e2');
+    bgGrad.addColorStop(1, '#fffcf6');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, w, h);
+
+    const haloGrad = ctx.createRadialGradient(cx, 390, 20, cx, 390, 360);
+    haloGrad.addColorStop(0, 'rgba(212,169,92,0.18)');
+    haloGrad.addColorStop(1, 'rgba(212,169,92,0)');
+    ctx.fillStyle = haloGrad;
+    ctx.fillRect(0, 0, w, h);
+
+    // Triple luxury borders
+    ctx.strokeStyle = '#c9a15a';
+    ctx.lineWidth = 5;
+    ctx.strokeRect(18, 18, w - 36, h - 36);
+    ctx.strokeStyle = '#d7b26d';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(30, 30, w - 60, h - 60);
+    ctx.strokeStyle = 'rgba(201,161,90,0.32)';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(38, 38, w - 76, h - 76);
+
+    // Corner filigree flourishes (bottom + side accents)
+    drawCanvasCornerFlourish(ctx, 48, h - 48, 1, -1);
+    drawCanvasCornerFlourish(ctx, w - 48, h - 48, -1, -1);
+
+    // Obsidian & Gold Crest Header
+    const headGrad = ctx.createLinearGradient(0, 0, w, 148);
+    headGrad.addColorStop(0, '#130f16');
+    headGrad.addColorStop(0.55, '#2a1d28');
+    headGrad.addColorStop(1, '#151018');
+    ctx.fillStyle = headGrad;
+    ctx.fillRect(20, 20, w - 40, 130);
+
+    ctx.fillStyle = '#d4aa5e';
+    ctx.fillRect(20, 146, w - 40, 4.5);
+
+    if (logoImg) {
+      drawRoundedRect(ctx, 56, 46, 78, 78, 39);
+      ctx.fillStyle = '#fffdf9';
+      ctx.fill();
+      ctx.strokeStyle = '#e7c67e';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      const r = Math.min(60 / logoImg.width, 60 / logoImg.height);
+      const dw = logoImg.width * r;
+      const dh = logoImg.height * r;
+      ctx.drawImage(logoImg, 56 + (78 - dw) / 2, 46 + (78 - dh) / 2, dw, dh);
+    }
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#f0cf87';
+    ctx.font = '700 13px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    ctx.fillText('ACADEMIA DE BELLEZA', 152, 74);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '700 35px Georgia, serif';
+    ctx.fillText('Total Beauty', 152, 110);
+
+    // Header right pill (solo Generación y año)
+    const recYear = String(stu.recognitionDate || '').slice(0, 4) || String(new Date().getFullYear());
+    drawRoundedRect(ctx, w - 252, 62, 196, 44, 22);
+    ctx.fillStyle = 'rgba(201,161,90,0.18)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(244,217,155,0.55)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#f4d99b';
+    ctx.font = '700 16px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    ctx.fillText(`Generación ${recYear}`, w - 154, 90);
+
+    // Kicker Pill & Main Title (no photo)
+    ctx.textAlign = 'center';
+    drawRoundedRect(ctx, cx - 140, 186, 280, 30, 15);
+    ctx.fillStyle = 'rgba(201,161,90,0.14)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(201,161,90,0.45)';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    ctx.fillStyle = '#8b6024';
+    ctx.font = '700 13px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    ctx.fillText('✦ OTORGA EL PRESENTE ✦', cx, 206);
+
+    ctx.fillStyle = '#1b141e';
+    ctx.font = '700 62px Georgia, serif';
+    ctx.fillText('Reconocimiento', cx, 274);
+
+    // Ornamental divider
+    ctx.strokeStyle = '#c9a15a';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(cx - 170, 296);
+    ctx.lineTo(cx - 22, 296);
+    ctx.moveTo(cx + 22, 296);
+    ctx.lineTo(cx + 170, 296);
+    ctx.stroke();
+    ctx.fillStyle = '#b8864b';
+    ctx.font = '700 16px Georgia, serif';
+    ctx.fillText('✦', cx, 302);
+
+    // Student name centerpiece
+    ctx.fillStyle = '#19141b';
+    ctx.font = 'italic 700 50px Georgia, serif';
+    ctx.fillText(String(formatNameAndOneSurname(stu.name)).slice(0, 42), cx, 376);
+
+    ctx.strokeStyle = 'rgba(201,161,90,0.72)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cx - 290, 394);
+    ctx.lineTo(cx + 290, 394);
+    ctx.stroke();
+
+    // Dedication / Mention
+    ctx.fillStyle = '#4a3f4e';
+    ctx.font = '500 20px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    const nextY = wrapCanvasText(ctx, stu.recognitionMention, cx, 438, 860, 28);
+
+    // Course pill
+    const pillY = Math.max(nextY + 12, 488);
+    ctx.font = '700 28px Georgia, serif';
+    const courseLabel = String(stu.courseName).slice(0, 44);
+    const pillW = Math.min(820, Math.max(380, ctx.measureText(courseLabel).width + 92));
+    drawRoundedRect(ctx, cx - pillW / 2, pillY, pillW, 58, 29);
+    const pillGrad = ctx.createLinearGradient(cx - pillW / 2, pillY, cx + pillW / 2, pillY + 58);
+    pillGrad.addColorStop(0, '#161219');
+    pillGrad.addColorStop(0.5, '#34212c');
+    pillGrad.addColorStop(1, '#18121b');
+    ctx.fillStyle = pillGrad;
+    ctx.fill();
+    ctx.strokeStyle = '#d4aa5e';
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+    ctx.fillStyle = '#f6dc9e';
+    ctx.fillText(courseLabel, cx, pillY + 38);
+
+    // Meta line
+    const metaParts = [
+      `Duración: ${Number(stu.durationDays || 1)} días`,
+      ...(stu.modality ? [`Modalidad: ${stu.modality}`] : []),
+      `Conclusión: ${formatDateKeyDMY(stu.recognitionDate)}`,
+    ];
+    ctx.fillStyle = '#5e5563';
+    ctx.font = '600 15.5px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    ctx.fillText(metaParts.join('   ·   '), cx, pillY + 90);
+
+    // Signatures + Seal footer
+    const footY = 786;
+
+    // Draw saved Instructora signature (left) & Gerente signature (right)
+    if (instructorSigImg) {
+      const r = Math.min(220 / instructorSigImg.width, 64 / instructorSigImg.height);
+      const sw = instructorSigImg.width * r;
+      const sh = instructorSigImg.height * r;
+      ctx.drawImage(instructorSigImg, 270 - sw / 2, footY - 40 - sh, sw, sh);
+    }
+    if (managerSigImg) {
+      const r = Math.min(220 / managerSigImg.width, 64 / managerSigImg.height);
+      const sw = managerSigImg.width * r;
+      const sh = managerSigImg.height * r;
+      ctx.drawImage(managerSigImg, w - 270 - sw / 2, footY - 40 - sh, sw, sh);
+    }
+
+    ctx.strokeStyle = '#9b7034';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(120, footY - 34);
+    ctx.lineTo(420, footY - 34);
+    ctx.moveTo(w - 420, footY - 34);
+    ctx.lineTo(w - 120, footY - 34);
+    ctx.stroke();
+
+    ctx.fillStyle = '#19141b';
+    ctx.font = '700 17px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    ctx.fillText(String(signers.instructorName).slice(0, 38), 270, footY - 10);
+    ctx.fillText(String(signers.managerName).slice(0, 38), w - 270, footY - 10);
+
+    ctx.fillStyle = '#8a5e2b';
+    ctx.font = '700 12.5px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    ctx.fillText('INSTRUCTORA', 270, footY + 14);
+    ctx.fillText('GERENTE', w - 270, footY + 14);
+
+    // Gold Medallion Seal center
+    const sealGrad = ctx.createRadialGradient(cx - 14, footY - 40, 8, cx, footY - 26, 56);
+    sealGrad.addColorStop(0, '#fae6b0');
+    sealGrad.addColorStop(0.7, '#d4a652');
+    sealGrad.addColorStop(1, '#8e6426');
+    ctx.beginPath();
+    ctx.arc(cx, footY - 26, 54, 0, Math.PI * 2);
+    ctx.fillStyle = sealGrad;
+    ctx.fill();
+    ctx.strokeStyle = '#fff8e7';
+    ctx.lineWidth = 2.5;
+    ctx.setLineDash([5, 4]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = '#1b140d';
+    ctx.font = '800 11.5px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    ctx.fillText('★ ★ ★', cx, footY - 38);
+    ctx.fillText('CURSO', cx, footY - 23);
+    ctx.fillText('CONCLUIDO', cx, footY - 9);
+    ctx.fillText(' ', cx, footY + 7);
+
+    return new Promise((resolve, reject) => {
+      canvas.toBlob((blob) => {
+        if (blob) resolve(blob);
+        else reject(new Error('No se pudo exportar reconocimiento'));
+      }, 'image/png', 1.0);
     });
   }
 
@@ -1445,8 +2023,11 @@
     });
 
     document.getElementById('btn-aca-logout').addEventListener('click', () => {
-      sessionStorage.removeItem('tb_active_user');
-      window.location.replace('index.html');
+      if (window.TBSessionManager) window.TBSessionManager.manualLogout('index.html');
+      else {
+        sessionStorage.removeItem('tb_active_user');
+        window.location.replace('index.html');
+      }
     });
 
     // Alumnas tab controls
@@ -1465,6 +2046,12 @@
     document.getElementById('btn-direct-enroll').addEventListener('click', () => openEnrollModal(null));
 
     document.getElementById('stu-table-container').addEventListener('click', (e) => {
+      const toggleWebBtn = e.target.closest('[data-toggle-web-student]');
+      if (toggleWebBtn) return toggleStudentWebVisibility(toggleWebBtn.dataset.toggleWebStudent);
+
+      const recBtn = e.target.closest('[data-rec-student]');
+      if (recBtn) return openRecognitionModal(recBtn.dataset.recStudent);
+
       const credBtn = e.target.closest('[data-cred-student]');
       if (credBtn) return openCredentialModal(credBtn.dataset.credStudent);
 
@@ -1524,6 +2111,69 @@
         const blob = await renderCredentialToBlob(stu);
         await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
         showToast('Credencial copiada al portapapeles.', 'success');
+      } catch {
+        showToast('No se pudo copiar al portapapeles; puedes usar Descargar PNG.', 'error');
+      }
+    });
+
+    // Recognition modal controls
+    document.getElementById('btn-rec-close')?.addEventListener('click', closeRecognitionModal);
+    document.getElementById('recognition-modal')?.addEventListener('click', (e) => {
+      if (e.target.id === 'recognition-modal') closeRecognitionModal();
+    });
+
+    document.getElementById('btn-rec-modal-toggle-web')?.addEventListener('click', () => {
+      if (state.activeRecognitionStudentId) {
+        toggleStudentWebVisibility(state.activeRecognitionStudentId);
+      }
+    });
+
+    const saveRecognitionFieldsFromModal = (silent = false) => {
+      const stu = state.students.find((s) => s.id === state.activeRecognitionStudentId);
+      if (!stu) return;
+      stu.recognitionDate = document.getElementById('rec-date-input').value || stu.recognitionDate || getLocalDateKey(new Date());
+      stu.recognitionMention =
+        document.getElementById('rec-mention-input').value.trim() ||
+        'Por haber concluido satisfactoriamente su formación, demostrando dedicación, compromiso y habilidad en el desarrollo de técnicas y conocimientos, destacando su creatividad, práctica y pasión por la belleza, en el curso de:';
+      saveState();
+      renderStudentsTab();
+      document.getElementById('recognition-capture-area').innerHTML = renderRecognitionHtml(stu);
+      if (!silent) showToast('Cambios del reconocimiento guardados y sincronizados.', 'success');
+    };
+
+    document.getElementById('btn-rec-save-meta')?.addEventListener('click', () => saveRecognitionFieldsFromModal(false));
+    ['rec-date-input', 'rec-mention-input'].forEach((id) => {
+      document.getElementById(id)?.addEventListener('change', () => saveRecognitionFieldsFromModal(true));
+    });
+
+    document.getElementById('btn-rec-download')?.addEventListener('click', async () => {
+      const stu = state.students.find((s) => s.id === state.activeRecognitionStudentId);
+      if (!stu) return;
+      try {
+        const blob = await renderRecognitionToBlob(stu);
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `reconocimiento-${stu.matricula}.png`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      } catch {
+        showToast('No se pudo generar la descarga del reconocimiento.', 'error');
+      }
+    });
+
+    document.getElementById('btn-rec-copy')?.addEventListener('click', async () => {
+      const stu = state.students.find((s) => s.id === state.activeRecognitionStudentId);
+      if (!stu || !navigator.clipboard || typeof ClipboardItem === 'undefined') {
+        showToast('Tu navegador no permite copiar imágenes directamente. Usa Descargar PNG.', 'error');
+        return;
+      }
+      try {
+        const blob = await renderRecognitionToBlob(stu);
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+        showToast('Reconocimiento copiado al portapapeles.', 'success');
       } catch {
         showToast('No se pudo copiar al portapapeles; puedes usar Descargar PNG.', 'error');
       }
@@ -1662,6 +2312,19 @@
 
     window.addEventListener('storage', (ev) => {
       if (!ev || !ev.key) return;
+      if (ev.key === 'tb_users') {
+        localStorage.setItem(STORAGE_KEYS.publicRecognitions, JSON.stringify(buildPublicRecognitionsPayload()));
+        if (
+          state.activeRecognitionStudentId &&
+          document.getElementById('recognition-modal').classList.contains('open')
+        ) {
+          const openStu = state.students.find((s) => s.id === state.activeRecognitionStudentId);
+          if (openStu) {
+            document.getElementById('recognition-capture-area').innerHTML = renderRecognitionHtml(openStu);
+          }
+        }
+        return;
+      }
       if (!Object.values(STORAGE_KEYS).includes(ev.key)) return;
       state.courses = loadJson(STORAGE_KEYS.courses, []);
       state.leads = loadJson(STORAGE_KEYS.leads, []);

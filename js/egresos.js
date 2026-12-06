@@ -528,8 +528,11 @@
     });
 
     document.getElementById('btn-egr-logout').addEventListener('click', () => {
-      sessionStorage.removeItem('tb_active_user');
-      window.location.replace('index.html');
+      if (window.TBSessionManager) window.TBSessionManager.manualLogout('index.html');
+      else {
+        sessionStorage.removeItem('tb_active_user');
+        window.location.replace('index.html');
+      }
     });
 
     document.getElementById('form-add-egreso').addEventListener('submit', handleAddEgreso);

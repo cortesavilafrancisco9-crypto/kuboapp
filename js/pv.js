@@ -48,6 +48,7 @@
     sidebarCollapsed: 'tb_pv_sidebar_collapsed',
     cashRegister: 'tb_pv_cash_register',
     cashHistory: 'tb_pv_cash_history',
+    retoques: 'tb_retoques',
   };
 
   const APARTADO_GUESTS = [
@@ -95,6 +96,7 @@
     nextApartadoFolio: loadNumber(STORAGE_KEYS.nextApartadoFolio, 1),
     cashRegister: loadJsonObject(STORAGE_KEYS.cashRegister, null),
     cashHistory: loadJson(STORAGE_KEYS.cashHistory, []),
+    retoques: loadJson(STORAGE_KEYS.retoques, []),
 
     // Vender view state
     posStationFilter: 'all',
@@ -105,6 +107,8 @@
     couponPerformedByUserId: '',
     couponPerformedByUsername: '',
     couponPerformedByName: '',
+    retoqueChoice: '', // '' | 'no' | 'si'
+    retoqueDate: '',
 
     // Apartados view state
     apartadoDraftItems: [],
@@ -169,6 +173,8 @@
       couponPerformedByUserId: state.couponPerformedByUserId,
       couponPerformedByUsername: state.couponPerformedByUsername,
       couponPerformedByName: state.couponPerformedByName,
+      retoqueChoice: state.retoqueChoice,
+      retoqueDate: state.retoqueDate,
       apartadoDraftItems: state.apartadoDraftItems,
       apartadoFilter: state.apartadoFilter,
       apartadoSearch: state.apartadoSearch,
@@ -193,6 +199,10 @@
     if (typeof d.couponPerformedByUserId === 'string') state.couponPerformedByUserId = d.couponPerformedByUserId;
     if (typeof d.couponPerformedByUsername === 'string') state.couponPerformedByUsername = d.couponPerformedByUsername;
     if (typeof d.couponPerformedByName === 'string') state.couponPerformedByName = d.couponPerformedByName;
+    if (d.retoqueChoice === 'no' || d.retoqueChoice === 'si' || d.retoqueChoice === '') {
+      state.retoqueChoice = d.retoqueChoice;
+    }
+    if (typeof d.retoqueDate === 'string') state.retoqueDate = d.retoqueDate;
     if (Array.isArray(d.apartadoDraftItems)) state.apartadoDraftItems = d.apartadoDraftItems;
     if (d.apartadoFilter) state.apartadoFilter = d.apartadoFilter;
     if (typeof d.apartadoSearch === 'string') state.apartadoSearch = d.apartadoSearch;
@@ -209,6 +219,7 @@
     localStorage.setItem(STORAGE_KEYS.sales, JSON.stringify(state.sales));
     localStorage.setItem(STORAGE_KEYS.coupons, JSON.stringify(state.coupons));
     localStorage.setItem(STORAGE_KEYS.apartados, JSON.stringify(state.apartados));
+    localStorage.setItem(STORAGE_KEYS.retoques, JSON.stringify(state.retoques));
     localStorage.setItem(STORAGE_KEYS.nextFolio, String(state.nextFolio));
     localStorage.setItem(STORAGE_KEYS.nextApartadoFolio, String(state.nextApartadoFolio));
     persistUiDraft();
@@ -757,12 +768,35 @@
     return users.filter((u) => u && u.active && u.performsServices === true);
   }
 
+  function isPercentLashesCoupon(coupon) {
+    return Boolean(coupon && (coupon.discountType === 'percent_lashes' || coupon.couponType === 'uso_imagen_pestanas'));
+  }
+
+  function isLashesServiceItem(item) {
+    if (!item) return false;
+    const text = `${item.stationName || ''} ${item.name || ''}`.toLowerCase();
+    return /pestañ|pestan|lash|extensi|rimel|lifting/i.test(text);
+  }
+
+  function getTicketTotals() {
+    const subtotalSale = state.cart.reduce((sum, item) => sum + item.salePrice * item.qty, 0);
+    let couponDiscount = 0;
+    if (isPercentLashesCoupon(state.appliedCoupon)) {
+      const pct = Number(state.appliedCoupon.discountPercent || 10);
+      const lashesSubtotal = state.cart.filter(isLashesServiceItem).reduce((sum, item) => sum + item.salePrice * item.qty, 0);
+      couponDiscount = Math.round(lashesSubtotal * (pct / 100) * 100) / 100;
+    }
+    const totalSale = Math.max(0, subtotalSale - couponDiscount);
+    return { subtotalSale, couponDiscount, totalSale };
+  }
+
   function renderStep2Performers() {
     const container = document.getElementById('step2-performers-box');
     if (!container) return;
 
     const performers = getSalonServicePerformers();
-    const totalServicesCount = state.cart.length + (state.appliedCoupon ? 1 : 0);
+    const needsCouponPerformer = Boolean(state.appliedCoupon && !isPercentLashesCoupon(state.appliedCoupon));
+    const totalServicesCount = state.cart.length + (needsCouponPerformer ? 1 : 0);
 
     if (performers.length === 0) {
       container.innerHTML = `
@@ -788,7 +822,7 @@
           item.performedByName = onlyName;
         }
       });
-      if (state.appliedCoupon && !state.couponPerformedByUserId) {
+      if (needsCouponPerformer && !state.couponPerformedByUserId) {
         state.couponPerformedByUserId = only.id;
         state.couponPerformedByUsername = only.username;
         state.couponPerformedByName = onlyName;
@@ -834,7 +868,7 @@
       )
       .join('');
 
-    const couponRowHtml = state.appliedCoupon
+    const couponRowHtml = needsCouponPerformer
       ? `
         <div class="performer-item-row">
           <label class="performer-item-label">
@@ -877,6 +911,7 @@
 
     if (
       state.appliedCoupon &&
+      !isPercentLashesCoupon(state.appliedCoupon) &&
       (!state.couponPerformedByUserId || !performers.some((p) => p.id === state.couponPerformedByUserId))
     ) {
       return {
@@ -987,6 +1022,7 @@
   }
 
   function applyCouponCode(rawCode) {
+    state.coupons = loadJson(STORAGE_KEYS.coupons, []);
     const code = String(rawCode || '').trim().toUpperCase();
     if (!code) {
       showToast('Escribe el número de cupón para verificarlo.', 'error');
@@ -1012,10 +1048,25 @@
       return;
     }
 
+    const todayKey = getLocalDateKey(new Date());
+    if (coupon.expiryDateKey && todayKey > coupon.expiryDateKey) {
+      state.appliedCoupon = null;
+      renderCouponFeedback(
+        'invalid',
+        `<span>Cupón vencido: la vigencia de 90 días terminó el <strong>${escapeHtml(coupon.expiryDateKey)}</strong>.</span>`
+      );
+      renderTicket();
+      return;
+    }
+
     state.appliedCoupon = coupon;
+    const validLabel = isPercentLashesCoupon(coupon)
+      ? `✓ Cupón <strong>${escapeHtml(coupon.code)}</strong> válido: 10% OFF en servicios de pestañas${coupon.expiryDateKey ? ` (Vigencia ${escapeHtml(coupon.expiryDateKey)})` : ''}`
+      : `✓ Cupón <strong>${escapeHtml(coupon.code)}</strong> válido: Laminado de cejas gratis ($0.00)`;
+
     renderCouponFeedback(
       'valid',
-      `<span>✓ Cupón <strong>${escapeHtml(coupon.code)}</strong> válido: Laminado de cejas gratis ($0.00)</span>
+      `<span>${validLabel}</span>
        <button type="button" class="btn-danger-ghost" id="btn-remove-coupon" style="padding:3px 7px;">Quitar</button>`
     );
     const removeBtn = document.getElementById('btn-remove-coupon');
@@ -1039,7 +1090,8 @@
 
     const nextVisit = getVisitsCountForPhone(whatsapp) + 1;
     const isMilestone = nextVisit % 10 === 0;
-    const totalSale = state.cart.reduce((sum, item) => sum + item.salePrice * item.qty, 0);
+    const { subtotalSale, couponDiscount, totalSale } = getTicketTotals();
+    const isPercentCoupon = isPercentLashesCoupon(state.appliedCoupon);
 
     const itemsHtml = [
       ...state.cart.map(
@@ -1052,7 +1104,14 @@
       ),
       ...(state.appliedCoupon
         ? [
-            `
+            isPercentCoupon
+              ? `
+          <div class="confirm-row" style="color: var(--success);">
+            <span>Cupón ${escapeHtml(state.appliedCoupon.code)} (10% OFF pestañas)</span>
+            <strong class="tabular">-${formatMoney(couponDiscount)}</strong>
+          </div>
+        `
+              : `
           <div class="confirm-row" style="color: var(--success);">
             <span>1× Laminado de cejas (Cupón ${escapeHtml(state.appliedCoupon.code)}${state.couponPerformedByName ? ` · Atendió: ${escapeHtml(state.couponPerformedByName)}` : ''})</span>
             <strong class="tabular">$0.00</strong>
@@ -1104,6 +1163,81 @@
         </div>
       </div>
     `;
+    syncStep3RetoqueUi();
+  }
+
+  function addDaysToDateKey(dateKey, days) {
+    const base = dateKey ? new Date(`${dateKey}T12:00:00`) : new Date();
+    base.setDate(base.getDate() + Number(days || 0));
+    return getLocalDateKey(base);
+  }
+
+  function formatRetoqueReadableDate(dateKey) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dateKey || ''))) return dateKey || '—';
+    const d = new Date(`${dateKey}T12:00:00`);
+    return d.toLocaleDateString('es-MX', {
+      weekday: 'long',
+      day: '2-digit',
+      month: 'long',
+      year: 'numeric',
+    });
+  }
+
+  function syncStep3RetoqueUi() {
+    const noBtn = document.getElementById('btn-retoque-no');
+    const siBtn = document.getElementById('btn-retoque-si');
+    const datePanel = document.getElementById('retoque-date-panel');
+    const dateInput = document.getElementById('sale-retoque-date');
+    const hintEl = document.getElementById('step3-retoque-hint');
+    const badgeEl = document.getElementById('step3-retoque-badge');
+    const completeBtn = document.getElementById('btn-complete-sale');
+    if (!noBtn || !siBtn || !datePanel || !dateInput || !hintEl || !completeBtn) return;
+
+    const todayKey = getLocalDateKey(new Date());
+    dateInput.min = todayKey;
+
+    if (dateInput.value !== (state.retoqueDate || '')) {
+      dateInput.value = state.retoqueDate || '';
+    }
+
+    noBtn.classList.toggle('active', state.retoqueChoice === 'no');
+    siBtn.classList.toggle('active', state.retoqueChoice === 'si');
+    datePanel.style.display = state.retoqueChoice === 'si' ? 'flex' : 'none';
+
+    const hasValidDate = /^\d{4}-\d{2}-\d{2}$/.test(String(state.retoqueDate || ''));
+    const canConfirm = state.retoqueChoice === 'no' || (state.retoqueChoice === 'si' && hasValidDate);
+
+    completeBtn.disabled = !canConfirm;
+
+    if (state.retoqueChoice === 'no') {
+      hintEl.className = 'retoque-status-hint ready';
+      hintEl.textContent = '✓ Venta sin retoque posterior. Ya puedes confirmar la venta.';
+      if (badgeEl) {
+        badgeEl.className = 'badge badge-success';
+        badgeEl.textContent = 'Listo';
+      }
+    } else if (state.retoqueChoice === 'si' && hasValidDate) {
+      hintEl.className = 'retoque-status-hint ready';
+      hintEl.textContent = `✓ Retoque guardado para el ${formatRetoqueReadableDate(state.retoqueDate)}. Ya puedes confirmar.`;
+      if (badgeEl) {
+        badgeEl.className = 'badge badge-success';
+        badgeEl.textContent = 'Listo';
+      }
+    } else if (state.retoqueChoice === 'si') {
+      hintEl.className = 'retoque-status-hint pending';
+      hintEl.textContent = 'Selecciona en el calendario el día que le toca retoque para habilitar Confirmar Venta.';
+      if (badgeEl) {
+        badgeEl.className = 'badge badge-danger';
+        badgeEl.textContent = 'Falta fecha';
+      }
+    } else {
+      hintEl.className = 'retoque-status-hint pending';
+      hintEl.textContent = 'Responde obligatoriamente si la clienta necesita retoque para habilitar Confirmar Venta.';
+      if (badgeEl) {
+        badgeEl.className = 'badge badge-danger';
+        badgeEl.textContent = 'Obligatorio';
+      }
+    }
   }
 
   function renderTicket() {
@@ -1112,12 +1246,13 @@
     const saleTotalEl = document.getElementById('ticket-sale-total');
     const nextBtn = document.getElementById('btn-step1-next');
 
-    const totalQty = state.cart.reduce((sum, item) => sum + item.qty, 0) + (state.appliedCoupon ? 1 : 0);
-    const totalSale = state.cart.reduce((sum, item) => sum + item.salePrice * item.qty, 0);
+    const isPercentCoupon = isPercentLashesCoupon(state.appliedCoupon);
+    const totalQty = state.cart.reduce((sum, item) => sum + item.qty, 0) + (state.appliedCoupon && !isPercentCoupon ? 1 : 0);
+    const { couponDiscount, totalSale } = getTicketTotals();
 
     countEl.textContent = `${totalQty} ${totalQty === 1 ? 'servicio' : 'servicios'}`;
     saleTotalEl.textContent = formatMoney(totalSale);
-    nextBtn.disabled = state.cart.length === 0 && !state.appliedCoupon;
+    nextBtn.disabled = state.cart.length === 0 && (!state.appliedCoupon || isPercentCoupon);
 
     if (state.cart.length === 0 && !state.appliedCoupon) {
       listEl.innerHTML = `
@@ -1138,7 +1273,24 @@
     }
 
     const couponCardHtml = state.appliedCoupon
-      ? `
+      ? isPercentCoupon
+        ? `
+        <div class="ticket-item coupon-ticket-item">
+          <div class="ticket-item-info">
+            <h4 style="color: var(--success);">Cupón ${escapeHtml(state.appliedCoupon.code)} · 10% OFF Pestañas</h4>
+            <div class="ticket-item-meta">${
+              couponDiscount > 0
+                ? 'Aplicado sobre servicios de pestañas'
+                : 'Agrega un servicio de pestañas para aplicar el 10% OFF'
+            }</div>
+          </div>
+          <div class="ticket-item-controls">
+            <span class="ticket-item-subtotal tabular" style="color: var(--success);">-${formatMoney(couponDiscount)}</span>
+            <button type="button" class="btn-danger-ghost" data-remove-ticket-coupon="1" style="padding: 2px 6px; font-size: 11px;">Quitar</button>
+          </div>
+        </div>
+      `
+        : `
         <div class="ticket-item coupon-ticket-item">
           <div class="ticket-item-info">
             <h4 style="color: var(--success);">Laminado de Cejas (Cupón ${escapeHtml(state.appliedCoupon.code)})</h4>
@@ -1216,7 +1368,17 @@
       ),
       ...(sale.redeemedCouponCode
         ? [
-            `
+            sale.couponType === 'uso_imagen_pestanas' || Number(sale.couponDiscountAmount || 0) > 0
+              ? `
+          <div class="receipt-item-row">
+            <div>
+              <div class="receipt-item-name" style="color:var(--success);">Cupón ${escapeHtml(sale.redeemedCouponCode)} (10% OFF Pestañas)</div>
+              <div class="receipt-item-sub">Uso de imagen · Descuento aplicado</div>
+            </div>
+            <div class="receipt-item-amount tabular" style="color:var(--success);">-${formatMoney(sale.couponDiscountAmount || 0)}</div>
+          </div>
+        `
+              : `
           <div class="receipt-item-row">
             <div>
               <div class="receipt-item-name" style="color:var(--success);">1× Laminado de Cejas (Cupón ${escapeHtml(sale.redeemedCouponCode)})</div>
@@ -1460,12 +1622,19 @@
       })),
       ...(sale.redeemedCouponCode
         ? [
-            {
-              title: `1× Laminado de Cejas (Cupón ${sale.redeemedCouponCode})`,
-              sub: 'Recompensa por 10 visitas · Canjeado',
-              amount: '$0.00',
-              isReward: true,
-            },
+            sale.couponType === 'uso_imagen_pestanas' || Number(sale.couponDiscountAmount || 0) > 0
+              ? {
+                  title: `Cupón ${sale.redeemedCouponCode} · 10% OFF Pestañas`,
+                  sub: 'Uso de imagen · Descuento aplicado',
+                  amount: `-${formatMoney(sale.couponDiscountAmount || 0)}`,
+                  isReward: true,
+                }
+              : {
+                  title: `1× Laminado de Cejas (Cupón ${sale.redeemedCouponCode})`,
+                  sub: 'Recompensa por 10 visitas · Canjeado',
+                  amount: '$0.00',
+                  isReward: true,
+                },
           ]
         : []),
     ];
@@ -1863,9 +2032,25 @@
       return;
     }
 
+    const hasValidRetoqueDate = /^\d{4}-\d{2}-\d{2}$/.test(String(state.retoqueDate || ''));
+    if (state.retoqueChoice !== 'no' && !(state.retoqueChoice === 'si' && hasValidRetoqueDate)) {
+      showToast('Debes responder si la clienta necesita retoque (y elegir fecha si aplica) antes de confirmar.', 'error');
+      setTicketStep(3);
+      syncStep3RetoqueUi();
+      const cardEl = document.getElementById('step3-retoque-card');
+      if (cardEl) cardEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+
+    if (isPercentLashesCoupon(state.appliedCoupon) && !state.cart.some(isLashesServiceItem)) {
+      showToast(`El cupón ${state.appliedCoupon.code} aplica 10% OFF en servicios de pestañas. Agrega un servicio de pestañas al ticket.`, 'error', 4500);
+      setTicketStep(1);
+      return;
+    }
+
     const now = new Date();
     const dateKey = getLocalDateKey(now);
-    const totalSale = state.cart.reduce((sum, item) => sum + item.salePrice * item.qty, 0);
+    const { subtotalSale, couponDiscount, totalSale } = getTicketTotals();
     const totalSalon = state.cart.reduce((sum, item) => sum + item.salonPrice * item.qty, 0);
 
     // Count total visits by this phone number (including current sale)
@@ -1873,7 +2058,9 @@
 
     // Redeem coupon if applied in Step 1
     let redeemedCouponCode = null;
+    let redeemedCouponType = null;
     if (state.appliedCoupon) {
+      state.coupons = loadJson(STORAGE_KEYS.coupons, []);
       const targetCoupon = state.coupons.find((c) => c.code === state.appliedCoupon.code && !c.used);
       if (targetCoupon) {
         targetCoupon.used = true;
@@ -1881,6 +2068,7 @@
         targetCoupon.usedDateKey = dateKey;
         targetCoupon.usedByName = clientName;
         redeemedCouponCode = targetCoupon.code;
+        redeemedCouponType = targetCoupon.couponType || null;
       }
     }
 
@@ -1904,6 +2092,9 @@
       generatedCouponCode = newCoupon.code;
     }
 
+    const needsRetoque = state.retoqueChoice === 'si';
+    const retoqueDateKey = needsRetoque ? state.retoqueDate : '';
+
     const newSale = {
       id: generateId('sale'),
       folio: state.nextFolio,
@@ -1913,6 +2104,9 @@
       whatsapp: rawWhatsapp,
       paymentMethod: paymentSelect.value || 'Efectivo',
       items: state.cart.map((item) => ({ ...item })),
+      subtotalBeforeCoupon: subtotalSale,
+      couponDiscountAmount: redeemedCouponCode ? couponDiscount : 0,
+      couponType: redeemedCouponType,
       totalSale,
       totalSalon,
       visitNumber,
@@ -1921,7 +2115,39 @@
       couponPerformedByUsername: redeemedCouponCode ? state.couponPerformedByUsername : '',
       couponPerformedByName: redeemedCouponCode ? state.couponPerformedByName : '',
       generatedCouponCode,
+      needsRetoque,
+      retoqueDateKey,
     };
+
+    if (needsRetoque && retoqueDateKey) {
+      const servicesList = newSale.items.map((item) => ({
+        name: item.name,
+        qty: item.qty,
+        performedByName: item.performedByName || '',
+      }));
+      state.retoques.unshift({
+        id: generateId('ret'),
+        saleId: newSale.id,
+        folio: newSale.folio,
+        clientName,
+        whatsapp: rawWhatsapp,
+        whatsappNormalized: normalizedWa,
+        services: servicesList,
+        servicesText: servicesList.map((i) => `${i.qty > 1 ? `${i.qty}× ` : ''}${i.name}`).join(', '),
+        visitDateKey: dateKey,
+        retoqueDateKey,
+        status: 'pending', // 'pending' | 'scheduled' | 'blacklisted'
+        whatsappSentCount: 0,
+        lastWhatsappSentAt: null,
+        scheduledAt: null,
+        scheduledBy: '',
+        blacklistedAt: null,
+        blacklistReason: '',
+        blacklistedBy: '',
+        createdAt: now.toISOString(),
+        createdBy: activeUser.name || activeUser.username,
+      });
+    }
 
     state.sales.unshift(newSale);
     state.nextFolio += 1;
@@ -1930,10 +2156,15 @@
     state.couponPerformedByUserId = '';
     state.couponPerformedByUsername = '';
     state.couponPerformedByName = '';
+    state.retoqueChoice = '';
+    state.retoqueDate = '';
     clientInput.value = '';
     whatsappInput.value = '';
     document.getElementById('coupon-code-input').value = '';
+    const retoqueDateEl = document.getElementById('sale-retoque-date');
+    if (retoqueDateEl) retoqueDateEl.value = '';
     renderCouponFeedback(null, '');
+    syncStep3RetoqueUi();
     saveState();
     if (window.TBPageState) window.TBPageState.saveAllInputs();
 
@@ -3668,8 +3899,11 @@
     });
 
     document.getElementById('btn-pv-logout').addEventListener('click', () => {
-      sessionStorage.removeItem('tb_active_user');
-      window.location.replace('index.html');
+      if (window.TBSessionManager) window.TBSessionManager.manualLogout('index.html');
+      else {
+        sessionStorage.removeItem('tb_active_user');
+        window.location.replace('index.html');
+      }
     });
 
     // Ticket 3-step wizard controls
@@ -3732,6 +3966,14 @@
       applyCouponCode(document.getElementById('coupon-code-input').value);
     });
 
+    const openCouponGenBtn = document.getElementById('btn-open-coupon-gen');
+    if (openCouponGenBtn && window.TBSessionManager && !window.TBSessionManager.hasSectionAccess('cupon')) {
+      openCouponGenBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        showToast('Tu política de seguridad no tiene permiso para el Generador de Cupones.', 'error');
+      });
+    }
+
     document.getElementById('coupon-code-input').addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
         e.preventDefault();
@@ -3791,9 +4033,48 @@
       state.couponPerformedByUserId = '';
       state.couponPerformedByUsername = '';
       state.couponPerformedByName = '';
+      state.retoqueChoice = '';
+      state.retoqueDate = '';
       document.getElementById('coupon-code-input').value = '';
+      const retoqueDateEl = document.getElementById('sale-retoque-date');
+      if (retoqueDateEl) retoqueDateEl.value = '';
       renderCouponFeedback(null, '');
+      syncStep3RetoqueUi();
       renderTicket();
+    });
+
+    // Step 3: Retoque posterior obligatorio
+    document.querySelectorAll('[data-retoque-choice]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const choice = btn.dataset.retoqueChoice === 'si' ? 'si' : 'no';
+        state.retoqueChoice = choice;
+        if (choice === 'no') {
+          state.retoqueDate = '';
+        }
+        syncStep3RetoqueUi();
+        persistUiDraft();
+        if (choice === 'si') {
+          const dateEl = document.getElementById('sale-retoque-date');
+          if (dateEl && !dateEl.value) dateEl.focus();
+        }
+      });
+    });
+
+    document.getElementById('sale-retoque-date').addEventListener('change', (e) => {
+      state.retoqueChoice = 'si';
+      state.retoqueDate = e.target.value || '';
+      syncStep3RetoqueUi();
+      persistUiDraft();
+    });
+
+    document.querySelectorAll('[data-retoque-days]').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        const days = Number(chip.dataset.retoqueDays) || 15;
+        state.retoqueChoice = 'si';
+        state.retoqueDate = addDaysToDateKey(getLocalDateKey(new Date()), days);
+        syncStep3RetoqueUi();
+        persistUiDraft();
+      });
     });
 
     document.getElementById('btn-complete-sale').addEventListener('click', completeSale);
@@ -4036,6 +4317,7 @@
       state.nextApartadoFolio = loadNumber(STORAGE_KEYS.nextApartadoFolio, 1);
       state.cashRegister = loadJsonObject(STORAGE_KEYS.cashRegister, null);
       state.cashHistory = loadJson(STORAGE_KEYS.cashHistory, []);
+      state.retoques = loadJson(STORAGE_KEYS.retoques, []);
       renderAll();
       if (ev.key === STORAGE_KEYS.cashRegister) {
         syncCashRegisterLockUi();

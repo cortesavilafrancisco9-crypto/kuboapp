@@ -607,7 +607,7 @@ button:focus-visible {
 }
 
 .btn-sm {
-  padding: 6px 10px;
+  padding: 6px 40px;
   font-size: 11.5px;
 }
 
@@ -3146,4 +3146,164 @@ textarea.form-control {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
+}
+
+/* Paso 3: Seguimiento Obligatorio de Retoque */
+.step3-retoque-card {
+  margin-top: 12px;
+  background: linear-gradient(155deg, #fffdf9 0%, #f8f2e7 100%);
+  border: 1.5px solid #dec9a5;
+  border-radius: 14px;
+  padding: 13px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.step3-retoque-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.step3-retoque-kicker {
+  display: block;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent-primary-hover);
+}
+
+.step3-retoque-head h4 {
+  margin: 2px 0 0;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.retoque-choice-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.retoque-choice-btn {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 11px;
+  border-radius: 11px;
+  border: 1.5px solid var(--border-strong);
+  background: #ffffff;
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: all 180ms ease;
+}
+
+.retoque-choice-btn:hover {
+  border-color: var(--accent-primary);
+  transform: translateY(-1px);
+}
+
+.retoque-choice-btn strong {
+  display: block;
+  font-size: 13px;
+  line-height: 1.15;
+}
+
+.retoque-choice-btn span {
+  display: block;
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.retoque-choice-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid var(--border-strong);
+  flex-shrink: 0;
+  position: relative;
+}
+
+.retoque-choice-btn.active {
+  border-color: var(--accent-primary-hover);
+  background: linear-gradient(135deg, #17131a 0%, #271f2d 100%);
+  color: #ffffff;
+  box-shadow: 0 8px 18px rgba(23, 19, 26, 0.16);
+}
+
+.retoque-choice-btn.active span {
+  color: rgba(247, 244, 240, 0.78);
+}
+
+.retoque-choice-btn.active .retoque-choice-dot {
+  border-color: #f0cf87;
+  background: #f0cf87;
+  box-shadow: inset 0 0 0 3px #1e1822;
+}
+
+.retoque-date-panel {
+  background: #ffffff;
+  border: 1px solid var(--border-subtle);
+  border-radius: 11px;
+  padding: 10px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  animation: modalIn 180ms ease-out;
+}
+
+.retoque-quick-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.retoque-chip-btn {
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid #dfd2be;
+  background: #faf6ef;
+  color: var(--accent-primary-hover);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 140ms ease;
+}
+
+.retoque-chip-btn:hover {
+  background: #17131a;
+  color: #f0cf87;
+  border-color: #17131a;
+}
+
+.retoque-status-hint {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.35;
+  padding: 6px 9px;
+  border-radius: 8px;
+}
+
+.retoque-status-hint.pending {
+  background: rgba(184, 59, 74, 0.08);
+  color: #9e2d3b;
+}
+
+.retoque-status-hint.ready {
+  background: rgba(44, 122, 85, 0.12);
+  color: #1f6443;
+}
+
+#btn-complete-sale:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  filter: grayscale(0.35);
+  box-shadow: none;
+  transform: none !important;
 }
