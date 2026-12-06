@@ -768,12 +768,35 @@
     return users.filter((u) => u && u.active && u.performsServices === true);
   }
 
+  function isPercentLashesCoupon(coupon) {
+    return Boolean(coupon && (coupon.discountType === 'percent_lashes' || coupon.couponType === 'uso_imagen_pestanas'));
+  }
+
+  function isLashesServiceItem(item) {
+    if (!item) return false;
+    const text = `${item.stationName || ''} ${item.name || ''}`.toLowerCase();
+    return /pestañ|pestan|lash|extensi|rimel|lifting/i.test(text);
+  }
+
+  function getTicketTotals() {
+    const subtotalSale = state.cart.reduce((sum, item) => sum + item.salePrice * item.qty, 0);
+    let couponDiscount = 0;
+    if (isPercentLashesCoupon(state.appliedCoupon)) {
+      const pct = Number(state.appliedCoupon.discountPercent || 10);
+      const lashesSubtotal = state.cart.filter(isLashesServiceItem).reduce((sum, item) => sum + item.salePrice * item.qty, 0);
+      couponDiscount = Math.round(lashesSubtotal * (pct / 100) * 100) / 100;
+    }
+    const totalSale = Math.max(0, subtotalSale - couponDiscount);
+    return { subtotalSale, couponDiscount, totalSale };
+  }
+
   function renderStep2Performers() {
     const container = document.getElementById('step2-performers-box');
     if (!container) return;
 
     const performers = getSalonServicePerformers();
-    const totalServicesCount = state.cart.length + (state.appliedCoupon ? 1 : 0);
+    const needsCouponPerformer = Boolean(state.appliedCoupon && !isPercentLashesCoupon(state.appliedCoupon));
+    const totalServicesCount = state.cart.length + (needsCouponPerformer ? 1 : 0);
 
     if (performers.length === 0) {
       container.innerHTML = `
@@ -799,7 +822,7 @@
           item.performedByName = onlyName;
         }
       });
-      if (state.appliedCoupon && !state.couponPerformedByUserId) {
+      if (needsCouponPerformer && !state.couponPerformedByUserId) {
         state.couponPerformedByUserId = only.id;
         state.couponPerformedByUsername = only.username;
         state.couponPerformedByName = onlyName;
@@ -845,7 +868,7 @@
       )
       .join('');
 
-    const couponRowHtml = state.appliedCoupon
+    const couponRowHtml = needsCouponPerformer
       ? `
         <div class="performer-item-row">
           <label class="performer-item-label">
@@ -888,6 +911,7 @@
 
     if (
       state.appliedCoupon &&
+      !isPercentLashesCoupon(state.appliedCoupon) &&
       (!state.couponPerformedByUserId || !performers.some((p) => p.id === state.couponPerformedByUserId))
     ) {
       return {
@@ -998,6 +1022,7 @@
   }
 
   function applyCouponCode(rawCode) {
+    state.coupons = loadJson(STORAGE_KEYS.coupons, []);
     const code = String(rawCode || '').trim().toUpperCase();
     if (!code) {
       showToast('Escribe el número de cupón para verificarlo.', 'error');
@@ -1023,10 +1048,25 @@
       return;
     }
 
+    const todayKey = getLocalDateKey(new Date());
+    if (coupon.expiryDateKey && todayKey > coupon.expiryDateKey) {
+      state.appliedCoupon = null;
+      renderCouponFeedback(
+        'invalid',
+        `<span>Cupón vencido: la vigencia de 90 días terminó el <strong>${escapeHtml(coupon.expiryDateKey)}</strong>.</span>`
+      );
+      renderTicket();
+      return;
+    }
+
     state.appliedCoupon = coupon;
+    const validLabel = isPercentLashesCoupon(coupon)
+      ? `✓ Cupón <strong>${escapeHtml(coupon.code)}</strong> válido: 10% OFF en servicios de pestañas${coupon.expiryDateKey ? ` (Vigencia ${escapeHtml(coupon.expiryDateKey)})` : ''}`
+      : `✓ Cupón <strong>${escapeHtml(coupon.code)}</strong> válido: Laminado de cejas gratis ($0.00)`;
+
     renderCouponFeedback(
       'valid',
-      `<span>✓ Cupón <strong>${escapeHtml(coupon.code)}</strong> válido: Laminado de cejas gratis ($0.00)</span>
+      `<span>${validLabel}</span>
        <button type="button" class="btn-danger-ghost" id="btn-remove-coupon" style="padding:3px 7px;">Quitar</button>`
     );
     const removeBtn = document.getElementById('btn-remove-coupon');
@@ -1050,7 +1090,8 @@
 
     const nextVisit = getVisitsCountForPhone(whatsapp) + 1;
     const isMilestone = nextVisit % 10 === 0;
-    const totalSale = state.cart.reduce((sum, item) => sum + item.salePrice * item.qty, 0);
+    const { subtotalSale, couponDiscount, totalSale } = getTicketTotals();
+    const isPercentCoupon = isPercentLashesCoupon(state.appliedCoupon);
 
     const itemsHtml = [
       ...state.cart.map(
@@ -1063,7 +1104,14 @@
       ),
       ...(state.appliedCoupon
         ? [
-            `
+            isPercentCoupon
+              ? `
+          <div class="confirm-row" style="color: var(--success);">
+            <span>Cupón ${escapeHtml(state.appliedCoupon.code)} (10% OFF pestañas)</span>
+            <strong class="tabular">-${formatMoney(couponDiscount)}</strong>
+          </div>
+        `
+              : `
           <div class="confirm-row" style="color: var(--success);">
             <span>1× Laminado de cejas (Cupón ${escapeHtml(state.appliedCoupon.code)}${state.couponPerformedByName ? ` · Atendió: ${escapeHtml(state.couponPerformedByName)}` : ''})</span>
             <strong class="tabular">$0.00</strong>
@@ -1198,12 +1246,13 @@
     const saleTotalEl = document.getElementById('ticket-sale-total');
     const nextBtn = document.getElementById('btn-step1-next');
 
-    const totalQty = state.cart.reduce((sum, item) => sum + item.qty, 0) + (state.appliedCoupon ? 1 : 0);
-    const totalSale = state.cart.reduce((sum, item) => sum + item.salePrice * item.qty, 0);
+    const isPercentCoupon = isPercentLashesCoupon(state.appliedCoupon);
+    const totalQty = state.cart.reduce((sum, item) => sum + item.qty, 0) + (state.appliedCoupon && !isPercentCoupon ? 1 : 0);
+    const { couponDiscount, totalSale } = getTicketTotals();
 
     countEl.textContent = `${totalQty} ${totalQty === 1 ? 'servicio' : 'servicios'}`;
     saleTotalEl.textContent = formatMoney(totalSale);
-    nextBtn.disabled = state.cart.length === 0 && !state.appliedCoupon;
+    nextBtn.disabled = state.cart.length === 0 && (!state.appliedCoupon || isPercentCoupon);
 
     if (state.cart.length === 0 && !state.appliedCoupon) {
       listEl.innerHTML = `
@@ -1224,7 +1273,24 @@
     }
 
     const couponCardHtml = state.appliedCoupon
-      ? `
+      ? isPercentCoupon
+        ? `
+        <div class="ticket-item coupon-ticket-item">
+          <div class="ticket-item-info">
+            <h4 style="color: var(--success);">Cupón ${escapeHtml(state.appliedCoupon.code)} · 10% OFF Pestañas</h4>
+            <div class="ticket-item-meta">${
+              couponDiscount > 0
+                ? 'Aplicado sobre servicios de pestañas'
+                : 'Agrega un servicio de pestañas para aplicar el 10% OFF'
+            }</div>
+          </div>
+          <div class="ticket-item-controls">
+            <span class="ticket-item-subtotal tabular" style="color: var(--success);">-${formatMoney(couponDiscount)}</span>
+            <button type="button" class="btn-danger-ghost" data-remove-ticket-coupon="1" style="padding: 2px 6px; font-size: 11px;">Quitar</button>
+          </div>
+        </div>
+      `
+        : `
         <div class="ticket-item coupon-ticket-item">
           <div class="ticket-item-info">
             <h4 style="color: var(--success);">Laminado de Cejas (Cupón ${escapeHtml(state.appliedCoupon.code)})</h4>
@@ -1302,7 +1368,17 @@
       ),
       ...(sale.redeemedCouponCode
         ? [
-            `
+            sale.couponType === 'uso_imagen_pestanas' || Number(sale.couponDiscountAmount || 0) > 0
+              ? `
+          <div class="receipt-item-row">
+            <div>
+              <div class="receipt-item-name" style="color:var(--success);">Cupón ${escapeHtml(sale.redeemedCouponCode)} (10% OFF Pestañas)</div>
+              <div class="receipt-item-sub">Uso de imagen · Descuento aplicado</div>
+            </div>
+            <div class="receipt-item-amount tabular" style="color:var(--success);">-${formatMoney(sale.couponDiscountAmount || 0)}</div>
+          </div>
+        `
+              : `
           <div class="receipt-item-row">
             <div>
               <div class="receipt-item-name" style="color:var(--success);">1× Laminado de Cejas (Cupón ${escapeHtml(sale.redeemedCouponCode)})</div>
@@ -1546,12 +1622,19 @@
       })),
       ...(sale.redeemedCouponCode
         ? [
-            {
-              title: `1× Laminado de Cejas (Cupón ${sale.redeemedCouponCode})`,
-              sub: 'Recompensa por 10 visitas · Canjeado',
-              amount: '$0.00',
-              isReward: true,
-            },
+            sale.couponType === 'uso_imagen_pestanas' || Number(sale.couponDiscountAmount || 0) > 0
+              ? {
+                  title: `Cupón ${sale.redeemedCouponCode} · 10% OFF Pestañas`,
+                  sub: 'Uso de imagen · Descuento aplicado',
+                  amount: `-${formatMoney(sale.couponDiscountAmount || 0)}`,
+                  isReward: true,
+                }
+              : {
+                  title: `1× Laminado de Cejas (Cupón ${sale.redeemedCouponCode})`,
+                  sub: 'Recompensa por 10 visitas · Canjeado',
+                  amount: '$0.00',
+                  isReward: true,
+                },
           ]
         : []),
     ];
@@ -1959,9 +2042,15 @@
       return;
     }
 
+    if (isPercentLashesCoupon(state.appliedCoupon) && !state.cart.some(isLashesServiceItem)) {
+      showToast(`El cupón ${state.appliedCoupon.code} aplica 10% OFF en servicios de pestañas. Agrega un servicio de pestañas al ticket.`, 'error', 4500);
+      setTicketStep(1);
+      return;
+    }
+
     const now = new Date();
     const dateKey = getLocalDateKey(now);
-    const totalSale = state.cart.reduce((sum, item) => sum + item.salePrice * item.qty, 0);
+    const { subtotalSale, couponDiscount, totalSale } = getTicketTotals();
     const totalSalon = state.cart.reduce((sum, item) => sum + item.salonPrice * item.qty, 0);
 
     // Count total visits by this phone number (including current sale)
@@ -1969,7 +2058,9 @@
 
     // Redeem coupon if applied in Step 1
     let redeemedCouponCode = null;
+    let redeemedCouponType = null;
     if (state.appliedCoupon) {
+      state.coupons = loadJson(STORAGE_KEYS.coupons, []);
       const targetCoupon = state.coupons.find((c) => c.code === state.appliedCoupon.code && !c.used);
       if (targetCoupon) {
         targetCoupon.used = true;
@@ -1977,6 +2068,7 @@
         targetCoupon.usedDateKey = dateKey;
         targetCoupon.usedByName = clientName;
         redeemedCouponCode = targetCoupon.code;
+        redeemedCouponType = targetCoupon.couponType || null;
       }
     }
 
@@ -2012,6 +2104,9 @@
       whatsapp: rawWhatsapp,
       paymentMethod: paymentSelect.value || 'Efectivo',
       items: state.cart.map((item) => ({ ...item })),
+      subtotalBeforeCoupon: subtotalSale,
+      couponDiscountAmount: redeemedCouponCode ? couponDiscount : 0,
+      couponType: redeemedCouponType,
       totalSale,
       totalSalon,
       visitNumber,
@@ -3804,8 +3899,11 @@
     });
 
     document.getElementById('btn-pv-logout').addEventListener('click', () => {
-      sessionStorage.removeItem('tb_active_user');
-      window.location.replace('index.html');
+      if (window.TBSessionManager) window.TBSessionManager.manualLogout('index.html');
+      else {
+        sessionStorage.removeItem('tb_active_user');
+        window.location.replace('index.html');
+      }
     });
 
     // Ticket 3-step wizard controls
@@ -3867,6 +3965,14 @@
     document.getElementById('btn-apply-coupon').addEventListener('click', () => {
       applyCouponCode(document.getElementById('coupon-code-input').value);
     });
+
+    const openCouponGenBtn = document.getElementById('btn-open-coupon-gen');
+    if (openCouponGenBtn && window.TBSessionManager && !window.TBSessionManager.hasSectionAccess('cupon')) {
+      openCouponGenBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        showToast('Tu política de seguridad no tiene permiso para el Generador de Cupones.', 'error');
+      });
+    }
 
     document.getElementById('coupon-code-input').addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {

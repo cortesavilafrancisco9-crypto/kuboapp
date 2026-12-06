@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=1200, initial-scale=1.0" />
+  <title>Plataforma Kubo — Manual de Usuario</title>
+  <link rel="icon" type="image/png" href="imagenes/logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/pv.css" />
+  <link rel="stylesheet" href="css/monthly-theme.css" />
+  <script src="js/window-guard.js"></script>
+  <script src="js/session-manager.js"></script>
+  <style>
+    .manual-workspace {
+      padding: 16px 22px 20px !important;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      height: calc(100vh - 68px);
+    }
+    .manual-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 10px 16px;
+      box-shadow: var(--shadow-sm);
+    }
+    .manual-toolbar-info {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+    }
+    .manual-toolbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .manual-frame-wrap {
+      flex: 1;
+      min-height: 0;
+      background: #231d16;
+      border: 1.5px solid #dec9a5;
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: var(--shadow-md);
+      display: flex;
+      flex-direction: column;
+    }
+    .manual-pdf-frame {
+      width: 100%;
+      height: 100%;
+      border: none;
+      flex: 1;
+      background: #2b241d;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell sidebar-collapsed" id="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand-block">
+        <img src="imagenes/logoh.png" alt="Plataforma Kubo" class="sidebar-brand-logo" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+        <div class="brand-title" style="display:none;">Plataforma Kubo</div>
+      </div>
+
+      <div class="nav-section-label">Navegación</div>
+      <nav class="nav-list" aria-label="Navegación del manual">
+        <a class="nav-btn" href="menu.html" style="text-decoration: none;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+            <polyline points="9 22 9 12 15 12 15 22" />
+          </svg>
+          <span>Menú Principal</span>
+        </a>
+        <a class="nav-btn" href="pv.html" style="text-decoration: none;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+            <path d="M3 6h18" />
+            <path d="M16 10a4 4 0 0 1-8 0" />
+          </svg>
+          <span>Punto de Venta</span>
+        </a>
+        <button class="nav-btn nav-btn-logout" id="btn-manual-logout" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+            <polyline points="16 17 21 12 16 7" />
+            <line x1="21" y1="12" x2="9" y2="12" />
+          </svg>
+          <span>Cerrar Sesión</span>
+        </button>
+      </nav>
+    </aside>
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="hamburger-btn" id="btn-toggle-sidebar" aria-label="Mostrar u ocultar menú" title="Menú">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <line x1="3" y1="12" x2="21" y2="12" />
+              <line x1="3" y1="18" x2="21" y2="18" />
+            </svg>
+          </button>
+          <div class="topbar-title-group">
+            <h1>Manual de Usuario — Plataforma Kubo</h1>
+            <p>Guía completa de operación paso a paso dentro de la plataforma.</p>
+          </div>
+        </div>
+        <div class="topbar-meta">
+          <a href="menu.html" class="btn btn-secondary btn-sm" style="text-decoration: none;">← Menú</a>
+          <div class="live-clock">
+            <span id="clock-date">—</span>
+            <span>·</span>
+            <strong class="tabular" id="clock-time">00:00:00</strong>
+          </div>
+        </div>
+      </header>
+
+      <main class="workspace-content manual-workspace">
+        <div class="manual-toolbar">
+          <div class="manual-toolbar-info">
+            <strong>Manual Oficial de Operación:</strong> Usa los controles del visor para navegar, hacer zoom o buscar cualquier tema.
+          </div>
+          <div class="manual-toolbar-actions">
+            <a href="Manual_Usuario_Plataforma_Kubo.pdf" download="Manual_Usuario_Plataforma_Kubo.pdf" class="btn btn-secondary btn-sm" style="text-decoration: none;">
+              Descargar PDF
+            </a>
+            <a href="Manual_Usuario_Plataforma_Kubo.pdf" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="text-decoration: none;">
+              Abrir en pestaña nueva ↗
+            </a>
+          </div>
+        </div>
+
+        <div class="manual-frame-wrap">
+          <iframe
+            class="manual-pdf-frame"
+            src="Manual_Usuario_Plataforma_Kubo.pdf#toolbar=1&navpanes=1&view=FitH"
+            title="Manual de Usuario de Plataforma Kubo"
+          ></iframe>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="js/firebase-config.js"></script>
+  <script src="js/firebase-sync.js"></script>
+  <script src="js/page-state.js"></script>
+  <script src="js/monthly-theme.js"></script>
+  <script>
+    (() => {
+      'use strict';
+      if (window.__TB_WINDOW_BLOCKED) return;
+      if (!sessionStorage.getItem('tb_active_user')) {
+        window.location.replace('index.html');
+        return;
+      }
+      const shell = document.getElementById('app-shell');
+      document.getElementById('btn-toggle-sidebar').addEventListener('click', () => {
+        shell.classList.toggle('sidebar-collapsed');
+      });
+      document.getElementById('sidebar-backdrop').addEventListener('click', () => {
+        shell.classList.add('sidebar-collapsed');
+      });
+      document.getElementById('btn-manual-logout').addEventListener('click', () => {
+        if (window.TBSessionManager) window.TBSessionManager.manualLogout('index.html');
+        else {
+          sessionStorage.removeItem('tb_active_user');
+          window.location.replace('index.html');
+        }
+      });
+      function tick() {
+        const now = new Date();
+        document.getElementById('clock-date').textContent = now.toLocaleDateString('es-MX', {
+          weekday: 'long',
+          day: '2-digit',
+          month: 'long',
+          year: 'numeric',
+        });
+        document.getElementById('clock-time').textContent = now.toLocaleTimeString('es-MX', {
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+        });
+      }
+      tick();
+      setInterval(tick, 1000);
+    })();
+  </script>
+</body>
+</html>

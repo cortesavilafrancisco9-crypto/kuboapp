@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="css/menu.css" />
   <link rel="stylesheet" href="css/monthly-theme.css" />
   <script src="js/window-guard.js"></script>
+  <script src="js/session-manager.js"></script>
 </head>
 <body>
   <!-- Luxury Page Loader -->
@@ -62,6 +63,14 @@
           <strong class="tabular" id="menu-clock-time">00:00:00</strong>
         </div>
       </section>
+
+      <div class="menu-session-notice" role="status">
+        <div class="menu-session-notice-left">
+          <span class="menu-session-badge">🔒 Cierre automático 11:00 p.m.</span>
+          <span>Tu sesión se mantiene iniciada hasta las <strong>11:00 p.m.</strong> Debes cerrar siempre tu sesión manualmente al finalizar tu turno; si queda abierta, se cerrará automáticamente y verás una alerta al día siguiente.</span>
+        </div>
+        <strong class="menu-session-expiry tabular" id="menu-session-expiry">Activa hasta 11:00 p.m.</strong>
+      </div>
 
       <section class="menu-cards-grid" aria-label="Módulos del sistema">
         <section class="module-card retoques-menu-card" id="card-retoques" aria-label="Clientas próximas a retoque">
@@ -263,6 +272,25 @@
           </div>
           <div class="module-card-footer">
             <span id="footer-admin-label">Abrir Administración</span>
+            <span>→</span>
+          </div>
+        </a>
+
+        <a href="manual.html" class="module-card" id="card-manual">
+          <div>
+            <div class="module-card-top">
+              <div class="module-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
+                </svg>
+              </div>
+              <span class="badge badge-success">Guía Completa</span>
+            </div>
+            <h2>Manual de Usuario</h2>
+            <p>Consulta la guía completa paso a paso de todas las secciones dentro de la misma plataforma.</p>
+          </div>
+          <div class="module-card-footer">
+            <span>Abrir Manual</span>
             <span>→</span>
           </div>
         </a>

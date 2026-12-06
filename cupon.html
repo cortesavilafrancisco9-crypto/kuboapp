@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=1200, initial-scale=1.0" />
+  <title>Plataforma Kubo — Generador de Cupones</title>
+  <link rel="icon" type="image/png" href="imagenes/logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/pv.css" />
+  <link rel="stylesheet" href="css/cupon.css" />
+  <link rel="stylesheet" href="css/monthly-theme.css" />
+  <script src="js/window-guard.js"></script>
+  <script src="js/session-manager.js"></script>
+</head>
+<body>
+  <div class="page-loader" id="page-loader" aria-hidden="true">
+    <div class="loader-ambient"></div>
+    <div class="loader-stage">
+      <div class="loader-crest">
+        <div class="loader-ring loader-ring-outer"></div>
+        <div class="loader-ring loader-ring-inner"></div>
+        <img src="imagenes/kubo.png" alt="Plataforma Kubo" class="loader-logo" />
+      </div>
+      <div class="loader-bar-track">
+        <div class="loader-bar-fill"></div>
+      </div>
+      <p class="loader-caption">Cargando Generador de Cupones</p>
+    </div>
+  </div>
+
+  <div class="app-shell sidebar-collapsed" id="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand-block">
+        <img src="imagenes/logoh.png" alt="Plataforma Kubo" class="sidebar-brand-logo" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+        <div class="brand-title" style="display:none;">Plataforma Kubo</div>
+      </div>
+
+      <div class="nav-section-label">Cupones</div>
+      <nav class="nav-list" aria-label="Navegación de cupones">
+        <a class="nav-btn nav-link-anchor" href="pv.html">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+            <path d="M3 6h18" />
+            <path d="M16 10a4 4 0 0 1-8 0" />
+          </svg>
+          <span>Punto de Venta</span>
+        </a>
+
+        <a class="nav-btn nav-link-anchor" href="menu.html">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+            <polyline points="9 22 9 12 15 12 15 22" />
+          </svg>
+          <span>Menú Principal</span>
+        </a>
+
+        <button class="nav-btn nav-btn-logout" id="btn-cup-logout" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+            <polyline points="16 17 21 12 16 7" />
+            <line x1="21" y1="12" x2="9" y2="12" />
+          </svg>
+          <span>Cerrar Sesión</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="sidebar-stat">
+          <span>Total emitidos</span>
+          <strong class="tabular" id="cup-side-total">0</strong>
+        </div>
+        <div class="sidebar-stat">
+          <span>Vigentes</span>
+          <strong class="tabular" id="cup-side-active">0</strong>
+        </div>
+      </div>
+    </aside>
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="hamburger-btn" id="btn-toggle-sidebar" aria-label="Mostrar u ocultar menú" title="Menú">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <line x1="3" y1="12" x2="21" y2="12" />
+              <line x1="3" y1="18" x2="21" y2="18" />
+            </svg>
+          </button>
+          <div class="topbar-title-group">
+            <h1>Generador de Cupones</h1>
+            <p>Crea códigos únicos de hasta 6 caracteres (mayúsculas y números) con vigencia de 90 días para canje en Punto de Venta.</p>
+          </div>
+        </div>
+        <div class="topbar-meta">
+          <a href="pv.html" class="btn btn-primary btn-sm" style="text-decoration: none;">← Volver a Punto de Venta</a>
+          <a href="menu.html" class="btn btn-secondary btn-sm" style="text-decoration: none;">← Menú</a>
+          <div class="live-clock">
+            <span id="clock-date">—</span>
+            <span>·</span>
+            <strong class="tabular" id="clock-time">00:00:00</strong>
+          </div>
+        </div>
+      </header>
+
+      <main class="workspace-content cup-workspace">
+        <div class="cup-top-grid">
+          <!-- Izquierda: Formulario de generación -->
+          <form class="card cup-form-card" id="form-generate-coupon" novalidate>
+            <div class="ticket-header">
+              <h2>Nuevo Cupón Promocional</h2>
+              <span class="badge badge-station">Vigencia 90 días</span>
+            </div>
+
+            <div class="cup-form-body">
+              <div class="form-group">
+                <label class="form-label" for="cup-type">¿Para qué es el cupón? *</label>
+                <select class="form-control" id="cup-type">
+                  <option value="uso_imagen_pestanas">Uso de imagen — 10% OFF en cualquier servicio de pestañas</option>
+                </select>
+                <span class="cup-field-help">Al aplicarlo en Punto de Venta descontará automáticamente el 10% en servicios de pestañas.</span>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="cup-client-name">Nombre completo de la clienta *</label>
+                <input type="text" class="form-control" id="cup-client-name" placeholder="Ej. Ana Sofía Martínez López" required autocomplete="off" />
+              </div>
+
+              <div class="cup-dates-row">
+                <div class="form-group">
+                  <label class="form-label" for="cup-issue-date">Fecha de emisión *</label>
+                  <input type="date" class="form-control tabular" id="cup-issue-date" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="cup-expiry-date">Fecha de vigencia (90 días)</label>
+                  <input type="date" class="form-control tabular" id="cup-expiry-date" readonly />
+                </div>
+              </div>
+
+              <button type="submit" class="btn btn-primary" id="btn-generate-coupon" style="width: 100%; padding: 12px;">
+                Generar Cupón
+              </button>
+            </div>
+          </form>
+
+          <!-- Derecha: Tarjeta / Voucher del cupón recién generado -->
+          <section class="card cup-preview-card" aria-label="Cupón generado">
+            <div class="ticket-header">
+              <h2>Código de Canje Generado</h2>
+              <span class="badge badge-neutral">6 caracteres máx.</span>
+            </div>
+            <div class="cup-preview-body" id="cup-result-container">
+              <div class="cup-empty-voucher">
+                <strong>Aquí aparecerá tu cupón</strong>
+                <p>Llena los datos a la izquierda y presiona <strong>Generar Cupón</strong> para crear un código único irrepetible de letras mayúsculas y números.</p>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- Tabla inferior: Historial de cupones -->
+        <section class="card cup-history-card">
+          <div class="table-card-header">
+            <h3>Historial de Cupones</h3>
+            <div class="filter-group">
+              <div class="search-box" style="width: 240px;">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="11" cy="11" r="8" />
+                  <path d="m21 21-4.3-4.3" />
+                </svg>
+                <input type="search" class="form-control" id="cup-search" placeholder="Buscar código o clienta..." autocomplete="off" />
+              </div>
+              <span class="badge badge-neutral tabular" id="cup-count-badge">0 cupones</span>
+            </div>
+          </div>
+          <div class="table-scroll" id="cup-history-container"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toast-container" aria-live="polite"></div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="js/firebase-config.js"></script>
+  <script src="js/firebase-sync.js"></script>
+  <script src="js/page-state.js"></script>
+  <script src="js/monthly-theme.js"></script>
+  <script src="js/cupon.js"></script>
+</body>
+</html>

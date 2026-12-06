@@ -95,31 +95,52 @@
     document.getElementById('menu-user-role').textContent = activeUser.role || 'Usuario';
     document.getElementById('menu-greeting').textContent = `${greetingWord}, ${displayName}`;
 
-    const isAdmin = activeUser.role === 'Administrador';
-    const adminCard = document.getElementById('card-admin');
-    const adminCardd = document.getElementById('card-dashboard');
+    const hasAccess = (secKey) => {
+      if (window.TBSessionManager && typeof window.TBSessionManager.hasSectionAccess === 'function') {
+        return window.TBSessionManager.hasSectionAccess(secKey);
+      }
+      if (secKey === 'ad' || secKey === 'dashboard') {
+        return activeUser.role === 'Administrador';
+      }
+      return true;
+    };
 
-    
+    const cardMap = [
+      { elId: 'card-pv', section: 'pv', label: 'Punto de Venta' },
+      { elId: 'btn-menu-retoques-more', section: 'retoque', label: 'Seguimiento de Retoques', containerId: 'card-retoques' },
+      { elId: 'card-checador', section: 'checador', label: 'Checador' },
+      { elId: 'card-academia', section: 'academia', label: 'Gestión de Academia' },
+      { elId: 'card-egresos', section: 'egresos', label: 'Egresos' },
+      { elId: 'card-resdia', section: 'resdia', label: 'Resumen del Día' },
+      { elId: 'card-dashboard', section: 'dashboard', label: 'Dashboard' },
+      { elId: 'card-admin', section: 'ad', label: 'Administración' },
+      { elId: 'card-manual', section: 'manual', label: 'Manual de Usuario' },
+    ];
+
+    cardMap.forEach((cfg) => {
+      const targetEl = document.getElementById(cfg.elId);
+      const cardEl = cfg.containerId ? document.getElementById(cfg.containerId) : targetEl;
+      if (!targetEl || !cardEl) return;
+
+      const allowed = hasAccess(cfg.section);
+      if (!allowed) {
+        cardEl.classList.add('locked');
+        targetEl.addEventListener('click', (e) => {
+          e.preventDefault();
+          showToast(`No tienes permiso en tu política de seguridad para entrar a ${cfg.label}.`, 'error', 4000);
+        });
+      }
+    });
+
     const adminBadge = document.getElementById('badge-admin-access');
     const adminFooter = document.getElementById('footer-admin-label');
-
-    if (!isAdmin) {
-      adminCard.classList.add('locked');
-      adminCardd.classList.add('locked');
-      adminBadge.className = 'badge badge-danger';
-      adminBadge.textContent = 'Restringido';
-      adminFooter.textContent = 'Requiere rol Administrador';
-      adminCard.addEventListener('click', (e) => {
-        e.preventDefault();
-        showToast('No tienes autorizacion nivel 5 para acceder.', 'error', 4000);
-      });
-       adminCardd.addEventListener('click', (e) => {
-        e.preventDefault();
-        showToast('No tienes autorizacion nivel 5 para acceder..', 'error', 4000);
-      });
-    } else {
-      adminBadge.className = 'badge badge-success';
-      adminBadge.textContent = 'Autorizado';
+    const adminAllowed = hasAccess('ad');
+    if (adminBadge) {
+      adminBadge.className = adminAllowed ? 'badge badge-success' : 'badge badge-danger';
+      adminBadge.textContent = adminAllowed ? 'Autorizado' : 'Restringido';
+    }
+    if (adminFooter && !adminAllowed) {
+      adminFooter.textContent = 'Sin permiso de acceso';
     }
   }
 
@@ -378,12 +399,16 @@
   }
 
   document.getElementById('btn-menu-logout').addEventListener('click', () => {
-    sessionStorage.removeItem('tb_active_user');
-    window.location.replace('index.html');
+    if (window.TBSessionManager) window.TBSessionManager.manualLogout('index.html');
+    else {
+      sessionStorage.removeItem('tb_active_user');
+      window.location.replace('index.html');
+    }
   });
 
-  if (new URLSearchParams(window.location.search).get('denied') === 'admin') {
-    showToast('Acceso denegado: solo el rol Administrador puede ingresar a ad.html.', 'error', 4500);
+  const deniedParam = new URLSearchParams(window.location.search).get('denied');
+  if (deniedParam === 'admin' || deniedParam === 'section') {
+    showToast('Acceso denegado: tu política de seguridad no tiene permiso para esa sección.', 'error', 4500);
   }
 
   window.addEventListener('storage', (ev) => {

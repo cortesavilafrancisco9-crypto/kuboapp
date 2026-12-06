@@ -19,6 +19,8 @@
     'resdia.html': 'Resumen del Día · Plataforma Kubo',
     'dasboard.html': 'Dashboard · Plataforma Kubo',
     'retoque.html': 'Seguimiento de Retoques · Plataforma Kubo',
+    'manual.html': 'Manual de Usuario · Plataforma Kubo',
+    'cupon.html': 'Generador de Cupones · Plataforma Kubo',
   };
 
   function getCurrentPageFile() {

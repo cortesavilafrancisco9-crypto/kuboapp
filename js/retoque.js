@@ -975,8 +975,11 @@
       doneBtn.addEventListener('click', closeApartadoModal);
     }
 
-    window.open(waUrl, '_blank', 'noopener');
-    window.open(gcalUrl, '_blank', 'noopener');
+    const win = window.open(waUrl, '_blank', 'noopener,noreferrer');
+    window.open(gcalUrl, '_blank', 'noopener,noreferrer');
+    if (!win) {
+      showToast('Usa los botones verdes/calendario aquí mismo para abrir WhatsApp o Calendar en pestaña nueva.', 'info', 4500);
+    }
   }
 
   // Generic Modal helpers
@@ -1013,6 +1016,23 @@
     document.getElementById('ret-modal').classList.remove('open');
   }
 
+  function openExternalNewTab(url, label = 'enlace externo') {
+    const win = window.open(url, '_blank', 'noopener,noreferrer');
+    if (!win) {
+      openModal({
+        title: `Abrir ${label} en pestaña nueva`,
+        bodyHtml: `
+          <p style="margin-bottom:12px;">Tu navegador bloqueó la ventana emergente automática. Pulsa el botón de abajo para abrirlo en una <strong>pestaña nueva</strong> sin salir de Plataforma Kubo:</p>
+          <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" class="btn-ret-wa" style="text-decoration:none; display:inline-flex;">
+            ${WA_ICON_SVG}
+            <span>Abrir ${escapeHtml(label)} en pestaña nueva ↗</span>
+          </a>
+        `,
+        buttons: [{ label: 'Cerrar', className: 'btn btn-secondary' }],
+      });
+    }
+  }
+
   function handleSendWhatsapp(id) {
     const rec = state.retoques.find((r) => r.id === id);
     if (!rec) return;
@@ -1022,11 +1042,8 @@
     saveRetoques();
     renderAll();
 
-    const win = window.open(url, '_blank', 'noopener');
-    if (!win) {
-      window.location.href = url;
-    }
-    showToast(`Abriendo WhatsApp con plantilla de retoque para ${rec.clientName}.`, 'success');
+    openExternalNewTab(url, 'WhatsApp');
+    showToast(`Abriendo WhatsApp en pestaña nueva para ${rec.clientName}.`, 'success');
   }
 
   function handleSendApartadoWhatsapp(id) {
@@ -1034,10 +1051,7 @@
     if (!rec) return;
     const linkedApt = rec.apartadoId ? state.apartados.find((a) => a.id === rec.apartadoId) : null;
     const url = linkedApt ? buildApartadoWhatsappUrl(linkedApt) : buildRetoqueWhatsappUrl(rec);
-    const win = window.open(url, '_blank', 'noopener');
-    if (!win) {
-      window.location.href = url;
-    }
+    openExternalNewTab(url, 'WhatsApp');
   }
 
   function handleMarkBlacklist(id) {
@@ -1209,8 +1223,11 @@
     });
 
     document.getElementById('btn-ret-logout').addEventListener('click', () => {
-      sessionStorage.removeItem('tb_active_user');
-      window.location.replace('index.html');
+      if (window.TBSessionManager) window.TBSessionManager.manualLogout('index.html');
+      else {
+        sessionStorage.removeItem('tb_active_user');
+        window.location.replace('index.html');
+      }
     });
 
     window.addEventListener('storage', (ev) => {

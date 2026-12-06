@@ -19,7 +19,10 @@
       const record = users.find((u) => String(u.username || '').toLowerCase() === String(parsed.username).toLowerCase());
       if (!record || !record.active) return { allowed: false, redirect: 'index.html' };
 
-      if (record.role !== 'Administrador') {
+      if (window.TBSessionManager) {
+        const allowed = window.TBSessionManager.hasSectionAccess('ad') || record.role === 'Administrador';
+        if (!allowed) return { allowed: false, redirect: 'menu.html?denied=admin' };
+      } else if (record.role !== 'Administrador') {
         return { allowed: false, redirect: 'menu.html?denied=admin' };
       }
 
@@ -38,13 +41,33 @@
     return;
   }
 
+  const DEFAULT_TEMP_PASSWORD = 'TotalB26';
+
+  const SECTION_CATALOG = (window.TBSessionManager && window.TBSessionManager.SECTION_CATALOG) || [
+    { key: 'pv', label: 'Punto de Venta', defaultNonAdmin: true },
+    { key: 'retoque', label: 'Seguimiento de Retoques', defaultNonAdmin: true },
+    { key: 'checador', label: 'Checador de Asistencia', defaultNonAdmin: true },
+    { key: 'academia', label: 'Gestión de Academia', defaultNonAdmin: true },
+    { key: 'egresos', label: 'Egresos y Gastos', defaultNonAdmin: true },
+    { key: 'resdia', label: 'Resumen del Día', defaultNonAdmin: true },
+    { key: 'cupon', label: 'Generador de Cupones', defaultNonAdmin: true },
+    { key: 'dashboard', label: 'Dashboard Ejecutivo', defaultNonAdmin: false },
+    { key: 'ad', label: 'Panel de Administración', defaultNonAdmin: false },
+    { key: 'manual', label: 'Manual de Usuario', defaultNonAdmin: true },
+  ];
+
+  const ALL_SECTION_KEYS = SECTION_CATALOG.map((s) => s.key);
+  const OPS_SECTION_KEYS = SECTION_CATALOG.filter((s) => s.defaultNonAdmin).map((s) => s.key);
+
   const STORAGE_KEYS = {
     users: 'tb_users',
+    securityPolicies: 'tb_security_policies',
     stations: 'tb_pv_stations',
     services: 'tb_pv_services',
     sales: 'tb_pv_sales',
     apartados: 'tb_pv_apartados',
     coupons: 'tb_pv_coupons',
+    courses: 'tb_aca_courses',
   };
 
   const TAB_META = {
@@ -71,8 +94,11 @@
     sales: loadJson(STORAGE_KEYS.sales, []),
     apartados: loadJson(STORAGE_KEYS.apartados, []),
     coupons: loadJson(STORAGE_KEYS.coupons, []),
+    courses: loadJson(STORAGE_KEYS.courses, []),
     userSearch: '',
   };
+  let addSignaturePad = null;
+  let addCoursesManager = null;
 
   // =========================================================================
   // Utilities & Hashing
@@ -89,8 +115,392 @@
     }
   }
 
+  function formatNameAndOneSurname(fullName) {
+    const words = String(fullName || '').trim().split(/\s+/).filter(Boolean);
+    if (words.length <= 2) return words.join(' ');
+    const particles = new Set(['de', 'del', 'la', 'las', 'los', 'y']);
+    let endIdx = words.length - 1;
+    while (endIdx > 2 && particles.has(words[endIdx - 1].toLowerCase())) {
+      endIdx -= 1;
+    }
+    return words.slice(0, Math.max(2, endIdx)).join(' ');
+  }
+
+  function syncPublicRecognitionsFromUsers() {
+    try {
+      const stuRaw = localStorage.getItem('tb_aca_students');
+      const students = stuRaw ? JSON.parse(stuRaw) : [];
+      if (!Array.isArray(students)) return;
+      const activeUsers = state.users.filter((u) => u && u.active !== false);
+      const norm = (val) =>
+        String(val || '')
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .trim()
+          .toLowerCase();
+
+      const instructors = activeUsers.filter((u) => u.role === 'Instructora');
+      const managers = activeUsers.filter((u) => u.role === 'Gerente');
+      const admins = activeUsers.filter((u) => u.role === 'Administrador');
+      const mgr =
+        managers.find((u) => u.signatureDataUrl) ||
+        managers[0] ||
+        admins.find((u) => u.signatureDataUrl) ||
+        admins[0] ||
+        null;
+
+      const normalizeStr = (val) =>
+        String(val || '')
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .trim()
+          .toLowerCase();
+
+      const publicList = students
+        .filter((s) => Boolean(s.showRecognitionOnWeb))
+        .map((s) => {
+          const cid = String(s.courseId || '');
+          const cname = normalizeStr(s.courseName);
+          const inst =
+            instructors.find((u) => doesInstructorMatchCourse(u, cid, cname, normalizeStr)) ||
+            instructors.find((u) => getUserAssignedCourses(u).some((c) => c.id === '__ALL__')) ||
+            instructors[0] ||
+            null;
+          return {
+            id: s.id,
+            studentId: s.id,
+            name: formatNameAndOneSurname(s.name),
+            fullName: s.name,
+            matricula: s.matricula,
+            courseName: s.courseName,
+            durationDays: Number(s.durationDays || 1),
+            modality: s.modality || '',
+            startDate: s.startDate || '',
+            endDate: s.endDate || '',
+            recognitionDate: s.recognitionDate || s.endDate || getLocalDateKey(new Date()),
+            recognitionMention:
+              s.recognitionMention ||
+              'Por haber concluido satisfactoriamente su curso con dedicación, práctica y estilo.',
+            instructorName: formatNameAndOneSurname(
+              inst ? String(inst.name || inst.username || 'Instructora') : 'Instructora por asignar'
+            ),
+            instructorSignature: inst && inst.signatureDataUrl ? inst.signatureDataUrl : '',
+            managerName: formatNameAndOneSurname(
+              mgr ? String(mgr.name || mgr.username || 'Gerente') : 'Gerente por asignar'
+            ),
+            managerSignature: mgr && mgr.signatureDataUrl ? mgr.signatureDataUrl : '',
+            publishedAt: s.recognitionPublishedAt || s.createdAt || new Date().toISOString(),
+          };
+        });
+
+      localStorage.setItem('tb_public_recognitions', JSON.stringify(publicList));
+    } catch (_) {}
+  }
+
   function saveUsers() {
+    const policies = state.users.map((u) => ({
+      id: u.id,
+      username: u.username,
+      role: u.role || 'Usuario',
+      allowedSections: getUserAllowedSections(u),
+      updatedAt: new Date().toISOString(),
+    }));
     localStorage.setItem(STORAGE_KEYS.users, JSON.stringify(state.users));
+    localStorage.setItem(STORAGE_KEYS.securityPolicies, JSON.stringify(policies));
+    syncPublicRecognitionsFromUsers();
+  }
+
+  function getUserAllowedSections(user) {
+    if (user && Array.isArray(user.allowedSections)) {
+      return [...user.allowedSections];
+    }
+    return user && user.role === 'Administrador' ? [...ALL_SECTION_KEYS] : [...OPS_SECTION_KEYS];
+  }
+
+  function isSignatureRole(role) {
+    return role === 'Instructora' || role === 'Gerente';
+  }
+
+  function getUserAssignedCourses(user) {
+    if (!user) return [];
+    if (Array.isArray(user.assignedCourses) && user.assignedCourses.length > 0) {
+      return user.assignedCourses
+        .filter((c) => c && (c.id || c.name))
+        .map((c) => ({ id: String(c.id || ''), name: String(c.name || '') }));
+    }
+    if (user.assignedCourseId || user.assignedCourseName) {
+      return [{ id: String(user.assignedCourseId || ''), name: String(user.assignedCourseName || '') }];
+    }
+    return [];
+  }
+
+  function doesInstructorMatchCourse(user, courseId, courseNameNormalized, normalizeFn) {
+    const list = getUserAssignedCourses(user);
+    return list.some(
+      (c) =>
+        (courseId && c.id === courseId) ||
+        (courseNameNormalized && normalizeFn(c.name) === courseNameNormalized)
+    );
+  }
+
+  function populateCourseSelectOptions(selectEl) {
+    if (!selectEl) return;
+    state.courses = loadJson(STORAGE_KEYS.courses, []);
+    const opts = [
+      '<option value="">Selecciona un curso...</option>',
+      '<option value="__ALL__">Todos los cursos de Academia</option>',
+      ...state.courses.map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`),
+    ];
+    selectEl.innerHTML = opts.join('');
+  }
+
+  function createAssignedCoursesManager(selectEl, addBtnEl, chipsContainerEl, initialCourses = []) {
+    let selected = [];
+    if (Array.isArray(initialCourses)) {
+      initialCourses.forEach((c) => {
+        if (c && (c.id || c.name) && !selected.some((x) => x.id === c.id && x.name === c.name)) {
+          selected.push({ id: String(c.id || ''), name: String(c.name || '') });
+        }
+      });
+    }
+
+    const renderChips = () => {
+      if (!chipsContainerEl) return;
+      if (selected.length === 0) {
+        chipsContainerEl.innerHTML = '';
+        return;
+      }
+      chipsContainerEl.innerHTML = selected
+        .map(
+          (c, idx) => `
+            <span class="assigned-course-chip">
+              <span>${escapeHtml(c.name)}</span>
+              <button type="button" data-remove-course-idx="${idx}" aria-label="Quitar curso">&times;</button>
+            </span>
+          `
+        )
+        .join('');
+    };
+
+    const resolveSelectedCourseObj = () => {
+      if (!selectEl || !selectEl.value) return null;
+      const cid = selectEl.value;
+      if (cid === '__ALL__') return { id: '__ALL__', name: 'Todos los cursos' };
+      const matched = state.courses.find((c) => c.id === cid);
+      return matched ? { id: matched.id, name: matched.name } : null;
+    };
+
+    const addCurrentSelection = (silentDuplicate = false) => {
+      const courseObj = resolveSelectedCourseObj();
+      if (!courseObj) {
+        if (!silentDuplicate) showToast('Selecciona un curso de la lista antes de pulsar +.', 'info');
+        return false;
+      }
+      if (courseObj.id === '__ALL__') {
+        selected = [courseObj];
+      } else {
+        selected = selected.filter((c) => c.id !== '__ALL__');
+        const exists = selected.some((c) => c.id === courseObj.id);
+        if (exists) {
+          if (!silentDuplicate) showToast(`"${courseObj.name}" ya está agregado.`, 'info');
+          return false;
+        }
+        selected.push(courseObj);
+      }
+      if (selectEl) selectEl.value = '';
+      renderChips();
+      return true;
+    };
+
+    if (addBtnEl) {
+      addBtnEl.addEventListener('click', () => addCurrentSelection(false));
+    }
+
+    if (chipsContainerEl) {
+      chipsContainerEl.addEventListener('click', (ev) => {
+        const remBtn = ev.target.closest('[data-remove-course-idx]');
+        if (!remBtn) return;
+        const idx = Number(remBtn.dataset.removeCourseIdx);
+        if (Number.isInteger(idx) && idx >= 0 && idx < selected.length) {
+          selected.splice(idx, 1);
+          renderChips();
+        }
+      });
+    }
+
+    populateCourseSelectOptions(selectEl);
+    renderChips();
+
+    return {
+      refreshOptions: () => populateCourseSelectOptions(selectEl),
+      getCourses: () => {
+        // Si seleccionó un curso en el combo pero olvidó pulsar +, lo incluimos automáticamente
+        const pending = resolveSelectedCourseObj();
+        if (pending) {
+          const out = pending.id === '__ALL__' ? [pending] : [...selected.filter((c) => c.id !== '__ALL__')];
+          if (pending.id !== '__ALL__' && !out.some((c) => c.id === pending.id)) {
+            out.push(pending);
+          }
+          return out;
+        }
+        return [...selected];
+      },
+      reset: () => {
+        selected = [];
+        if (selectEl) selectEl.value = '';
+        renderChips();
+      },
+    };
+  }
+
+  function createSignaturePadController(canvasEl, clearBtnEl, initialDataUrl, guideEl) {
+    if (!canvasEl) {
+      return {
+        hasSignature: () => Boolean(initialDataUrl),
+        getDataUrl: () => initialDataUrl || '',
+        clear: () => {},
+        load: () => {},
+      };
+    }
+
+    const ctx = canvasEl.getContext('2d');
+    let drawing = false;
+    let hasInk = false;
+
+    const updateGuide = () => {
+      if (guideEl) guideEl.style.display = hasInk ? 'none' : '';
+    };
+
+    const clear = () => {
+      ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
+      hasInk = false;
+      updateGuide();
+    };
+
+    const loadDataUrl = (dataUrl) => {
+      clear();
+      if (!dataUrl) return;
+      const img = new Image();
+      img.onload = () => {
+        ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
+        const ratio = Math.min(canvasEl.width / img.width, canvasEl.height / img.height);
+        const dw = img.width * ratio;
+        const dh = img.height * ratio;
+        ctx.drawImage(img, (canvasEl.width - dw) / 2, (canvasEl.height - dh) / 2, dw, dh);
+        hasInk = true;
+        updateGuide();
+      };
+      img.src = dataUrl;
+    };
+
+    const getPoint = (e) => {
+      const rect = canvasEl.getBoundingClientRect();
+      const scaleX = canvasEl.width / Math.max(1, rect.width);
+      const scaleY = canvasEl.height / Math.max(1, rect.height);
+      return {
+        x: (e.clientX - rect.left) * scaleX,
+        y: (e.clientY - rect.top) * scaleY,
+      };
+    };
+
+    canvasEl.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      if (canvasEl.setPointerCapture) {
+        try { canvasEl.setPointerCapture(e.pointerId); } catch (_) {}
+      }
+      drawing = true;
+      const p = getPoint(e);
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#1b141e';
+      ctx.lineWidth = Math.max(2.6, canvasEl.width / 135);
+      ctx.lineTo(p.x + 0.1, p.y + 0.1);
+      ctx.stroke();
+      hasInk = true;
+      updateGuide();
+    });
+
+    canvasEl.addEventListener('pointermove', (e) => {
+      if (!drawing) return;
+      e.preventDefault();
+      const p = getPoint(e);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+      hasInk = true;
+    });
+
+    const endStroke = () => {
+      drawing = false;
+    };
+    canvasEl.addEventListener('pointerup', endStroke);
+    canvasEl.addEventListener('pointercancel', endStroke);
+
+    if (clearBtnEl) {
+      clearBtnEl.addEventListener('click', clear);
+    }
+
+    if (initialDataUrl) loadDataUrl(initialDataUrl);
+    else updateGuide();
+
+    return {
+      hasSignature: () => hasInk,
+      getDataUrl: () => (hasInk ? canvasEl.toDataURL('image/png') : ''),
+      clear,
+      load: loadDataUrl,
+    };
+  }
+
+  function syncAddFormRoleFields() {
+    const roleSel = document.getElementById('usr-role');
+    const nameLabel = document.getElementById('usr-name-label');
+    const nameInput = document.getElementById('usr-name');
+    const extraCard = document.getElementById('usr-role-extra-card');
+    const courseGroup = document.getElementById('usr-assigned-course-group');
+    const kuboFields = document.getElementById('usr-kubo-auth-fields');
+    const infoNote = document.getElementById('usr-form-info-note');
+    if (!roleSel || !extraCard) return;
+
+    const role = roleSel.value;
+    const isInst = role === 'Instructora';
+    const needsSig = isSignatureRole(role);
+
+    extraCard.style.display = needsSig ? 'flex' : 'none';
+    if (courseGroup) courseGroup.style.display = isInst ? 'block' : 'none';
+    if (kuboFields) kuboFields.style.display = isInst ? 'none' : 'flex';
+    if (nameLabel) {
+      nameLabel.textContent = needsSig ? 'Nombre completo (para Reconocimientos)' : 'Nombre (opcional)';
+    }
+    if (nameInput) {
+      nameInput.placeholder = needsSig ? 'Nombre y apellidos completos' : 'Ej. Dayana';
+    }
+    if (infoNote) {
+      infoNote.textContent = isInst
+        ? 'Las instructoras no inician sesión en Plataforma Kubo; su curso asignado y firma se aplican automáticamente en los Reconocimientos.'
+        : 'Los usuarios configurados y sus políticas de acceso se guardan en Firebase y se descargan al iniciar sesión.';
+    }
+    if (isInst && addCoursesManager) {
+      addCoursesManager.refreshOptions();
+    }
+  }
+
+  function renderSectionsCheckboxes(containerEl, selectedKeys) {
+    if (!containerEl) return;
+    const selSet = new Set(Array.isArray(selectedKeys) ? selectedKeys : ALL_SECTION_KEYS);
+    containerEl.innerHTML = SECTION_CATALOG.map(
+      (sec) => `
+        <label class="admin-section-pill">
+          <input type="checkbox" value="${escapeHtml(sec.key)}" ${selSet.has(sec.key) ? 'checked' : ''} />
+          <span>${escapeHtml(sec.label)}</span>
+        </label>
+      `
+    ).join('');
+  }
+
+  function readSectionsFromContainer(containerEl) {
+    if (!containerEl) return [...OPS_SECTION_KEYS];
+    return [...containerEl.querySelectorAll('input[type="checkbox"]:checked')].map((cb) => cb.value);
   }
 
   function hashCredential(str) {
@@ -299,6 +709,23 @@
   // TAB 1: USUARIOS
   // =========================================================================
 
+  function generateInstructorInternalKey(fullName) {
+    const slug = String(fullName || 'instructora')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '')
+      .slice(0, 18);
+    let candidate = `inst_${slug || 'docente'}`;
+    let counter = 2;
+    while (state.users.some((u) => String(u.username || '').toLowerCase() === candidate)) {
+      candidate = `inst_${slug || 'docente'}_${counter}`;
+      counter += 1;
+    }
+    return candidate;
+  }
+
   function handleAddUser(e) {
     e.preventDefault();
     const nameInput = document.getElementById('usr-name');
@@ -310,10 +737,72 @@
     const performsServicesCheck = document.getElementById('usr-performs-services');
 
     const name = nameInput.value.trim();
+    const role = roleSelect.value || 'Administrador';
+    const isInstructorOnly = role === 'Instructora';
+    const now = new Date();
+
+    let assignedCourses = [];
+    let assignedCourseId = '';
+    let assignedCourseName = '';
+    let signatureDataUrl = '';
+
+    if (isSignatureRole(role)) {
+      if (!name) {
+        showToast(`Ingresa el nombre completo para el rol ${role}.`, 'error');
+        nameInput.focus();
+        return;
+      }
+      if (isInstructorOnly) {
+        assignedCourses = addCoursesManager ? addCoursesManager.getCourses() : [];
+        if (assignedCourses.length === 0) {
+          showToast('Selecciona al menos un curso asignado para impartir (puedes agregar varios con +).', 'error');
+          document.getElementById('usr-assigned-course')?.focus();
+          return;
+        }
+        assignedCourseId = assignedCourses[0].id;
+        assignedCourseName = assignedCourses.map((c) => c.name).join(', ');
+      }
+      if (!addSignaturePad || !addSignaturePad.hasSignature()) {
+        showToast(`Traza la firma en el recuadro para ${role}.`, 'error');
+        return;
+      }
+      signatureDataUrl = addSignaturePad.getDataUrl();
+    }
+
+    if (isInstructorOnly) {
+      state.users.unshift({
+        id: generateId('usr'),
+        name,
+        username: generateInstructorInternalKey(name),
+        passwordHash: '',
+        mustChangePassword: false,
+        canLogin: false,
+        role: 'Instructora',
+        greetingGender: 'a',
+        performsServices: false,
+        allowedSections: [],
+        assignedCourses,
+        assignedCourseId,
+        assignedCourseName,
+        signatureDataUrl,
+        active: true,
+        createdAt: now.toISOString(),
+        createdDateKey: getLocalDateKey(now),
+      });
+
+      saveUsers();
+      nameInput.value = '';
+      if (addSignaturePad) addSignaturePad.clear();
+      if (addCoursesManager) addCoursesManager.reset();
+      syncAddFormRoleFields();
+      renderAll();
+      showToast(`Instructora "${name}" guardada para Reconocimientos.`, 'success');
+      return;
+    }
+
     const username = usernameInput.value.trim();
     const password = passInput.value;
     const confirmPassword = confirmInput.value;
-    const role = roleSelect.value || 'Administrador';
     const greetingGender = greetingSelect.value === 'o' ? 'o' : 'a';
     const performsServices = Boolean(performsServicesCheck && performsServicesCheck.checked);
 
@@ -348,15 +837,24 @@
       return;
     }
 
-    const now = new Date();
+    const sectionsContainer = document.getElementById('usr-sections-grid');
+    const allowedSections = readSectionsFromContainer(sectionsContainer);
+    const mustChangePassword = password === DEFAULT_TEMP_PASSWORD;
+
     state.users.unshift({
       id: generateId('usr'),
       name: name || username,
       username,
       passwordHash: hashCredential(password),
+      mustChangePassword,
+      canLogin: true,
       role,
       greetingGender,
       performsServices,
+      allowedSections,
+      assignedCourseId: '',
+      assignedCourseName: '',
+      signatureDataUrl,
       active: true,
       createdAt: now.toISOString(),
       createdDateKey: getLocalDateKey(now),
@@ -365,12 +863,15 @@
     saveUsers();
     nameInput.value = '';
     usernameInput.value = '';
-    passInput.value = '';
-    confirmInput.value = '';
+    passInput.value = DEFAULT_TEMP_PASSWORD;
+    confirmInput.value = DEFAULT_TEMP_PASSWORD;
     greetingSelect.value = 'a';
     if (performsServicesCheck) performsServicesCheck.checked = false;
+    if (addSignaturePad) addSignaturePad.clear();
+    syncAddFormRoleFields();
+    renderSectionsCheckboxes(sectionsContainer, roleSelect.value === 'Administrador' ? ALL_SECTION_KEYS : OPS_SECTION_KEYS);
     renderAll();
-    showToast(`Usuario "${username}" configurado correctamente.`, 'success');
+    showToast(`Usuario "${username}" configurado${mustChangePassword ? ' con clave inicial TotalB26' : ''}.`, 'success');
   }
 
   function renderUsersTable() {
@@ -408,42 +909,79 @@
             <th>Usuario</th>
             <th>Nombre</th>
             <th>Rol</th>
+            <th>Permisos</th>
             <th>Servicios</th>
-            <th>Saludo</th>
             <th>Estado</th>
-            <th>Creado</th>
             <th class="text-right">Acciones</th>
           </tr>
         </thead>
         <tbody>
           ${filtered
-            .map(
-              (u) => `
+            .map((u) => {
+              const isNoLogin = u.canLogin === false || u.role === 'Instructora';
+              const allowed = isNoLogin ? [] : getUserAllowedSections(u);
+              const permBadges = isNoLogin
+                ? '<span class="badge badge-neutral">Solo Reconocimientos</span>'
+                : allowed.length === ALL_SECTION_KEYS.length
+                  ? '<span class="badge badge-success">Todas (10/10)</span>'
+                  : allowed.length === 0
+                    ? '<span class="badge badge-danger">Sin secciones</span>'
+                    : allowed
+                        .map((k) => {
+                          const found = SECTION_CATALOG.find((s) => s.key === k);
+                          const shortLabel = found ? found.label.split(' ')[0] : k;
+                          return `<span class="admin-perm-mini" title="${escapeHtml(found ? found.label : k)}">${escapeHtml(shortLabel)}</span>`;
+                        })
+                        .join('');
+              return `
                 <tr>
-                  <td><strong>${escapeHtml(u.username)}</strong></td>
+                  <td>
+                    ${
+                      isNoLogin
+                        ? '<span class="badge badge-neutral">Sin acceso Kubo</span>'
+                        : `<strong>${escapeHtml(u.username)}</strong>${
+                            u.mustChangePassword
+                              ? '<div><span class="badge badge-station" style="margin-top:3px;">Clave inicial TotalB26</span></div>'
+                              : ''
+                          }`
+                    }
+                  </td>
                   <td>${escapeHtml(u.name || u.username)}</td>
-                  <td><span class="badge badge-station">${escapeHtml(u.role)}</span></td>
+                  <td>
+                    <span class="badge badge-station">${escapeHtml(u.role)}</span>
+                    ${
+                      u.role === 'Instructora' && getUserAssignedCourses(u).length > 0
+                        ? `<div style="font-size:10.5px; color:var(--text-secondary); margin-top:3px;">Cursos: <strong>${escapeHtml(
+                            getUserAssignedCourses(u).map((c) => c.name).join(' · ')
+                          )}</strong></div>`
+                        : ''
+                    }
+                    ${
+                      isSignatureRole(u.role)
+                        ? `<div style="margin-top:3px;"><span class="badge ${u.signatureDataUrl ? 'badge-success' : 'badge-neutral'}">${u.signatureDataUrl ? 'Firma guardada' : 'Sin firma'}</span></div>`
+                        : ''
+                    }
+                  </td>
+                  <td><div class="admin-perm-badges">${permBadges}</div></td>
                   <td>
                     <span class="badge ${u.performsServices ? 'badge-success' : 'badge-neutral'}">
                       ${u.performsServices ? 'Sí realiza' : 'No'}
                     </span>
                   </td>
-                  <td><span class="badge badge-neutral">${u.greetingGender === 'o' ? 'o (Bienvenido)' : 'a (Bienvenida)'}</span></td>
                   <td>
                     <span class="badge ${u.active ? 'badge-success' : 'badge-danger'}">
                       ${u.active ? 'Activo' : 'Inactivo'}
                     </span>
                   </td>
-                  <td class="tabular">${escapeHtml(u.createdDateKey || '—')}</td>
                   <td class="text-right">
                     <button type="button" class="btn-edit-ghost" data-edit-user="${escapeHtml(u.id)}">Editar</button>
-                    <button type="button" class="btn-edit-ghost" data-change-pass="${escapeHtml(u.id)}">Cambiar clave</button>
+                    ${isNoLogin ? '' : `<button type="button" class="btn-edit-ghost" data-change-pass="${escapeHtml(u.id)}">Cambiar clave</button>`}
                     <button type="button" class="btn-edit-ghost" data-toggle-user="${escapeHtml(u.id)}">${u.active ? 'Desactivar' : 'Activar'}</button>
                     <button type="button" class="btn-danger-ghost" data-delete-user="${escapeHtml(u.id)}">Eliminar</button>
                   </td>
                 </tr>
-              `
-            )
+              `;
+            })
             .join('')}
         </tbody>
       </table>
@@ -455,41 +993,82 @@
     if (!user) return;
     const prevUsername = user.username;
     const currentGreeting = user.greetingGender === 'o' ? 'o' : 'a';
+    const initiallyInst = user.role === 'Instructora';
+    let modalSignaturePad = null;
+    let modalCoursesManager = null;
 
     openModal({
-      title: `Editar Usuario · ${user.username}`,
+      title: `Editar · ${initiallyInst ? (user.name || 'Instructora') : user.username}`,
       bodyHtml: `
-        <div class="form-group">
-          <label class="form-label" for="modal-edit-name">Nombre</label>
-          <input type="text" class="form-control" id="modal-edit-name" value="${escapeHtml(user.name || user.username)}" autocomplete="off" />
-        </div>
-        <div class="form-group">
-          <label class="form-label" for="modal-edit-username">Usuario</label>
-          <input type="text" class="form-control" id="modal-edit-username" value="${escapeHtml(user.username)}" required autocomplete="off" />
-        </div>
         <div class="form-group">
           <label class="form-label" for="modal-edit-role">Rol en el salón</label>
           <select class="form-control" id="modal-edit-role">
             <option value="Administrador" ${user.role === 'Administrador' ? 'selected' : ''}>Administrador</option>
+            <option value="Gerente" ${user.role === 'Gerente' ? 'selected' : ''}>Gerente</option>
+            <option value="Instructora" ${user.role === 'Instructora' ? 'selected' : ''}>Instructora</option>
             <option value="Recepción / Caja" ${user.role === 'Recepción / Caja' ? 'selected' : ''}>Recepción / Caja</option>
             <option value="Estilista" ${user.role === 'Estilista' ? 'selected' : ''}>Estilista</option>
           </select>
         </div>
         <div class="form-group">
-          <label class="form-label" for="modal-edit-greeting">Saludo en Menú (a / o)</label>
-          <select class="form-control" id="modal-edit-greeting">
-            <option value="a" ${currentGreeting === 'a' ? 'selected' : ''}>a — Mostrar "Bienvenida"</option>
-            <option value="o" ${currentGreeting === 'o' ? 'selected' : ''}>o — Mostrar "Bienvenido"</option>
-          </select>
+          <label class="form-label" for="modal-edit-name" id="modal-edit-name-label">${isSignatureRole(user.role) ? 'Nombre completo (para Reconocimientos)' : 'Nombre'}</label>
+          <input type="text" class="form-control" id="modal-edit-name" value="${escapeHtml(user.name || user.username)}" autocomplete="off" />
         </div>
-        <div class="form-group">
-          <label class="admin-check-tile" for="modal-edit-performs-services">
-            <input type="checkbox" id="modal-edit-performs-services" ${user.performsServices ? 'checked' : ''} />
-            <div>
-              <strong>Realiza servicios de salón</strong>
-              <span>Permite seleccionarla en el Paso 2 del Ticket Actual y contar sus servicios del mes.</span>
+        <div class="admin-role-extra-card" id="modal-edit-role-extra-card" style="display:${isSignatureRole(user.role) ? 'flex' : 'none'};">
+          <div class="form-group" id="modal-edit-course-group" style="display:${initiallyInst ? 'block' : 'none'};">
+            <label class="form-label" for="modal-edit-assigned-course">Curso asignado para impartir</label>
+            <div class="course-assign-row">
+              <select class="form-control" id="modal-edit-assigned-course"></select>
+              <button type="button" class="btn btn-secondary btn-sm btn-add-course-chip" id="btn-add-modal-course" title="Agregar otro curso a esta instructora">+</button>
             </div>
-          </label>
+            <div class="assigned-courses-chips" id="modal-edit-assigned-courses-chips"></div>
+          </div>
+          <div class="form-group">
+            <div class="admin-sections-header">
+              <label class="form-label" style="margin:0;">Cuadro para firma (Reconocimientos)</label>
+              <button type="button" class="btn-edit-ghost" id="btn-clear-modal-signature">Limpiar firma</button>
+            </div>
+            <div class="signature-pad-wrap">
+              <canvas id="modal-edit-signature-pad" class="signature-pad-canvas" width="1080" height="345"></canvas>
+              <span class="signature-pad-guide" id="modal-signature-guide">Traza aquí la firma autógrafa</span>
+            </div>
+          </div>
+        </div>
+        <div id="modal-edit-kubo-fields" style="display:${initiallyInst ? 'none' : 'flex'}; flex-direction:column; gap:10px;">
+          <div class="form-group">
+            <label class="form-label" for="modal-edit-username">Usuario</label>
+            <input type="text" class="form-control" id="modal-edit-username" value="${escapeHtml(initiallyInst ? '' : user.username)}" autocomplete="off" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="modal-edit-greeting">Saludo en Menú (a / o)</label>
+            <select class="form-control" id="modal-edit-greeting">
+              <option value="a" ${currentGreeting === 'a' ? 'selected' : ''}>a — Mostrar "Bienvenida"</option>
+              <option value="o" ${currentGreeting === 'o' ? 'selected' : ''}>o — Mostrar "Bienvenido"</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="admin-check-tile" for="modal-edit-performs-services">
+              <input type="checkbox" id="modal-edit-performs-services" ${user.performsServices ? 'checked' : ''} />
+              <div>
+                <strong>Realiza servicios de salón</strong>
+                <span>Permite seleccionarla en el Paso 2 del Ticket Actual y contar sus servicios del mes.</span>
+              </div>
+            </label>
+          </div>
+          <div class="form-group">
+            <div class="admin-sections-header">
+              <label class="form-label" style="margin:0;">Secciones donde puede entrar</label>
+              <div class="admin-sections-actions">
+                <button type="button" class="btn-edit-ghost" id="btn-modal-sec-all">Todas</button>
+                <button type="button" class="btn-edit-ghost" id="btn-modal-sec-ops">Operación</button>
+              </div>
+            </div>
+            <div class="admin-sections-grid" id="modal-edit-sections-grid"></div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="modal-edit-pass">Nueva contraseña (opcional · ej. TotalB26)</label>
+            <input type="text" class="form-control" id="modal-edit-pass" placeholder="Dejar vacío para conservar la actual" autocomplete="new-password" />
+          </div>
         </div>
         <div class="form-group">
           <label class="form-label" for="modal-edit-active">Estado</label>
@@ -497,10 +1076,6 @@
             <option value="true" ${user.active ? 'selected' : ''}>Activo</option>
             <option value="false" ${!user.active ? 'selected' : ''}>Inactivo</option>
           </select>
-        </div>
-        <div class="form-group">
-          <label class="form-label" for="modal-edit-pass">Nueva contraseña (opcional)</label>
-          <input type="password" class="form-control" id="modal-edit-pass" placeholder="Dejar vacío para conservar la actual" autocomplete="new-password" />
         </div>
       `,
       buttons: [
@@ -511,11 +1086,66 @@
           closeOnClick: false,
           onClick: () => {
             const newName = document.getElementById('modal-edit-name').value.trim();
-            const newUsername = document.getElementById('modal-edit-username').value.trim();
             const newRole = document.getElementById('modal-edit-role').value || 'Administrador';
+            const newIsInst = newRole === 'Instructora';
+            const newActive = document.getElementById('modal-edit-active').value === 'true';
+
+            let newAssignedCourses = [];
+            let newAssignedCourseId = '';
+            let newAssignedCourseName = '';
+            let newSignatureDataUrl = user.signatureDataUrl || '';
+
+            if (isSignatureRole(newRole)) {
+              if (!newName) {
+                showToast(`Ingresa el nombre completo para ${newRole}.`, 'error');
+                return;
+              }
+              if (newIsInst) {
+                newAssignedCourses = modalCoursesManager ? modalCoursesManager.getCourses() : [];
+                if (newAssignedCourses.length === 0) {
+                  showToast('Selecciona al menos un curso asignado para impartir.', 'error');
+                  return;
+                }
+                newAssignedCourseId = newAssignedCourses[0].id;
+                newAssignedCourseName = newAssignedCourses.map((c) => c.name).join(', ');
+              }
+              if (!modalSignaturePad || !modalSignaturePad.hasSignature()) {
+                showToast(`Traza la firma en el recuadro para ${newRole}.`, 'error');
+                return;
+              }
+              newSignatureDataUrl = modalSignaturePad.getDataUrl();
+            } else {
+              newSignatureDataUrl = '';
+            }
+
+            if (newIsInst) {
+              user.name = newName;
+              user.username =
+                user.role === 'Instructora' && user.username ? user.username : generateInstructorInternalKey(newName);
+              user.passwordHash = '';
+              user.mustChangePassword = false;
+              user.canLogin = false;
+              user.role = 'Instructora';
+              user.greetingGender = 'a';
+              user.performsServices = false;
+              user.allowedSections = [];
+              user.assignedCourses = newAssignedCourses;
+              user.assignedCourseId = newAssignedCourseId;
+              user.assignedCourseName = newAssignedCourseName;
+              user.signatureDataUrl = newSignatureDataUrl;
+              user.active = newActive;
+
+              saveUsers();
+              closeModal();
+              renderAll();
+              showToast(`Datos actualizados para instructora "${user.name}".`, 'success');
+              return;
+            }
+
+            const newUsername = document.getElementById('modal-edit-username').value.trim();
             const newGreeting = document.getElementById('modal-edit-greeting').value === 'o' ? 'o' : 'a';
             const newPerformsServices = Boolean(document.getElementById('modal-edit-performs-services').checked);
-            const newActive = document.getElementById('modal-edit-active').value === 'true';
+            const newAllowedSections = readSectionsFromContainer(document.getElementById('modal-edit-sections-grid'));
             const newPass = document.getElementById('modal-edit-pass').value;
 
             if (!newUsername) {
@@ -533,6 +1163,10 @@
               showToast('Ya existe otro usuario con ese nombre.', 'error');
               return;
             }
+            if (!user.passwordHash && !newPass) {
+              showToast('Ingresa una contraseña para habilitar el acceso de este usuario.', 'error');
+              return;
+            }
             if (newPass && newPass.length < 4) {
               showToast('La nueva contraseña debe tener al menos 4 caracteres.', 'error');
               return;
@@ -540,12 +1174,19 @@
 
             user.name = newName || newUsername;
             user.username = newUsername;
+            user.canLogin = true;
             user.role = newRole;
             user.greetingGender = newGreeting;
             user.performsServices = newPerformsServices;
+            user.allowedSections = newAllowedSections;
+            user.assignedCourses = [];
+            user.assignedCourseId = '';
+            user.assignedCourseName = '';
+            user.signatureDataUrl = newSignatureDataUrl;
             user.active = newActive;
             if (newPass) {
               user.passwordHash = hashCredential(newPass);
+              user.mustChangePassword = newPass === DEFAULT_TEMP_PASSWORD;
             }
 
             saveUsers();
@@ -555,15 +1196,19 @@
               if (rawSess) {
                 const sess = JSON.parse(rawSess);
                 if (sess && String(sess.username || '').toLowerCase() === String(prevUsername || '').toLowerCase()) {
-                  sessionStorage.setItem(
-                    'tb_active_user',
-                    JSON.stringify({
-                      username: user.username,
-                      name: user.name,
-                      role: user.role,
-                      greetingGender: user.greetingGender,
-                    })
-                  );
+                  if (window.TBSessionManager) {
+                    window.TBSessionManager.updateActiveUser(user);
+                  } else {
+                    sessionStorage.setItem(
+                      'tb_active_user',
+                      JSON.stringify({
+                        username: user.username,
+                        name: user.name,
+                        role: user.role,
+                        greetingGender: user.greetingGender,
+                      })
+                    );
+                  }
                 }
               }
             } catch (_) {}
@@ -575,6 +1220,42 @@
         },
       ],
     });
+
+    const modalGrid = document.getElementById('modal-edit-sections-grid');
+    renderSectionsCheckboxes(modalGrid, getUserAllowedSections(user));
+    const btnAll = document.getElementById('btn-modal-sec-all');
+    const btnOps = document.getElementById('btn-modal-sec-ops');
+    if (btnAll) btnAll.addEventListener('click', () => renderSectionsCheckboxes(modalGrid, ALL_SECTION_KEYS));
+    if (btnOps) btnOps.addEventListener('click', () => renderSectionsCheckboxes(modalGrid, OPS_SECTION_KEYS));
+
+    modalCoursesManager = createAssignedCoursesManager(
+      document.getElementById('modal-edit-assigned-course'),
+      document.getElementById('btn-add-modal-course'),
+      document.getElementById('modal-edit-assigned-courses-chips'),
+      getUserAssignedCourses(user)
+    );
+    modalSignaturePad = createSignaturePadController(
+      document.getElementById('modal-edit-signature-pad'),
+      document.getElementById('btn-clear-modal-signature'),
+      user.signatureDataUrl || '',
+      document.getElementById('modal-signature-guide')
+    );
+
+    const modalRoleSel = document.getElementById('modal-edit-role');
+    if (modalRoleSel) {
+      modalRoleSel.addEventListener('change', (ev) => {
+        const r = ev.target.value;
+        const isInst = r === 'Instructora';
+        const extra = document.getElementById('modal-edit-role-extra-card');
+        const cGrp = document.getElementById('modal-edit-course-group');
+        const nLbl = document.getElementById('modal-edit-name-label');
+        const kuboGrp = document.getElementById('modal-edit-kubo-fields');
+        if (extra) extra.style.display = isSignatureRole(r) ? 'flex' : 'none';
+        if (cGrp) cGrp.style.display = isInst ? 'block' : 'none';
+        if (kuboGrp) kuboGrp.style.display = isInst ? 'none' : 'flex';
+        if (nLbl) nLbl.textContent = isSignatureRole(r) ? 'Nombre completo (para Reconocimientos)' : 'Nombre';
+      });
+    }
   }
 
   function openChangePasswordModal(userId) {
@@ -611,8 +1292,10 @@
               return;
             }
             user.passwordHash = hashCredential(p1);
+            user.mustChangePassword = p1 === DEFAULT_TEMP_PASSWORD;
             saveUsers();
             closeModal();
+            renderUsersTable();
             showToast(`Contraseña actualizada para "${user.username}".`, 'success');
           },
         },
@@ -756,23 +1439,27 @@
         </thead>
         <tbody>
           ${state.coupons
-            .map(
-              (c) => `
+            .map((c) => {
+              const todayKey = getLocalDateKey(new Date());
+              const isExpired = Boolean(c.expiryDateKey && todayKey > c.expiryDateKey && !c.used);
+              const originText = c.visitNumber
+                ? `${escapeHtml(c.clientName || '—')} (Visita #${c.visitNumber})`
+                : `${escapeHtml(c.clientName || '—')}${c.expiryDateKey ? ` · Vigencia ${escapeHtml(c.expiryDateKey)}` : ''}`;
+              const statusHtml = c.used
+                ? `<span style="color:var(--danger); font-weight:600;">Usado el día: ${escapeHtml(c.usedDateKey || '—')} por: ${escapeHtml(c.usedByName || '—')}</span>`
+                : isExpired
+                  ? `<span class="badge badge-danger">Vencido (${escapeHtml(c.expiryDateKey)})</span>`
+                  : '<span class="badge badge-success">Disponible</span>';
+              return `
                 <tr>
                   <td><strong class="tabular">${escapeHtml(c.code)}</strong></td>
-                  <td>${escapeHtml(c.clientName || '—')} (Visita #${c.visitNumber})</td>
-                  <td class="tabular">${escapeHtml(c.createdDateKey || '—')}</td>
+                  <td>${originText}</td>
+                  <td class="tabular">${escapeHtml(c.issueDateKey || c.createdDateKey || '—')}</td>
                   <td>${escapeHtml(c.reward || 'Laminado de cejas gratis')}</td>
-                  <td>
-                    ${
-                      c.used
-                        ? `<span style="color:var(--danger); font-weight:600;">Usado el día: ${escapeHtml(c.usedDateKey || '—')} por la clienta: ${escapeHtml(c.usedByName || '—')}</span>`
-                        : '<span class="badge badge-success">Disponible</span>'
-                    }
-                  </td>
+                  <td>${statusHtml}</td>
                 </tr>
-              `
-            )
+              `;
+            })
             .join('')}
         </tbody>
       </table>
@@ -810,8 +1497,11 @@
     });
 
     document.getElementById('btn-ad-logout').addEventListener('click', () => {
-      sessionStorage.removeItem('tb_active_user');
-      window.location.replace('index.html');
+      if (window.TBSessionManager) window.TBSessionManager.manualLogout('index.html');
+      else {
+        sessionStorage.removeItem('tb_active_user');
+        window.location.replace('index.html');
+      }
     });
 
     document.getElementById('form-add-user').addEventListener('submit', handleAddUser);
@@ -819,6 +1509,19 @@
     document.getElementById('btn-toggle-usr-pass').addEventListener('click', () => {
       const p = document.getElementById('usr-password');
       p.type = p.type === 'password' ? 'text' : 'password';
+    });
+
+    const addGrid = document.getElementById('usr-sections-grid');
+    document.getElementById('btn-usr-sec-all').addEventListener('click', () => {
+      renderSectionsCheckboxes(addGrid, ALL_SECTION_KEYS);
+    });
+    document.getElementById('btn-usr-sec-ops').addEventListener('click', () => {
+      renderSectionsCheckboxes(addGrid, OPS_SECTION_KEYS);
+    });
+    document.getElementById('usr-role').addEventListener('change', (e) => {
+      const isAdm = e.target.value === 'Administrador';
+      renderSectionsCheckboxes(addGrid, isAdm ? ALL_SECTION_KEYS : OPS_SECTION_KEYS);
+      syncAddFormRoleFields();
     });
 
     document.getElementById('usr-search').addEventListener('input', (e) => {
@@ -852,6 +1555,8 @@
       state.sales = loadJson(STORAGE_KEYS.sales, []);
       state.apartados = loadJson(STORAGE_KEYS.apartados, []);
       state.coupons = loadJson(STORAGE_KEYS.coupons, []);
+      state.courses = loadJson(STORAGE_KEYS.courses, []);
+      syncAddFormRoleFields();
       renderAll();
     });
   }
@@ -867,9 +1572,31 @@
     applySidebarState();
     updateClock();
     setInterval(updateClock, 1000);
+    addCoursesManager = createAssignedCoursesManager(
+      document.getElementById('usr-assigned-course'),
+      document.getElementById('btn-add-usr-course'),
+      document.getElementById('usr-assigned-courses-chips'),
+      []
+    );
+    addSignaturePad = createSignaturePadController(
+      document.getElementById('usr-signature-pad'),
+      document.getElementById('btn-clear-usr-signature'),
+      '',
+      document.getElementById('usr-signature-guide')
+    );
+    syncAddFormRoleFields();
     bindEvents();
+    const roleSel = document.getElementById('usr-role');
+    renderSectionsCheckboxes(
+      document.getElementById('usr-sections-grid'),
+      roleSel && roleSel.value === 'Administrador' ? ALL_SECTION_KEYS : OPS_SECTION_KEYS
+    );
     renderAll();
     if (window.TBPageState) window.TBPageState.restoreInputs();
+    const pEl = document.getElementById('usr-password');
+    const cEl = document.getElementById('usr-confirm-password');
+    if (pEl && !pEl.value) pEl.value = DEFAULT_TEMP_PASSWORD;
+    if (cEl && !cEl.value) cEl.value = DEFAULT_TEMP_PASSWORD;
     if (state.activeTab !== 'usuarios') switchTab(state.activeTab);
     if (window.TBPageState) setTimeout(() => window.TBPageState.restoreScrolls(), 60);
     setupPageLoader();

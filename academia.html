@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="css/academia.css" />
   <link rel="stylesheet" href="css/monthly-theme.css" />
   <script src="js/window-guard.js"></script>
+  <script src="js/session-manager.js"></script>
 </head>
 <body>
   <!-- Luxury Page Loader -->
@@ -171,6 +172,7 @@
                 <button type="button" class="segmented-btn active" data-stu-filter="all">Todas</button>
                 <button type="button" class="segmented-btn" data-stu-filter="pending">Con saldo pendiente</button>
                 <button type="button" class="segmented-btn" data-stu-filter="paid">Liquidadas</button>
+                <button type="button" class="segmented-btn" data-stu-filter="web">En Web (ON)</button>
               </div>
               <div class="search-box" style="width: 240px;">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -377,6 +379,55 @@
         <div style="display:flex; gap:8px;">
           <button type="button" class="btn btn-primary btn-sm" id="btn-cred-copy">Copiar Imagen</button>
           <button type="button" class="btn btn-secondary btn-sm" id="btn-cred-close">Cerrar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reconocimiento de Conclusión de Curso Modal -->
+  <div class="modal-backdrop" id="recognition-modal" role="dialog" aria-modal="true" aria-label="Reconocimiento de Conclusión de Curso">
+    <div class="recognition-modal-card">
+      <div class="modal-header">
+        <div>
+          <h3 id="rec-modal-title">Reconocimiento de Conclusión</h3>
+          <p class="rec-modal-sub">Reconocimiento por término de curso · Firmas tomadas de Usuarios Configurados</p>
+        </div>
+        <div style="display:flex; align-items:center; gap:10px;">
+          <div class="web-visibility-pill" title="Mostrar u ocultar este reconocimiento en la web del salón (acceso con nombre y matrícula)">
+            <span class="web-vis-label">Mostrar en Web</span>
+            <button type="button" class="toggle-switch" id="btn-rec-modal-toggle-web" role="switch" aria-checked="false" aria-label="Mostrar u ocultar este reconocimiento en la web del salón">
+              <span class="toggle-track"><span class="toggle-thumb"></span></span>
+              <span class="toggle-state-text" id="rec-modal-web-state-text">OFF</span>
+            </button>
+          </div>
+          <button type="button" class="btn-secondary btn-sm" id="btn-rec-close">Cerrar</button>
+        </div>
+      </div>
+
+      <div class="recognition-stage">
+        <div class="recognition-diploma" id="recognition-capture-area">
+          <!-- Populated dynamically -->
+        </div>
+
+        <div class="recognition-editor-bar recognition-editor-bar--compact">
+          <div class="form-group">
+            <label class="form-label" for="rec-date-input">Fecha de conclusión</label>
+            <input type="date" class="form-control tabular" id="rec-date-input" />
+          </div>
+          <div class="form-group rec-editor-mention" style="display: none;">
+            <label class="form-label" for="rec-mention-input">Dedicatoria / Mensaje de reconocimiento</label>
+            <input type="text" class="form-control" id="rec-mention-input" placeholder="Por haber concluido satisfactoriamente su curso con dedicación, práctica y estilo..." />
+          </div>
+        </div>
+      </div>
+
+      <div class="receipt-modal-actions">
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-rec-save-meta">Guardar Cambios</button>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-rec-download">Descargar PNG</button>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-rec-copy">Copiar Reconocimiento</button>
         </div>
       </div>
     </div>
