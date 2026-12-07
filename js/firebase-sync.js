@@ -12,6 +12,8 @@
     'tb_pv_apartados',
     'tb_pv_coupons',
     'tb_pv_cash_history',
+    'tb_cash_deposits',
+    'tb_cash_audits',
     'tb_checador_logs',
     'tb_aca_courses',
     'tb_aca_leads',
@@ -25,6 +27,7 @@
     'tb_pv_next_folio',
     'tb_pv_next_apartado_folio',
     'tb_pv_cash_register',
+    'tb_cash_ledger',
     'tb_aca_next_matricula',
   ];
 

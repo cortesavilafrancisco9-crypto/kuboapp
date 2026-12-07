@@ -815,11 +815,23 @@
           <label class="form-label" for="cash-open-notes">Observaciones de apertura </label>
           <input type="text" class="form-control" id="cash-open-notes" placeholder="Ej. Cambio en monedas..." autocomplete="off" />
         </div>
+
+        <div class="cash-open-audit-warning" id="cash-open-audit-warning" style="display: none;">
+          <strong>⚠️ Descuadre detectado en apertura</strong>
+          <p>
+            El monto reportado no cuadra con el cierre y los depósitos anteriores.
+            Por favor vuelve a contar todo el efectivo en caja antes de continuar.
+          </p>
+          <div class="cash-open-audit-actions">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-cash-open-recount">Volver a contar</button>
+            <button type="button" class="btn btn-primary btn-sm cash-audit-force-btn" id="btn-cash-open-audit">Es todo el efectivo · Iniciar Auditoría</button>
+          </div>
+        </div>
       </form>
 
       <div class="modal-footer">
         <a href="menu.html" class="btn btn-secondary" style="text-decoration: none;">Volver al Menú</a>
-        <button type="submit" class="btn btn-primary" form="form-cash-open">Aperturar Caja y Vender</button>
+        <button type="submit" class="btn btn-primary" id="btn-cash-open-submit" form="form-cash-open">Aperturar Caja y Vender</button>
       </div>
     </div>
   </div>
@@ -863,9 +875,10 @@
           <div class="cash-santander-list">
             <div class="cash-santander-row">
               <div class="cash-santander-info">
-                <strong>Efectivo</strong>
-                <span>Depositar esta cantidad a la <strong>cuenta Santander</strong></span>
-                <small id="cash-close-drawer-note">Fondo inicial: $0.00 · En gaveta: $0.00</small>
+                <strong>Efectivo esperado en caja para depositar</strong>
+                <span>Depositar solo billetes a <strong>tarjeta Santander 5579 0870 2191 0739</strong> (el restante queda en caja)</span>
+                <small id="cash-close-drawer-note">Fondo inicial: $0.00 · Esperado en gaveta: $0.00</small>
+                <div class="cash-close-shortage-pill" id="cash-close-shortage-pill" style="display: none;"></div>
               </div>
               <div class="cash-santander-amount tabular" id="cash-close-cash-amount">$0.00</div>
             </div>
@@ -903,6 +916,14 @@
 
         <div class="receipt-status-pill" id="cash-close-copy-status">
           Presiona "Capturar Resumen" para copiar solo esta tarjeta y pegarla en WhatsApp.
+        </div>
+
+        <div class="cash-close-deposit-callout">
+          <div>
+            <strong>Depósito diario Santander · 5579 0870 2191 0739</strong>
+            <span>Deposita únicamente billetes y registra tu folio + foto del comprobante.</span>
+          </div>
+          <a href="depositos.html" class="btn btn-secondary btn-sm" id="btn-cash-close-go-deposit" style="text-decoration:none; white-space:nowrap;">Ir a Registrar Depósito →</a>
         </div>
       </div>
 

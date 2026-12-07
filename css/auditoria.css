@@ -1,0 +1,158 @@
+/* Auditoría de Caja Styles */
+
+.aud-kpi-grid {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.aud-quick-tabs,
+.aud-log-subtabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.aud-cards-list {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+.aud-card {
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  border-left: 4px solid #b91c1c;
+}
+
+.aud-card.resolved {
+  border-left-color: #16a34a;
+}
+
+.aud-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.aud-card-title {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.aud-card-title strong {
+  font-size: 1.05rem;
+}
+
+.aud-card-title span {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.aud-status-pill {
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.aud-status-pill.pending {
+  background: rgba(185, 28, 28, 0.12);
+  color: #991b1b;
+  border: 1px solid rgba(185, 28, 28, 0.28);
+}
+
+.aud-status-pill.resolved {
+  background: rgba(22, 163, 74, 0.12);
+  color: #15803d;
+  border: 1px solid rgba(22, 163, 74, 0.28);
+}
+
+.aud-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+
+.aud-metric-box {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--bg-soft, #f7f4ee);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.aud-metric-box span {
+  font-size: 0.72rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.aud-metric-box strong {
+  font-size: 1.05rem;
+}
+
+.aud-meta-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.aud-meta-strip strong {
+  color: var(--ink);
+}
+
+.aud-resolution-box {
+  padding: 11px 14px;
+  border-radius: 11px;
+  background: rgba(22, 163, 74, 0.08);
+  border: 1px solid rgba(22, 163, 74, 0.24);
+  font-size: 0.82rem;
+  color: #14532d;
+}
+
+.aud-card-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.aud-resolve-summary {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--bg-soft, #f7f4ee);
+  border: 1px solid var(--border);
+  margin-bottom: 14px;
+  font-size: 0.85rem;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.aud-viewer-body {
+  display: flex;
+  justify-content: center;
+}
+
+.aud-viewer-body img {
+  max-width: 100%;
+  max-height: 62vh;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+}
+
+@media (max-width: 1080px) {
+  .aud-kpi-grid,
+  .aud-metrics-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}

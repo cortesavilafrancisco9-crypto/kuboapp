@@ -253,6 +253,47 @@
             <span>→</span>
           </div>
         </a>
+        <a href="depositos.html" class="module-card" id="card-depositos">
+          <div>
+            <div class="module-card-top">
+              <div class="module-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="2" y="5" width="20" height="14" rx="2" />
+                  <line x1="2" y1="10" x2="22" y2="10" />
+                </svg>
+              </div>
+              <span class="badge badge-neutral tabular" id="menu-deposit-status-badge">Santander 0739</span>
+            </div>
+            <h2>Registrar Depósito</h2>
+            <p id="menu-deposit-subtitle">Deposita solo billetes a Santander 5579 0870 2191 0739; el restante queda como fondo de cambio.</p>
+          </div>
+          <div class="module-card-footer">
+            <span>Registrar Depósito</span>
+            <span>→</span>
+          </div>
+        </a>
+
+        <a href="auditoria.html" class="module-card" id="card-auditoria">
+          <div>
+            <div class="module-card-top">
+              <div class="module-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                  <path d="M12 8v4" />
+                  <path d="M12 16h.01" />
+                </svg>
+              </div>
+              <span class="badge badge-neutral tabular" id="menu-audit-badge">Sin pendientes</span>
+            </div>
+            <h2>Auditoría de Caja</h2>
+            <p>Revisión de descuadres en apertura de caja vs cortes, depósitos, ventas y egresos (Admin / Gerente).</p>
+          </div>
+          <div class="module-card-footer">
+            <span>Abrir Auditoría</span>
+            <span>→</span>
+          </div>
+        </a>
+
         <a href="ad.html" class="module-card" id="card-admin">
           <div>
             <div class="module-card-top">
@@ -296,6 +337,20 @@
         </a>
       </section>
     </main>
+  </div>
+
+  <!-- Alerta de Auditoría Pendiente para Administrador y Gerente -->
+  <div class="menu-audit-modal-backdrop" id="menu-audit-alert-modal" style="display: none;" role="dialog" aria-modal="true">
+    <div class="menu-audit-modal-card">
+      <div class="menu-audit-modal-badge">⚠️ AUDITORÍA DE CAJA PENDIENTE</div>
+      <h2>Se detectó un descuadre en apertura de caja</h2>
+      <p id="menu-audit-modal-desc">Alguien abrió la caja con un monto distinto al cierre y depósitos anteriores y activó la auditoría.</p>
+      <div class="menu-audit-modal-summary" id="menu-audit-modal-summary"></div>
+      <div class="menu-audit-modal-actions">
+        <button type="button" class="btn btn-secondary" id="btn-menu-audit-later">Revisar después</button>
+        <a href="auditoria.html" class="btn btn-primary" style="text-decoration: none;">Ir a Auditoría de Caja →</a>
+      </div>
+    </div>
   </div>
 
   <div class="toast-container" id="toast-container" aria-live="polite"></div>

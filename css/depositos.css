@@ -1,0 +1,323 @@
+/* Depósitos Santander Styles */
+
+.dep-quick-tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.dep-hero-grid {
+  display: grid;
+  grid-template-columns: minmax(320px, 1.15fr) minmax(300px, 1fr);
+  gap: 16px;
+}
+
+.dep-santander-card {
+  position: relative;
+  border-radius: 18px;
+  padding: 20px 22px;
+  color: #faf7f2;
+  background: linear-gradient(135deg, #7f1018 0%, #b81421 52%, #590a10 100%);
+  border: 1px solid rgba(244, 217, 155, 0.35);
+  box-shadow: 0 16px 34px rgba(127, 16, 24, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.dep-card-chip-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.dep-bank-badge {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: #f4d99b;
+}
+
+.dep-copy-card-btn {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.32);
+}
+
+.dep-copy-card-btn:hover {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.dep-card-number {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 2rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  color: #ffffff;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+}
+
+.dep-card-rule {
+  margin: 0;
+  font-size: 0.83rem;
+  line-height: 1.48;
+  color: rgba(250, 247, 242, 0.92);
+}
+
+.dep-expected-panel {
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+}
+
+.dep-expected-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.dep-expected-amount {
+  font-size: 2.15rem;
+  line-height: 1.05;
+  color: var(--ink);
+}
+
+.dep-expected-sub {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.dep-shortage-alert {
+  margin-top: 4px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: rgba(185, 28, 28, 0.08);
+  border: 1px solid rgba(185, 28, 28, 0.24);
+  color: #991b1b;
+  font-size: 0.8rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.dep-split-layout {
+  display: grid;
+  grid-template-columns: minmax(380px, 1.05fr) minmax(340px, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.dep-form-card {
+  padding: 20px 22px;
+}
+
+.dep-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.dep-card-header h3 {
+  margin: 0;
+  font-size: 1.06rem;
+}
+
+.dep-form-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.dep-amount-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.dep-amount-label-row .form-label {
+  margin-bottom: 0;
+}
+
+.dep-suggest-chip {
+  border: 1px solid rgba(201, 161, 90, 0.45);
+  background: rgba(201, 161, 90, 0.14);
+  color: var(--accent-strong, #8f6c2e);
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.dep-suggest-chip:hover {
+  background: rgba(201, 161, 90, 0.25);
+}
+
+.dep-amount-input {
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.dep-calc-preview {
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--bg-soft, #f7f4ee);
+  border: 1px solid var(--border);
+  margin-bottom: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.dep-calc-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.85rem;
+}
+
+.dep-calc-divider {
+  height: 1px;
+  background: var(--border);
+  margin: 2px 0;
+}
+
+.dep-calc-total {
+  font-size: 0.94rem;
+  font-weight: 700;
+}
+
+.dep-calc-note {
+  color: var(--muted);
+  font-size: 0.77rem;
+}
+
+.dep-upload-box {
+  position: relative;
+  border: 1.5px dashed var(--border-strong, #cbbca5);
+  border-radius: 14px;
+  padding: 14px;
+  background: rgba(250, 247, 242, 0.55);
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.dep-upload-box:hover {
+  border-color: var(--accent);
+}
+
+.dep-file-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.dep-upload-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 4px;
+  padding: 10px 6px;
+  pointer-events: none;
+}
+
+.dep-upload-placeholder strong {
+  font-size: 0.86rem;
+  color: var(--ink);
+}
+
+.dep-upload-placeholder span {
+  font-size: 0.77rem;
+  color: var(--muted);
+}
+
+.dep-upload-preview {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.dep-upload-preview img {
+  width: 82px;
+  height: 82px;
+  object-fit: cover;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+}
+
+.dep-preview-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+}
+
+.dep-preview-actions span {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.dep-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 6px;
+}
+
+.dep-receipt-thumb {
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  object-fit: cover;
+  border: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+.dep-viewer-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.dep-viewer-body img {
+  max-width: 100%;
+  max-height: 62vh;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  object-fit: contain;
+}
+
+.dep-viewer-notes {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--muted);
+  text-align: center;
+}
+
+@media (max-width: 1080px) {
+  .dep-hero-grid,
+  .dep-split-layout {
+    grid-template-columns: 1fr;
+  }
+}

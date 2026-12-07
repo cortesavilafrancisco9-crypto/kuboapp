@@ -1,166 +1,266 @@
 /* ==========================================================================
-   Plataforma Kubo — Estilos de Actualización Mensual (monthly-theme.css)
-   Este archivo acompaña a js/monthly-theme.js para ambientar toda la
-   plataforma según la temporada del mes (Navidad, Año Nuevo, Primavera, etc.).
+   Plataforma Kubo — Estilos de Animaciones Mensuales de Lujo (12 Meses)
+   Sin barra superior fija ni focos estorbando la vista.
    ========================================================================== */
 
-/* Franja superior de luces navideñas cálidas (no bloquea clics) */
-.tb-festive-garland {
+/* Aura sutil en esquinas según paleta del mes */
+.tb-season-aura {
   position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 28px;
-  z-index: 990;
+  inset: 0;
+  z-index: 984;
   pointer-events: none;
-  display: flex;
-  justify-content: space-around;
-  align-items: flex-start;
-  overflow: hidden;
+  opacity: 0;
+  animation: tbAuraFadeIn 500ms ease forwards;
+  background:
+    radial-gradient(circle at 4% 12%, color-mix(in srgb, var(--aura-c1, #fbbf24) 13%, transparent) 0%, transparent 32%),
+    radial-gradient(circle at 96% 88%, color-mix(in srgb, var(--aura-c2, #e11d48) 12%, transparent) 0%, transparent 34%);
 }
 
-.tb-festive-garland::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 2.5px;
-  background: linear-gradient(90deg, rgba(184, 134, 75, 0.3), rgba(244, 217, 155, 0.85), rgba(78, 203, 149, 0.45), rgba(244, 217, 155, 0.85), rgba(184, 134, 75, 0.3));
-  background-size: 200% 100%;
-  animation: tbGarlandFlow 5s linear infinite;
+@keyframes tbAuraFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
-@keyframes tbGarlandFlow {
-  0% {
-    background-position: 0% 0;
-  }
-  100% {
-    background-position: 200% 0;
-  }
-}
-
-.tb-garland-bulb {
-  position: relative;
-  width: 9px;
-  height: 14px;
-  margin-top: 2px;
-  border-radius: 50% 50% 60% 60%;
-  animation: tbTwinkleWarm var(--bulb-dur, 2.1s) ease-in-out var(--bulb-delay, 0s) infinite;
-}
-
-.tb-garland-bulb.gold {
-  background: #ffe08d;
-  box-shadow: 0 3px 14px rgba(255, 224, 141, 0.95), 0 0 6px rgba(255, 248, 220, 0.85);
-}
-
-.tb-garland-bulb.pine {
-  background: #55dfa2;
-  box-shadow: 0 3px 14px rgba(85, 223, 162, 0.85), 0 0 6px rgba(200, 255, 230, 0.7);
-}
-
-.tb-garland-bulb.berry {
-  background: #ff7a8a;
-  box-shadow: 0 3px 14px rgba(255, 122, 138, 0.88), 0 0 6px rgba(255, 215, 220, 0.7);
-}
-
-.tb-garland-bulb.pearl {
-  background: #fffaf0;
-  box-shadow: 0 3px 15px rgba(255, 250, 240, 0.95), 0 0 7px rgba(255, 255, 255, 0.9);
-}
-
-@keyframes tbTwinkleWarm {
-  0%,
-  100% {
-    opacity: 0.45;
-    transform: scale(0.88);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.22);
-  }
-}
-
-/* Capa de partículas / nieve suave */
 .tb-season-particles {
   position: fixed;
   inset: 0;
   z-index: 985;
   pointer-events: none;
   overflow: hidden;
+  animation: tbAuraFadeIn 450ms ease forwards;
 }
 
-.tb-season-flake {
+.tb-season-motif {
   position: fixed;
-  top: -36px;
+  top: -60px;
   user-select: none;
   pointer-events: none;
   will-change: transform, opacity;
-  animation: tbSnowDriftFall var(--fall-dur, 12s) linear var(--fall-delay, 0s) infinite;
+  filter: drop-shadow(0 6px 14px rgba(18, 12, 22, 0.24));
+  animation: tbMotifFall var(--fall-dur, 13s) linear var(--fall-delay, 0s) infinite;
 }
 
-.tb-season-flake.dot {
+.tb-season-motif svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.tb-season-motif.tier-0 {
+  filter: drop-shadow(0 8px 18px rgba(18, 12, 22, 0.3));
+}
+
+.tb-season-motif.tier-2 {
+  filter: drop-shadow(0 3px 8px rgba(18, 12, 22, 0.16)) blur(0.45px);
+}
+
+.tb-season-bokeh {
+  position: fixed;
+  top: -28px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.96) 0%, rgba(244, 217, 155, 0.45) 65%, transparent 100%);
-  box-shadow: 0 0 12px rgba(255, 250, 235, 0.65);
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation: tbMotifFall var(--fall-dur, 11s) linear var(--fall-delay, 0s) infinite;
 }
 
-.tb-season-flake.glyph {
-  color: rgba(255, 252, 244, 0.92);
-  text-shadow: 0 0 12px rgba(244, 217, 155, 0.75), 0 2px 6px rgba(0, 0, 0, 0.25);
-  line-height: 1;
+.tb-season-bokeh.twinkle-star {
+  border-radius: 2px;
+  clip-path: polygon(50% 0%, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0% 50%, 38% 38%);
 }
 
-@keyframes tbSnowDriftFall {
+/* Ascendente (Amor, Globos, Mamá, Graduaciones, Mes Patrio) */
+.tb-season-particles.motion-float .tb-season-motif,
+.tb-season-particles.motion-float .tb-season-bokeh {
+  top: auto;
+  bottom: -60px;
+  animation-name: tbMotifFloatUp;
+}
+
+/* Centelleo flotante (Año Nuevo, Verano, Belleza Glam) */
+.tb-season-particles.motion-celebrate .tb-season-motif,
+.tb-season-particles.motion-celebrate .tb-season-bokeh {
+  animation-name: tbMotifCelebrateDrift;
+  animation-timing-function: ease-in-out;
+}
+
+@keyframes tbMotifFall {
   0% {
-    transform: translate3d(0, -34px, 0) rotate(0deg) scale(0.85);
+    transform: translate3d(0, -52px, 0) rotate(calc(var(--flake-rot, 12deg) * -1)) scale(0.84);
     opacity: 0;
   }
-  10% {
-    opacity: var(--flake-opacity, 0.8);
-  }
-  50% {
-    transform: translate3d(var(--flake-sway, 34px), 52vh, 0) rotate(180deg) scale(1.06);
+  9% {
     opacity: var(--flake-opacity, 0.85);
   }
-  90% {
-    opacity: var(--flake-opacity, 0.78);
+  34% {
+    transform: translate3d(var(--flake-sway, 26px), 34vh, 0) rotate(var(--flake-rot, 12deg)) scale(1.04);
+    opacity: var(--flake-opacity, 0.9);
+  }
+  68% {
+    transform: translate3d(calc(var(--flake-sway, 26px) * -0.85), 70vh, 0) rotate(calc(var(--flake-rot, 12deg) * -0.75)) scale(0.96);
+    opacity: var(--flake-opacity, 0.84);
+  }
+  92% {
+    opacity: var(--flake-opacity, 0.72);
   }
   100% {
-    transform: translate3d(calc(var(--flake-sway, 34px) * -0.7), 105vh, 0) rotate(360deg) scale(0.9);
+    transform: translate3d(calc(var(--flake-sway, 26px) * 0.4), 108vh, 0) rotate(var(--flake-rot, 12deg)) scale(0.86);
     opacity: 0;
   }
 }
 
-/* Acabados cálidos navideños en la plataforma sin afectar legibilidad */
-body[data-season='navidad'] .menu-hero,
-body[data-season='navidad'] .dash-hero,
-body[data-season='navidad'] .gate-hero-strip,
-body[data-season='navidad'] .cash-modal-hero,
-body[data-season='navidad'] .resdia-summary-hero {
-  background:
-    radial-gradient(circle at 14% 20%, rgba(45, 138, 100, 0.3) 0%, transparent 45%),
-    radial-gradient(circle at 86% 24%, rgba(212, 166, 86, 0.28) 0%, transparent 44%),
-    linear-gradient(135deg, #161119 0%, #231a29 55%, #1c221b 100%);
+@keyframes tbMotifFloatUp {
+  0% {
+    transform: translate3d(0, 44px, 0) rotate(calc(var(--flake-rot, 10deg) * -1)) scale(0.76);
+    opacity: 0;
+  }
+  11% {
+    opacity: var(--flake-opacity, 0.88);
+  }
+  42% {
+    transform: translate3d(var(--flake-sway, 28px), -44vh, 0) rotate(var(--flake-rot, 10deg)) scale(1.07);
+    opacity: var(--flake-opacity, 0.92);
+  }
+  76% {
+    transform: translate3d(calc(var(--flake-sway, 28px) * -0.75), -82vh, 0) rotate(calc(var(--flake-rot, 10deg) * -0.6)) scale(0.98);
+    opacity: var(--flake-opacity, 0.8);
+  }
+  100% {
+    transform: translate3d(calc(var(--flake-sway, 28px) * 0.35), -110vh, 0) rotate(var(--flake-rot, 10deg)) scale(0.85);
+    opacity: 0;
+  }
+}
+
+@keyframes tbMotifCelebrateDrift {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(calc(var(--flake-rot, 12deg) * -0.6)) scale(0.76);
+    opacity: 0.28;
+  }
+  50% {
+    transform: translate3d(calc(var(--flake-sway, 22px) * 0.5), -20px, 0) rotate(var(--flake-rot, 12deg)) scale(1.16);
+    opacity: var(--flake-opacity, 0.94);
+  }
+}
+
+/* Fondos Aurora temáticos en tarjetas hero */
+body[data-season] .menu-hero,
+body[data-season] .dash-hero,
+body[data-season] .gate-hero-strip,
+body[data-season] .cash-modal-hero,
+body[data-season] .resdia-summary-hero {
   background-size: 130% 130%;
   animation: tbHolidayAurora 9s ease-in-out infinite;
 }
 
+body[data-season='enero'] .menu-hero,
+body[data-season='enero'] .dash-hero,
+body[data-season='enero'] .resdia-summary-hero {
+  background-image:
+    radial-gradient(circle at 16% 24%, rgba(251, 191, 36, 0.28) 0%, transparent 46%),
+    radial-gradient(circle at 86% 22%, rgba(255, 250, 240, 0.18) 0%, transparent 42%),
+    linear-gradient(135deg, #161119 0%, #241c2c 55%, #1c1824 100%);
+}
+
+body[data-season='febrero'] .menu-hero,
+body[data-season='febrero'] .dash-hero,
+body[data-season='febrero'] .resdia-summary-hero {
+  background-image:
+    radial-gradient(circle at 18% 24%, rgba(225, 29, 72, 0.34) 0%, transparent 46%),
+    radial-gradient(circle at 84% 24%, rgba(251, 191, 36, 0.24) 0%, transparent 44%),
+    linear-gradient(135deg, #1e1118 0%, #2d1824 55%, #20141c 100%);
+}
+
+body[data-season='marzo'] .menu-hero,
+body[data-season='marzo'] .dash-hero,
+body[data-season='marzo'] .resdia-summary-hero {
+  background-image:
+    radial-gradient(circle at 16% 24%, rgba(244, 151, 182, 0.28) 0%, transparent 46%),
+    radial-gradient(circle at 84% 24%, rgba(74, 222, 128, 0.18) 0%, transparent 44%),
+    linear-gradient(135deg, #1b141c 0%, #2a1d28 55%, #19211d 100%);
+}
+
+body[data-season='abril'] .menu-hero,
+body[data-season='abril'] .dash-hero,
+body[data-season='abril'] .resdia-summary-hero {
+  background-image:
+    radial-gradient(circle at 16% 24%, rgba(56, 189, 248, 0.28) 0%, transparent 46%),
+    radial-gradient(circle at 84% 24%, rgba(244, 114, 182, 0.24) 0%, transparent 44%),
+    linear-gradient(135deg, #151725 0%, #221d33 55%, #182128 100%);
+}
+
+body[data-season='mayo'] .menu-hero,
+body[data-season='mayo'] .dash-hero,
+body[data-season='mayo'] .resdia-summary-hero {
+  background-image:
+    radial-gradient(circle at 16% 24%, rgba(225, 29, 72, 0.28) 0%, transparent 46%),
+    radial-gradient(circle at 84% 24%, rgba(251, 191, 36, 0.24) 0%, transparent 44%),
+    linear-gradient(135deg, #1d1218 0%, #2c1923 55%, #23191d 100%);
+}
+
+body[data-season='junio'] .menu-hero,
+body[data-season='junio'] .dash-hero,
+body[data-season='junio'] .resdia-summary-hero,
+body[data-season='agosto'] .menu-hero,
+body[data-season='agosto'] .dash-hero,
+body[data-season='agosto'] .resdia-summary-hero {
+  background-image:
+    radial-gradient(circle at 16% 24%, rgba(245, 158, 11, 0.28) 0%, transparent 46%),
+    radial-gradient(circle at 84% 24%, rgba(253, 230, 138, 0.22) 0%, transparent 44%),
+    linear-gradient(135deg, #1b1411 0%, #2a1e16 55%, #1e1917 100%);
+}
+
+body[data-season='julio'] .menu-hero,
+body[data-season='julio'] .dash-hero,
+body[data-season='julio'] .resdia-summary-hero {
+  background-image:
+    radial-gradient(circle at 16% 24%, rgba(45, 212, 191, 0.28) 0%, transparent 46%),
+    radial-gradient(circle at 84% 24%, rgba(251, 191, 36, 0.24) 0%, transparent 44%),
+    linear-gradient(135deg, #111c1e 0%, #17292c 55%, #1b2220 100%);
+}
+
+body[data-season='septiembre'] .menu-hero,
+body[data-season='septiembre'] .dash-hero,
+body[data-season='septiembre'] .resdia-summary-hero {
+  background-image:
+    radial-gradient(circle at 14% 24%, rgba(21, 128, 61, 0.34) 0%, transparent 44%),
+    radial-gradient(circle at 86% 24%, rgba(220, 38, 38, 0.3) 0%, transparent 44%),
+    linear-gradient(135deg, #121c17 0%, #221d26 55%, #241517 100%);
+}
+
+body[data-season='octubre'] .menu-hero,
+body[data-season='octubre'] .dash-hero,
+body[data-season='octubre'] .resdia-summary-hero {
+  background-image:
+    radial-gradient(circle at 16% 24%, rgba(249, 115, 22, 0.3) 0%, transparent 46%),
+    radial-gradient(circle at 84% 24%, rgba(126, 34, 206, 0.24) 0%, transparent 44%),
+    linear-gradient(135deg, #1d1411 0%, #2b1a16 55%, #211528 100%);
+}
+
+body[data-season='noviembre'] .menu-hero,
+body[data-season='noviembre'] .dash-hero,
+body[data-season='noviembre'] .resdia-summary-hero {
+  background-image:
+    radial-gradient(circle at 16% 24%, rgba(249, 115, 22, 0.32) 0%, transparent 46%),
+    radial-gradient(circle at 84% 24%, rgba(168, 85, 247, 0.28) 0%, transparent 44%),
+    linear-gradient(135deg, #1d131a 0%, #2a1829 55%, #231914 100%);
+}
+
+body[data-season='diciembre'] .menu-hero,
+body[data-season='diciembre'] .dash-hero,
+body[data-season='diciembre'] .gate-hero-strip,
+body[data-season='diciembre'] .cash-modal-hero,
+body[data-season='diciembre'] .resdia-summary-hero {
+  background-image:
+    radial-gradient(circle at 14% 20%, rgba(21, 128, 61, 0.32) 0%, transparent 45%),
+    radial-gradient(circle at 86% 24%, rgba(220, 38, 38, 0.26) 0%, transparent 44%),
+    linear-gradient(135deg, #161119 0%, #231a29 55%, #17211a 100%);
+}
+
 @keyframes tbHolidayAurora {
-  0%,
-  100% {
-    background-position: 0% 50%;
-  }
-  50% {
-    background-position: 100% 50%;
-  }
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
 }
 
-body[data-season='navidad'] .topbar {
-  border-bottom-color: rgba(184, 134, 75, 0.36);
-}
-
-/* Pastilla de pausa integrada sin estorbar */
+/* Pastilla integrada */
 .tb-season-pill {
   display: inline-flex;
   align-items: center;
@@ -176,6 +276,12 @@ body[data-season='navidad'] .topbar {
   font-weight: 600;
   flex-shrink: 0;
   transition: transform 200ms ease, box-shadow 200ms ease, border-color 200ms ease;
+}
+
+.tb-season-pill.preview-mode {
+  background: linear-gradient(135deg, #6b1d35, #3a1428);
+  border-color: #f4d99b;
+  color: #ffffff;
 }
 
 .tb-season-pill:hover {
@@ -209,6 +315,6 @@ body[data-season='navidad'] .topbar {
 }
 
 body.tb-season-paused .tb-season-particles,
-body.tb-season-paused .tb-festive-garland {
+body.tb-season-paused .tb-season-aura {
   display: none;
 }

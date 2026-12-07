@@ -50,7 +50,9 @@
     { key: 'academia', label: 'Gestión de Academia', defaultNonAdmin: true },
     { key: 'egresos', label: 'Egresos y Gastos', defaultNonAdmin: true },
     { key: 'resdia', label: 'Resumen del Día', defaultNonAdmin: true },
+    { key: 'depositos', label: 'Registrar Depósito', defaultNonAdmin: true },
     { key: 'cupon', label: 'Generador de Cupones', defaultNonAdmin: true },
+    { key: 'auditoria', label: 'Auditoría de Caja', defaultNonAdmin: false },
     { key: 'dashboard', label: 'Dashboard Ejecutivo', defaultNonAdmin: false },
     { key: 'ad', label: 'Panel de Administración', defaultNonAdmin: false },
     { key: 'manual', label: 'Manual de Usuario', defaultNonAdmin: true },
@@ -82,6 +84,10 @@
     cupones: {
       title: 'Cupones de Lealtad',
       subtitle: 'Historial de cupones generados al completar 10 visitas y su estado de canje.',
+    },
+    temas: {
+      title: 'Animaciones por Mes (12 Meses)',
+      subtitle: 'Activación automática cada día 1 del mes. Aquí puedes activar cualquier mes solo como vista previa temporal.',
     },
   };
 
@@ -210,11 +216,17 @@
     syncPublicRecognitionsFromUsers();
   }
 
+  function getDefaultSectionsForRole(role) {
+    if (role === 'Administrador') return [...ALL_SECTION_KEYS];
+    if (role === 'Gerente') return [...new Set([...OPS_SECTION_KEYS, 'auditoria'])];
+    return [...OPS_SECTION_KEYS];
+  }
+
   function getUserAllowedSections(user) {
     if (user && Array.isArray(user.allowedSections)) {
       return [...user.allowedSections];
     }
-    return user && user.role === 'Administrador' ? [...ALL_SECTION_KEYS] : [...OPS_SECTION_KEYS];
+    return getDefaultSectionsForRole(user && user.role);
   }
 
   function isSignatureRole(role) {
@@ -696,6 +708,7 @@
     if (state.activeTab === 'usuarios') renderUsersTable();
     if (state.activeTab === 'resumen') renderOverviewTab();
     if (state.activeTab === 'cupones') renderCouponsTab();
+    if (state.activeTab === 'temas') renderMonthlyThemesTab();
   }
 
   function renderAll() {
@@ -703,6 +716,86 @@
     renderUsersTable();
     renderOverviewTab();
     renderCouponsTab();
+    renderMonthlyThemesTab();
+  }
+
+  function renderMonthlyThemesTab() {
+    const themeMgr = window.TBMonthlyTheme;
+    const grid = document.getElementById('ad-themes-grid');
+    if (!themeMgr || !grid) return;
+
+    const autoKey = themeMgr.getAutoMonthKey();
+    const autoPreset = themeMgr.presets[autoKey];
+    const previewKey = themeMgr.getPreviewThemeKey();
+    const previewPreset = previewKey ? themeMgr.presets[previewKey] : null;
+    const clearBtn = document.getElementById('btn-ad-clear-theme-preview');
+    const modeBadge = document.getElementById('ad-theme-mode-badge');
+    const currentTitle = document.getElementById('ad-theme-current-title');
+    const currentDesc = document.getElementById('ad-theme-current-desc');
+
+    if (previewPreset) {
+      if (modeBadge) {
+        modeBadge.className = 'badge badge-danger';
+        modeBadge.textContent = 'Vista previa temporal activa';
+      }
+      if (currentTitle) {
+        currentTitle.textContent = `Viendo: ${previewPreset.monthName} — ${previewPreset.title}`;
+      }
+      if (currentDesc) {
+        currentDesc.textContent = `Solo es vista previa en esta pantalla y no se guarda. El mes automático real del sistema hoy es ${autoPreset.monthName} (${autoPreset.title}).`;
+      }
+      if (clearBtn) clearBtn.style.display = '';
+    } else {
+      if (modeBadge) {
+        modeBadge.className = 'badge badge-success';
+        modeBadge.textContent = 'Automático activo hoy (día 1 de cada mes)';
+      }
+      if (currentTitle) {
+        currentTitle.textContent = `${autoPreset.monthName} — ${autoPreset.title}`;
+      }
+      if (currentDesc) {
+        currentDesc.textContent = 'Cada mes cambia automáticamente el día 1 a las 00:00 h. Haz clic en "Vista Previa" en cualquier mes para probarlo sin dejarlo activo.';
+      }
+      if (clearBtn) clearBtn.style.display = 'none';
+    }
+
+    const presets = themeMgr.getAllMonthlyPresets();
+    grid.innerHTML = presets.map((p) => {
+      const isAuto = p.key === autoKey;
+      const isPreview = p.key === previewKey;
+      const statusBadge = isPreview
+        ? '<span class="badge badge-danger">En vista previa</span>'
+        : (isAuto ? '<span class="badge badge-success">Activo este mes</span>' : '<span class="badge badge-neutral">Automático día 1</span>');
+
+      return `
+        <article class="card ad-theme-card ${isAuto ? 'is-auto' : ''} ${isPreview ? 'is-preview' : ''}">
+          <div class="ad-theme-stage" style="background:${escapeHtml(p.stageBg || '#18141d')};">
+            <div class="ad-theme-card-top">
+              <span class="ad-theme-month-tag">${String(p.month).padStart(2, '0')} · ${escapeHtml(p.monthName)}</span>
+              ${statusBadge}
+            </div>
+            <div class="ad-theme-stage-icons">
+              ${(p.motifs || []).slice(0, 5).map((mId, idx) => `<span class="ad-theme-stage-icon" style="--bob-delay:${(idx * 0.35).toFixed(2)}s;">${themeMgr.getMotifSvg(mId)}</span>`).join('')}
+            </div>
+          </div>
+          <div class="ad-theme-card-body">
+            <h4 class="ad-theme-title">${escapeHtml(p.title)}</h4>
+            <p class="ad-theme-desc">${escapeHtml(p.description)}</p>
+            <div class="ad-theme-meta-row">
+              <div class="ad-theme-swatches">
+                ${(p.swatches || []).map((hex) => `<span class="ad-theme-swatch" style="background:${escapeHtml(hex)};"></span>`).join('')}
+              </div>
+              <span style="font-size:0.74rem;color:var(--text-muted);">${escapeHtml(p.motion === 'float' ? 'Flotante ascendente' : (p.motion === 'celebrate' ? 'Destellos festivos' : 'Caída suave'))}</span>
+            </div>
+            <div class="ad-theme-actions">
+              ${isPreview
+                ? '<button type="button" class="btn btn-secondary btn-sm" style="width:100%;" data-clear-theme-preview="1">Quitar vista previa</button>'
+                : `<button type="button" class="btn btn-primary btn-sm" style="width:100%;" data-preview-theme="${escapeHtml(p.key)}">Vista Previa (${escapeHtml(p.monthName)})</button>`}
+            </div>
+          </div>
+        </article>
+      `;
+    }).join('');
   }
 
   // =========================================================================
@@ -869,7 +962,7 @@
     if (performsServicesCheck) performsServicesCheck.checked = false;
     if (addSignaturePad) addSignaturePad.clear();
     syncAddFormRoleFields();
-    renderSectionsCheckboxes(sectionsContainer, roleSelect.value === 'Administrador' ? ALL_SECTION_KEYS : OPS_SECTION_KEYS);
+    renderSectionsCheckboxes(sectionsContainer, getDefaultSectionsForRole(roleSelect.value));
     renderAll();
     showToast(`Usuario "${username}" configurado${mustChangePassword ? ' con clave inicial TotalB26' : ''}.`, 'success');
   }
@@ -1519,8 +1612,7 @@
       renderSectionsCheckboxes(addGrid, OPS_SECTION_KEYS);
     });
     document.getElementById('usr-role').addEventListener('change', (e) => {
-      const isAdm = e.target.value === 'Administrador';
-      renderSectionsCheckboxes(addGrid, isAdm ? ALL_SECTION_KEYS : OPS_SECTION_KEYS);
+      renderSectionsCheckboxes(addGrid, getDefaultSectionsForRole(e.target.value));
       syncAddFormRoleFields();
     });
 
@@ -1545,6 +1637,43 @@
       const delBtn = e.target.closest('[data-delete-user]');
       if (delBtn) return confirmDeleteUser(delBtn.dataset.deleteUser);
     });
+
+    const themesGrid = document.getElementById('ad-themes-grid');
+    if (themesGrid) {
+      themesGrid.addEventListener('click', (e) => {
+        const prevBtn = e.target.closest('[data-preview-theme]');
+        if (prevBtn && window.TBMonthlyTheme) {
+          const preset = window.TBMonthlyTheme.previewMonth(prevBtn.dataset.previewTheme);
+          if (preset) {
+            showToast(`Vista previa activada: ${preset.monthName} (${preset.title}). Solo es temporal en esta pantalla.`, 'info');
+          }
+          renderMonthlyThemesTab();
+          return;
+        }
+        const clearBtn = e.target.closest('[data-clear-theme-preview]');
+        if (clearBtn && window.TBMonthlyTheme) {
+          window.TBMonthlyTheme.clearPreview();
+          renderMonthlyThemesTab();
+          showToast('Se restauró la animación automática del mes actual.', 'success');
+        }
+      });
+    }
+
+    const clearThemeBannerBtn = document.getElementById('btn-ad-clear-theme-preview');
+    if (clearThemeBannerBtn) {
+      clearThemeBannerBtn.addEventListener('click', () => {
+        if (!window.TBMonthlyTheme) return;
+        window.TBMonthlyTheme.clearPreview();
+        renderMonthlyThemesTab();
+        showToast('Se restauró la animación automática del mes actual.', 'success');
+      });
+    }
+
+    if (window.TBMonthlyTheme && typeof window.TBMonthlyTheme.subscribe === 'function') {
+      window.TBMonthlyTheme.subscribe(() => {
+        if (state.activeTab === 'temas') renderMonthlyThemesTab();
+      });
+    }
 
     window.addEventListener('storage', (ev) => {
       if (!ev || !ev.key) return;
@@ -1589,7 +1718,7 @@
     const roleSel = document.getElementById('usr-role');
     renderSectionsCheckboxes(
       document.getElementById('usr-sections-grid'),
-      roleSel && roleSel.value === 'Administrador' ? ALL_SECTION_KEYS : OPS_SECTION_KEYS
+      getDefaultSectionsForRole(roleSel && roleSel.value)
     );
     renderAll();
     if (window.TBPageState) window.TBPageState.restoreInputs();

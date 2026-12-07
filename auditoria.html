@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=1200, initial-scale=1.0" />
+  <title>Plataforma Kubo — Auditoría de Caja y Descuadres</title>
+  <link rel="icon" type="image/png" href="imagenes/logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/pv.css" />
+  <link rel="stylesheet" href="css/auditoria.css" />
+  <link rel="stylesheet" href="css/monthly-theme.css" />
+  <script src="js/window-guard.js"></script>
+  <script src="js/session-manager.js"></script>
+</head>
+<body>
+  <div class="page-loader" id="page-loader" aria-hidden="true">
+    <div class="loader-ambient"></div>
+    <div class="loader-stage">
+      <div class="loader-crest">
+        <div class="loader-ring loader-ring-outer"></div>
+        <div class="loader-ring loader-ring-inner"></div>
+        <img src="imagenes/kubo.png" alt="Plataforma Kubo" class="loader-logo" />
+      </div>
+      <div class="loader-bar-track">
+        <div class="loader-bar-fill"></div>
+      </div>
+      <p class="loader-caption">Cargando Auditoría de Caja</p>
+    </div>
+  </div>
+
+  <div class="app-shell sidebar-collapsed" id="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand-block">
+        <img src="imagenes/logoh.png" alt="Plataforma Kubo" class="sidebar-brand-logo" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+        <div class="brand-title" style="display:none;">Plataforma Kubo</div>
+      </div>
+
+      <div class="nav-section-label">Auditoría de Caja</div>
+      <nav class="nav-list" aria-label="Navegación de auditoría">
+        <button class="nav-btn active" data-tab="reportes" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+          </svg>
+          <span>Reportes de Descuadre</span>
+        </button>
+
+        <button class="nav-btn" data-tab="registros" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+            <polyline points="14 2 14 8 20 8" />
+            <line x1="16" y1="13" x2="8" y2="13" />
+            <line x1="16" y1="17" x2="8" y2="17" />
+          </svg>
+          <span>Registros del Sistema</span>
+        </button>
+
+        <div class="sidebar-nav-divider"></div>
+
+        <a class="nav-btn nav-link-anchor" href="depositos.html">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="5" width="20" height="14" rx="2" />
+            <line x1="2" y1="10" x2="22" y2="10" />
+          </svg>
+          <span>Registrar Depósito</span>
+        </a>
+
+        <a class="nav-btn nav-link-anchor" href="menu.html">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+            <polyline points="9 22 9 12 15 12 15 22" />
+          </svg>
+          <span>Menú Principal</span>
+        </a>
+
+        <button class="nav-btn nav-btn-logout" id="btn-aud-logout" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+            <polyline points="16 17 21 12 16 7" />
+            <line x1="21" y1="12" x2="9" y2="12" />
+          </svg>
+          <span>Cerrar Sesión</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="sidebar-stat">
+          <span>Pendientes</span>
+          <strong class="tabular" id="aud-side-pending">0</strong>
+        </div>
+        <div class="sidebar-stat">
+          <span>Fondo esperado</span>
+          <strong class="tabular" id="aud-side-expected">$0.00</strong>
+        </div>
+        <div class="sidebar-stat">
+          <span>Faltante actual</span>
+          <strong class="tabular" id="aud-side-shortage">$0.00</strong>
+        </div>
+      </div>
+    </aside>
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="hamburger-btn" id="btn-toggle-sidebar" aria-label="Mostrar u ocultar menú" title="Menú">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <line x1="3" y1="12" x2="21" y2="12" />
+              <line x1="3" y1="18" x2="21" y2="18" />
+            </svg>
+          </button>
+          <div class="topbar-title-group">
+            <h1>Auditoría de Caja y Descuadres</h1>
+            <p>Exclusivo Administrador y Gerente · Revisa aperturas con diferencia contra cortes, depósitos, ventas y egresos.</p>
+          </div>
+        </div>
+        <div class="topbar-meta">
+          <span class="badge badge-station" id="aud-user-badge">Gerente / Admin</span>
+          <a href="menu.html" class="btn btn-secondary btn-sm" style="text-decoration: none;">← Menú</a>
+          <div class="live-clock">
+            <span id="clock-date">—</span>
+            <span>·</span>
+            <strong class="tabular" id="clock-time">00:00:00</strong>
+          </div>
+        </div>
+      </header>
+
+      <main class="workspace-content">
+        <div class="kpi-grid aud-kpi-grid">
+          <div class="card kpi-card">
+            <span class="kpi-label">Auditorías Pendientes</span>
+            <strong class="kpi-value tabular" id="aud-kpi-pending" style="color: var(--danger);">0</strong>
+            <span class="kpi-sub">Requieren revisión de registros</span>
+          </div>
+          <div class="card kpi-card">
+            <span class="kpi-label">Fondo Esperado en Caja</span>
+            <strong class="kpi-value tabular" id="aud-kpi-expected">$0.00</strong>
+            <span class="kpi-sub">Saldo contable tras último corte/depósito</span>
+          </div>
+          <div class="card kpi-card">
+            <span class="kpi-label">Faltante / Descuadre Acumulado</span>
+            <strong class="kpi-value tabular" id="aud-kpi-shortage">$0.00</strong>
+            <span class="kpi-sub" id="aud-kpi-shortage-sub">Sin faltante pendiente</span>
+          </div>
+          <div class="card kpi-card">
+            <span class="kpi-label">Auditorías Resueltas</span>
+            <strong class="kpi-value accent tabular" id="aud-kpi-resolved">0</strong>
+            <span class="kpi-sub">Histórico dictaminado</span>
+          </div>
+        </div>
+
+        <div class="aud-quick-tabs">
+          <button type="button" class="segmented-btn active" data-tab="reportes">Reportes de Descuadre</button>
+          <button type="button" class="segmented-btn" data-tab="registros">Registros del Sistema (Cortes · Depósitos · Ventas · Egresos)</button>
+        </div>
+
+        <!-- TAB 1: REPORTES DE AUDITORIA -->
+        <section class="tab-panel scroll-panel active" id="tab-reportes">
+          <div class="card section-header-bar" style="flex-wrap: wrap; gap: 10px;">
+            <div class="filter-group">
+              <button type="button" class="segmented-btn active" data-audit-filter="pending">Pendientes</button>
+              <button type="button" class="segmented-btn" data-audit-filter="resolved">Resueltas</button>
+              <button type="button" class="segmented-btn" data-audit-filter="all">Todas</button>
+            </div>
+            <span class="badge badge-neutral tabular" id="aud-list-badge">0 reportes</span>
+          </div>
+
+          <div class="aud-cards-list" id="aud-cards-container"></div>
+        </section>
+
+        <!-- TAB 2: REGISTROS DEL SISTEMA PARA INSPECCION -->
+        <section class="tab-panel scroll-panel" id="tab-registros">
+          <div class="card section-header-bar" style="flex-wrap: wrap; gap: 12px;">
+            <div class="filter-group" style="flex-wrap: wrap;">
+              <label class="form-label" for="log-from">Desde:</label>
+              <input type="date" class="form-control" id="log-from" style="width: 155px;" />
+              <label class="form-label" for="log-to">Hasta:</label>
+              <input type="date" class="form-control" id="log-to" style="width: 155px;" />
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-log-today">Hoy</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-log-week">Últimos 7 días</button>
+            </div>
+            <span class="badge badge-station" id="log-context-badge">Inspección completa</span>
+          </div>
+
+          <div class="aud-log-subtabs">
+            <button type="button" class="segmented-btn active" data-log-tab="cortes">Cortes de Caja</button>
+            <button type="button" class="segmented-btn" data-log-tab="depositos">Depósitos Santander</button>
+            <button type="button" class="segmented-btn" data-log-tab="ventas">Ventas POS</button>
+            <button type="button" class="segmented-btn" data-log-tab="apartados">Abonos Apartados</button>
+            <button type="button" class="segmented-btn" data-log-tab="egresos">Egresos / Gastos</button>
+          </div>
+
+          <div class="card table-card">
+            <div class="table-card-header">
+              <h3 id="log-table-title">Cortes de Caja en el Rango</h3>
+              <span class="badge badge-neutral tabular" id="log-table-badge">0 registros</span>
+            </div>
+            <div class="table-scroll" id="log-table-container"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Modal Resolver Auditoría -->
+  <div class="modal-backdrop" id="modal-resolve-audit" style="display: none;">
+    <div class="modal-dialog modal-dialog-md">
+      <div class="modal-header">
+        <div>
+          <h3>Dictaminar Auditoría de Caja</h3>
+          <p class="modal-subtitle" id="resolve-audit-meta">—</p>
+        </div>
+        <button type="button" class="modal-close-btn" id="btn-close-resolve" aria-label="Cerrar">×</button>
+      </div>
+      <form id="form-resolve-audit" class="modal-body" novalidate>
+        <div class="aud-resolve-summary" id="resolve-audit-summary"></div>
+
+        <div class="form-group">
+          <label class="form-label" for="resolve-action">Resolución contable en sistema</label>
+          <select class="form-control" id="resolve-action" required>
+            <option value="keep_shortage">Mantener faltante/diferencia contemplado en el siguiente corte</option>
+            <option value="repaid">Faltante recuperado / dinero devuelto físicamente a caja (limpiar faltante)</option>
+            <option value="adjust_expected">Ajustar saldo esperado del sistema al efectivo contado (cerrar diferencia)</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="resolve-note">Motivo encontrado en los registros / Observaciones</label>
+          <textarea class="form-control" id="resolve-note" rows="3" placeholder="Describe qué se validó en cortes, depósitos o ventas..." required></textarea>
+        </div>
+      </form>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" id="btn-cancel-resolve">Cancelar</button>
+        <button type="submit" class="btn btn-primary" form="form-resolve-audit">Guardar Dictamen</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Receipt Viewer Modal -->
+  <div class="modal-backdrop" id="modal-aud-receipt" style="display: none;">
+    <div class="modal-dialog modal-dialog-md">
+      <div class="modal-header">
+        <div>
+          <h3>Comprobante de Depósito</h3>
+          <p class="modal-subtitle" id="aud-receipt-meta">—</p>
+        </div>
+        <button type="button" class="modal-close-btn" id="btn-close-aud-receipt" aria-label="Cerrar">×</button>
+      </div>
+      <div class="modal-body aud-viewer-body">
+        <img id="aud-receipt-img" alt="Comprobante de depósito" />
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" id="btn-close-aud-receipt-footer">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toast-container" aria-live="polite"></div>
+
+  <script src="js/logos-data.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="js/firebase-config.js"></script>
+  <script src="js/firebase-sync.js"></script>
+  <script src="js/page-state.js"></script>
+  <script src="js/monthly-theme.js"></script>
+  <script src="js/auditoria.js"></script>
+</body>
+</html>

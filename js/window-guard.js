@@ -21,6 +21,8 @@
     'retoque.html': 'Seguimiento de Retoques · Plataforma Kubo',
     'manual.html': 'Manual de Usuario · Plataforma Kubo',
     'cupon.html': 'Generador de Cupones · Plataforma Kubo',
+    'depositos.html': 'Registrar Depósito · Plataforma Kubo',
+    'auditoria.html': 'Auditoría de Caja · Plataforma Kubo',
   };
 
   function getCurrentPageFile() {

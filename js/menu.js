@@ -112,6 +112,8 @@
       { elId: 'card-academia', section: 'academia', label: 'Gestión de Academia' },
       { elId: 'card-egresos', section: 'egresos', label: 'Egresos' },
       { elId: 'card-resdia', section: 'resdia', label: 'Resumen del Día' },
+      { elId: 'card-depositos', section: 'depositos', label: 'Registrar Depósito' },
+      { elId: 'card-auditoria', section: 'auditoria', label: 'Auditoría de Caja' },
       { elId: 'card-dashboard', section: 'dashboard', label: 'Dashboard' },
       { elId: 'card-admin', section: 'ad', label: 'Administración' },
       { elId: 'card-manual', section: 'manual', label: 'Manual de Usuario' },
@@ -398,6 +400,80 @@
     // Resumen completo vive ahora en resdia.html (#card-resdia)
   }
 
+  function formatMenuMoney(val) {
+    const num = Number(val) || 0;
+    const sign = num < 0 ? '-' : '';
+    return `${sign}$${Math.abs(num).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  }
+
+  function renderDepositAndAuditWidgets(showModalOnLogin) {
+    const Ledger = window.TBCashLedger;
+    if (!Ledger) return;
+
+    const ctx = Ledger.getPendingDepositContext();
+    const depBadge = document.getElementById('menu-deposit-status-badge');
+    const depSub = document.getElementById('menu-deposit-subtitle');
+    if (depBadge) {
+      if (ctx.expectedAvailable > 0) {
+        depBadge.className = 'badge badge-station tabular';
+        depBadge.textContent = `Esperado: ${formatMenuMoney(ctx.expectedAvailable)}`;
+      } else {
+        depBadge.className = 'badge badge-neutral tabular';
+        depBadge.textContent = 'Fondo $0.00';
+      }
+    }
+    if (depSub && Math.abs(ctx.pendingShortage) >= 0.01) {
+      depSub.textContent = `Santander 5579 0870 2191 0739 · Esperado incluye faltante contemplado de ${formatMenuMoney(ctx.pendingShortage)}.`;
+    }
+
+    const audits = Ledger.readCashAudits();
+    const pendingAudits = audits.filter((a) => a.status !== 'resolved');
+    const audBadge = document.getElementById('menu-audit-badge');
+    if (audBadge) {
+      if (pendingAudits.length > 0) {
+        audBadge.className = 'badge badge-danger tabular';
+        audBadge.textContent = `${pendingAudits.length} pendiente${pendingAudits.length > 1 ? 's' : ''}`;
+      } else {
+        audBadge.className = 'badge badge-success';
+        audBadge.textContent = 'Sin pendientes';
+      }
+    }
+
+    const isPriv = activeUser.role === 'Administrador' || activeUser.role === 'Gerente';
+    const modal = document.getElementById('menu-audit-alert-modal');
+    if (!modal || !isPriv || pendingAudits.length === 0) return;
+
+    const latest = pendingAudits[0];
+    const dismissKey = `tb_audit_alert_dismissed_${pendingAudits.length}_${latest.id}`;
+    if (showModalOnLogin && sessionStorage.getItem(dismissKey) === '1') return;
+    if (!showModalOnLogin) return;
+
+    const descEl = document.getElementById('menu-audit-modal-desc');
+    const sumEl = document.getElementById('menu-audit-modal-summary');
+    if (descEl) {
+      descEl.textContent = `Hay ${pendingAudits.length} reporte(s) de auditoría pendiente(s). La caja abrió normalmente, pero debes validar los registros del sistema para identificar el problema.`;
+    }
+    if (sumEl) {
+      const diff = Number(latest.discrepancy || 0);
+      const diffTxt = diff < 0
+        ? `Faltante de ${formatMenuMoney(Math.abs(diff))}`
+        : `Sobrante de ${formatMenuMoney(diff)}`;
+      sumEl.innerHTML = `
+        <div><strong>Último descuadre (${escapeHtml(latest.dateKey || '—')}):</strong> ${escapeHtml(diffTxt)}</div>
+        <div><strong>Abrió caja:</strong> ${escapeHtml(latest.openedByName || '—')} (${escapeHtml(latest.openedByRole || '')})</div>
+        <div><strong>Esperado:</strong> ${formatMenuMoney(latest.expectedAmount)} · <strong>Reportado:</strong> ${formatMenuMoney(latest.reportedAmount)}</div>
+      `;
+    }
+    modal.style.display = 'flex';
+    const laterBtn = document.getElementById('btn-menu-audit-later');
+    if (laterBtn) {
+      laterBtn.onclick = () => {
+        sessionStorage.setItem(dismissKey, '1');
+        modal.style.display = 'none';
+      };
+    }
+  }
+
   document.getElementById('btn-menu-logout').addEventListener('click', () => {
     if (window.TBSessionManager) window.TBSessionManager.manualLogout('index.html');
     else {
@@ -419,6 +495,15 @@
       renderRetoquesPreview();
     }
     if (
+      ev.key === 'tb_cash_ledger' ||
+      ev.key === 'tb_cash_deposits' ||
+      ev.key === 'tb_cash_audits' ||
+      ev.key === 'tb_pv_cash_register' ||
+      ev.key === 'tb_pv_cash_history'
+    ) {
+      renderDepositAndAuditWidgets(false);
+    }
+    if (
       ev.key === 'tb_pv_sales' ||
       ev.key === 'tb_pv_apartados' ||
       ev.key === 'tb_aca_students' ||
@@ -431,6 +516,7 @@
   renderUserContext();
   renderRetoquesPreview();
   renderDailySummaryInMenu();
+  renderDepositAndAuditWidgets(true);
   renderMonthlyServiceCounters();
   updateClock();
   setInterval(updateClock, 1000);

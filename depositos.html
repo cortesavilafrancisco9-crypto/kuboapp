@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=1200, initial-scale=1.0" />
+  <title>Plataforma Kubo — Registrar Depósito Santander</title>
+  <link rel="icon" type="image/png" href="imagenes/logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/pv.css" />
+  <link rel="stylesheet" href="css/depositos.css" />
+  <link rel="stylesheet" href="css/monthly-theme.css" />
+  <script src="js/window-guard.js"></script>
+  <script src="js/session-manager.js"></script>
+</head>
+<body>
+  <div class="page-loader" id="page-loader" aria-hidden="true">
+    <div class="loader-ambient"></div>
+    <div class="loader-stage">
+      <div class="loader-crest">
+        <div class="loader-ring loader-ring-outer"></div>
+        <div class="loader-ring loader-ring-inner"></div>
+        <img src="imagenes/kubo.png" alt="Plataforma Kubo" class="loader-logo" />
+      </div>
+      <div class="loader-bar-track">
+        <div class="loader-bar-fill"></div>
+      </div>
+      <p class="loader-caption">Cargando Control de Depósitos</p>
+    </div>
+  </div>
+
+  <div class="app-shell sidebar-collapsed" id="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand-block">
+        <img src="imagenes/logoh.png" alt="Plataforma Kubo" class="sidebar-brand-logo" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+        <div class="brand-title" style="display:none;">Plataforma Kubo</div>
+      </div>
+
+      <div class="nav-section-label">Depósitos Santander</div>
+      <nav class="nav-list" aria-label="Navegación de depósitos">
+        <button class="nav-btn active" data-tab="registrar" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="5" width="20" height="14" rx="2" />
+            <line x1="2" y1="10" x2="22" y2="10" />
+          </svg>
+          <span>Registrar Depósito</span>
+        </button>
+
+        <button class="nav-btn" data-tab="historial" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+            <polyline points="14 2 14 8 20 8" />
+            <line x1="16" y1="13" x2="8" y2="13" />
+            <line x1="16" y1="17" x2="8" y2="17" />
+          </svg>
+          <span>Historial de Depósitos</span>
+        </button>
+
+        <div class="sidebar-nav-divider"></div>
+
+        <a class="nav-btn nav-link-anchor" href="menu.html">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+            <polyline points="9 22 9 12 15 12 15 22" />
+          </svg>
+          <span>Menú Principal</span>
+        </a>
+
+        <a class="nav-btn nav-link-anchor" href="pv.html">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+            <path d="M3 6h18" />
+            <path d="M16 10a4 4 0 0 1-8 0" />
+          </svg>
+          <span>Punto de Venta</span>
+        </a>
+
+        <button class="nav-btn nav-btn-logout" id="btn-dep-logout" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+            <polyline points="16 17 21 12 16 7" />
+            <line x1="21" y1="12" x2="9" y2="12" />
+          </svg>
+          <span>Cerrar Sesión</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="sidebar-stat">
+          <span>Esperado en caja</span>
+          <strong class="tabular" id="dep-side-expected">$0.00</strong>
+        </div>
+        <div class="sidebar-stat">
+          <span>Depósitos hoy</span>
+          <strong class="tabular" id="dep-side-today-count">0</strong>
+        </div>
+        <div class="sidebar-stat">
+          <span>Total hoy</span>
+          <strong class="tabular" id="dep-side-today-total">$0.00</strong>
+        </div>
+      </div>
+    </aside>
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="hamburger-btn" id="btn-toggle-sidebar" aria-label="Mostrar u ocultar menú" title="Menú">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <line x1="3" y1="12" x2="21" y2="12" />
+              <line x1="3" y1="18" x2="21" y2="18" />
+            </svg>
+          </button>
+          <div class="topbar-title-group">
+            <h1 id="topbar-title">Registrar Depósito a Santander</h1>
+            <p id="topbar-subtitle">Deposita únicamente billetes; el restante en monedas se conserva en caja como fondo para cambio.</p>
+          </div>
+        </div>
+        <div class="topbar-meta">
+          <span class="badge badge-station" id="dep-user-badge">Usuario</span>
+          <a href="menu.html" class="btn btn-secondary btn-sm" style="text-decoration: none;">← Menú</a>
+          <div class="live-clock">
+            <span id="clock-date">—</span>
+            <span>·</span>
+            <strong class="tabular" id="clock-time">00:00:00</strong>
+          </div>
+        </div>
+      </header>
+
+      <main class="workspace-content">
+        <div class="dep-quick-tabs">
+          <button type="button" class="segmented-btn active" data-tab="registrar">Registrar Depósito</button>
+          <button type="button" class="segmented-btn" data-tab="historial">Historial y Comprobantes</button>
+        </div>
+
+        <!-- TAB 1: REGISTRAR DEPOSITO -->
+        <section class="tab-panel scroll-panel active" id="tab-registrar">
+          <!-- Santander Card & Cash Expectation Banner -->
+          <div class="dep-hero-grid">
+            <div class="dep-santander-card">
+              <div class="dep-card-chip-row">
+                <span class="dep-bank-badge">SANTANDER · CUENTA DE DEPÓSITO</span>
+                <button type="button" class="btn btn-secondary btn-sm dep-copy-card-btn" id="btn-copy-santander">Copiar tarjeta</button>
+              </div>
+              <div class="dep-card-number tabular" id="dep-card-number-display">5579 0870 2191 0739</div>
+              <p class="dep-card-rule">
+                Deposita <strong>solo billetes</strong> a esta tarjeta Santander. El dinero que no se deposite se queda automáticamente en gaveta como <strong>fondo de cambio</strong> para la siguiente apertura.
+              </p>
+            </div>
+
+            <div class="card dep-expected-panel" id="dep-expected-panel">
+              <div class="dep-expected-top">
+                <span class="kpi-label">Dinero esperado en caja para depositar</span>
+                <span class="badge badge-neutral" id="dep-status-pill">Día 1 · Fondo $0.00</span>
+              </div>
+              <strong class="dep-expected-amount tabular" id="dep-expected-amount">$0.00</strong>
+              <p class="dep-expected-sub" id="dep-expected-sub">Efectivo disponible considerando fondo previo, ventas/abonos en efectivo y egresos.</p>
+              <div class="dep-shortage-alert" id="dep-shortage-alert" style="display: none;">
+                <strong>Incluye faltante de auditoría pendiente:</strong>
+                <span id="dep-shortage-detail">$0.00</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="dep-split-layout">
+            <!-- Left: Form -->
+            <div class="card dep-form-card">
+              <div class="dep-card-header">
+                <h3>Nuevo Comprobante de Depósito</h3>
+                <span class="badge badge-neutral">Solo billetes</span>
+              </div>
+
+              <form id="form-register-deposit" novalidate>
+                <div class="dep-form-grid-2">
+                  <div class="form-group">
+                    <label class="form-label" for="dep-date">Fecha del depósito</label>
+                    <input type="date" class="form-control" id="dep-date" required />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="dep-folio">Folio / Autorización</label>
+                    <input type="text" class="form-control" id="dep-folio" placeholder="Ej. 048291 o ref. ticket" required autocomplete="off" />
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <div class="dep-amount-label-row">
+                    <label class="form-label" for="dep-amount">Cantidad depositada (MXN · solo billetes)</label>
+                    <button type="button" class="dep-suggest-chip" id="btn-suggest-bills" style="display:none;">Usar sugerido en billetes</button>
+                  </div>
+                  <input type="number" class="form-control tabular dep-amount-input" id="dep-amount" min="0.01" step="0.01" placeholder="$0.00" required />
+                </div>
+
+                <!-- Live Calculation Preview -->
+                <div class="dep-calc-preview">
+                  <div class="dep-calc-row">
+                    <span>Esperado en caja antes del depósito</span>
+                    <strong class="tabular" id="calc-expected">$0.00</strong>
+                  </div>
+                  <div class="dep-calc-row">
+                    <span>Cantidad a depositar (Santander)</span>
+                    <strong class="tabular" style="color: var(--accent);" id="calc-deposit">$0.00</strong>
+                  </div>
+                  <div class="dep-calc-divider"></div>
+                  <div class="dep-calc-row dep-calc-total">
+                    <span>Restante que queda en caja para cambio (Fondo apertura)</span>
+                    <strong class="tabular" id="calc-remaining">$0.00</strong>
+                  </div>
+                  <small class="dep-calc-note" id="calc-remaining-note">Este restante será validado automáticamente en la siguiente apertura de caja.</small>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="dep-photo-input">Foto del comprobante de depósito</label>
+                  <div class="dep-upload-box" id="dep-upload-box">
+                    <input type="file" id="dep-photo-input" accept="image/*" capture="environment" class="dep-file-input" />
+                    <div class="dep-upload-placeholder" id="dep-upload-placeholder">
+                      <strong>Subir o tomar foto del ticket / comprobante</strong>
+                      <span>PNG o JPG · Se optimiza automáticamente para respaldo en nube</span>
+                    </div>
+                    <div class="dep-upload-preview" id="dep-upload-preview" style="display: none;">
+                      <img id="dep-preview-img" alt="Vista previa del comprobante" />
+                      <div class="dep-preview-actions">
+                        <span id="dep-preview-name">Comprobante adjunto</span>
+                        <button type="button" class="btn btn-secondary btn-sm" id="btn-remove-photo">Quitar foto</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="dep-notes">Notas u observaciones (opcional)</label>
+                  <input type="text" class="form-control" id="dep-notes" placeholder="Ej. Billetes de cierre turno vespertino" autocomplete="off" />
+                </div>
+
+                <div class="dep-form-actions">
+                  <button type="submit" class="btn btn-primary" id="btn-submit-deposit">Registrar Depósito a Santander</button>
+                </div>
+              </form>
+            </div>
+
+            <!-- Right: Recent deposits -->
+            <div class="card table-card">
+              <div class="table-card-header">
+                <h3>Últimos Depósitos Registrados</h3>
+                <span class="badge badge-neutral tabular" id="dep-recent-badge">0 registros</span>
+              </div>
+              <div class="table-scroll" id="dep-recent-container"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 2: HISTORIAL COMPLETO -->
+        <section class="tab-panel scroll-panel" id="tab-historial">
+          <div class="card section-header-bar" style="flex-wrap: wrap; gap: 12px;">
+            <div class="filter-group" style="flex-wrap: wrap;">
+              <label class="form-label" for="hist-from">Desde:</label>
+              <input type="date" class="form-control" id="hist-from" style="width: 160px;" />
+              <label class="form-label" for="hist-to">Hasta:</label>
+              <input type="date" class="form-control" id="hist-to" style="width: 160px;" />
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-hist-month">Mes Actual</button>
+              <input type="text" class="form-control" id="hist-search" placeholder="Buscar por folio, responsable o nota..." style="width: 250px;" autocomplete="off" />
+            </div>
+            <span class="badge badge-station tabular" id="hist-total-badge">0 depósitos</span>
+          </div>
+
+          <div class="kpi-grid" style="grid-template-columns: repeat(3, 1fr);">
+            <div class="card kpi-card">
+              <span class="kpi-label">Depósitos en Rango</span>
+              <strong class="kpi-value tabular" id="hist-kpi-count">0</strong>
+              <span class="kpi-sub">Comprobantes a tarjeta Santander</span>
+            </div>
+            <div class="card kpi-card">
+              <span class="kpi-label">Total Depositado</span>
+              <strong class="kpi-value accent tabular" id="hist-kpi-total">$0.00</strong>
+              <span class="kpi-sub">Suma de depósitos del periodo</span>
+            </div>
+            <div class="card kpi-card">
+              <span class="kpi-label">Fondo Actual Esperado en Caja</span>
+              <strong class="kpi-value tabular" id="hist-kpi-fund">$0.00</strong>
+              <span class="kpi-sub">Saldo que debe permanecer para cambio</span>
+            </div>
+          </div>
+
+          <div class="card table-card">
+            <div class="table-card-header">
+              <h3>Bitácora Completa de Depósitos Santander</h3>
+              <span class="badge badge-neutral tabular" id="hist-table-badge">0 registros</span>
+            </div>
+            <div class="table-scroll" id="dep-history-container"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Receipt Photo Viewer Modal -->
+  <div class="modal-backdrop" id="modal-receipt-viewer" style="display: none;">
+    <div class="modal-dialog modal-dialog-md">
+      <div class="modal-header">
+        <div>
+          <h3>Comprobante de Depósito</h3>
+          <p class="modal-subtitle" id="viewer-receipt-meta">—</p>
+        </div>
+        <button type="button" class="modal-close-btn" id="btn-close-viewer" aria-label="Cerrar">×</button>
+      </div>
+      <div class="modal-body dep-viewer-body">
+        <img id="viewer-receipt-img" alt="Comprobante de depósito" />
+        <p class="dep-viewer-notes" id="viewer-receipt-notes"></p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" id="btn-close-viewer-footer">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toast-container" aria-live="polite"></div>
+
+  <script src="js/logos-data.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="js/firebase-config.js"></script>
+  <script src="js/firebase-sync.js"></script>
+  <script src="js/page-state.js"></script>
+  <script src="js/monthly-theme.js"></script>
+  <script src="js/depositos.js"></script>
+</body>
+</html>

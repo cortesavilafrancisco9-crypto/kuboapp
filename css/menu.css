@@ -759,3 +759,74 @@
   color: var(--accent-primary-hover);
   white-space: nowrap;
 }
+
+.menu-audit-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 980;
+  background: rgba(18, 14, 21, 0.72);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.menu-audit-modal-card {
+  width: min(510px, 95vw);
+  background: #ffffff;
+  border-radius: 20px;
+  border: 2px solid rgba(185, 28, 28, 0.35);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.38);
+  padding: 26px 26px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.menu-audit-modal-badge {
+  align-self: flex-start;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(185, 28, 28, 0.12);
+  border: 1px solid rgba(185, 28, 28, 0.3);
+  color: #991b1b;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.menu-audit-modal-card h2 {
+  margin: 0;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 27px;
+  line-height: 1.1;
+  color: #161219;
+}
+
+.menu-audit-modal-card p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: #5b5360;
+}
+
+.menu-audit-modal-summary {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #faf7f2;
+  border: 1px solid #e7dfd4;
+  font-size: 12.5px;
+  color: #1a161d;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.menu-audit-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 6px;
+  flex-wrap: wrap;
+}

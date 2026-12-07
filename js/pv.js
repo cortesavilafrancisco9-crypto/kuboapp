@@ -4289,6 +4289,24 @@
 
     // Cash register open / close / reminders
     document.getElementById('form-cash-open').addEventListener('submit', handleOpenCashRegister);
+    const openAmtEl = document.getElementById('cash-open-amount');
+    if (openAmtEl) {
+      openAmtEl.addEventListener('input', hideCashOpenAuditWarning);
+    }
+    const recountBtn = document.getElementById('btn-cash-open-recount');
+    if (recountBtn) {
+      recountBtn.addEventListener('click', () => {
+        hideCashOpenAuditWarning();
+        if (openAmtEl) {
+          openAmtEl.focus();
+          openAmtEl.select();
+        }
+      });
+    }
+    const auditOpenBtn = document.getElementById('btn-cash-open-audit');
+    if (auditOpenBtn) {
+      auditOpenBtn.addEventListener('click', () => completeOpenCashRegister(true));
+    }
     document.getElementById('btn-cash-close').addEventListener('click', openCashCloseModal);
     document.getElementById('btn-cash-close-x').addEventListener('click', closeCashCloseModal);
     document.getElementById('btn-cash-close-cancel').addEventListener('click', closeCashCloseModal);
@@ -4399,9 +4417,11 @@
 
     if (!open) {
       stopCashReminderLoop();
+      hideCashOpenAuditWarning();
       if (openModal) openModal.classList.add('open');
       if (statusTextEl) statusTextEl.textContent = 'Caja cerrada';
     } else {
+      hideCashOpenAuditWarning();
       if (openModal) openModal.classList.remove('open');
       if (statusTextEl) {
         statusTextEl.textContent = `Caja abierta · Fondo ${formatMoney(state.cashRegister.openingAmount)}`;
@@ -4410,21 +4430,56 @@
     }
   }
 
+  function showCashOpenAuditWarning() {
+    const warnEl = document.getElementById('cash-open-audit-warning');
+    const submitBtn = document.getElementById('btn-cash-open-submit');
+    if (warnEl) warnEl.style.display = 'flex';
+    if (submitBtn) submitBtn.style.display = 'none';
+  }
+
+  function hideCashOpenAuditWarning() {
+    const warnEl = document.getElementById('cash-open-audit-warning');
+    const submitBtn = document.getElementById('btn-cash-open-submit');
+    if (warnEl) warnEl.style.display = 'none';
+    if (submitBtn) submitBtn.style.display = '';
+  }
+
   function handleOpenCashRegister(e) {
     e.preventDefault();
+    completeOpenCashRegister(false);
+  }
+
+  function completeOpenCashRegister(forceAudit) {
     const amountInput = document.getElementById('cash-open-amount');
     const reminderSelect = document.getElementById('cash-open-reminder');
     const notesInput = document.getElementById('cash-open-notes');
 
-    const amount = Number(amountInput.value);
-    if (!Number.isFinite(amount) || amount < 0) {
+    const rawAmount = Number(amountInput.value);
+    if (!Number.isFinite(rawAmount) || rawAmount < 0 || String(amountInput.value).trim() === '') {
       showToast('Ingresa un monto de fondo inicial válido.', 'error');
       amountInput.focus();
       return;
     }
 
+    const Ledger = window.TBCashLedger;
+    const round = Ledger ? Ledger.roundMoney : (v) => Math.round((Number(v) || 0) * 100) / 100;
+    const reported = round(rawAmount);
+    const ledger = Ledger ? Ledger.readCashLedger() : { expectedDrawerCash: 0, pendingShortage: 0 };
+    const expected = round(ledger.expectedDrawerCash || 0);
+    const discrepancy = round(reported - expected);
+    const shortage = round(expected - reported);
+
+    // Blind validation: do NOT disclose expected amount in apertura UI
+    if (!forceAudit && Math.abs(discrepancy) >= 0.01) {
+      showCashOpenAuditWarning();
+      const recountBtn = document.getElementById('btn-cash-open-recount');
+      if (recountBtn) recountBtn.focus();
+      return;
+    }
+
     const reminderMins = Number(reminderSelect.value) === 30 ? 30 : 15;
     const now = new Date();
+    const auditTriggered = Boolean(forceAudit && Math.abs(discrepancy) >= 0.01);
 
     state.cashRegister = {
       id: generateId('cash'),
@@ -4433,19 +4488,66 @@
       openedByUsername: activeUser.username,
       openedByName: activeUser.name || activeUser.username,
       openedByRole: activeUser.role || 'Usuario',
-      openingAmount: amount,
+      openingAmount: reported,
+      expectedOpeningAmount: expected,
+      openingDiscrepancy: discrepancy,
+      openingShortage: shortage,
+      auditTriggered,
       reminderIntervalMinutes: reminderMins,
       notes: (notesInput.value || '').trim(),
       closedAt: null,
     };
 
+    if (auditTriggered && Ledger) {
+      const audits = Ledger.readCashAudits();
+      audits.unshift({
+        id: generateId('audit'),
+        createdAt: now.toISOString(),
+        dateKey: getLocalDateKey(now),
+        shiftId: state.cashRegister.id,
+        status: 'pending',
+        expectedAmount: expected,
+        reportedAmount: reported,
+        discrepancy,
+        shortage,
+        openedByUsername: activeUser.username,
+        openedByName: activeUser.name || activeUser.username,
+        openedByRole: activeUser.role || 'Usuario',
+        lastClosedShiftId: ledger.lastClosedShiftId || '',
+        lastClosedDateKey: ledger.lastClosedDateKey || '',
+        lastClosedByName: ledger.lastClosedByName || '',
+        lastCloseExpectedCash: round(ledger.lastCloseExpectedCash || 0),
+        lastCloseDrawerPhysical: round(ledger.lastCloseDrawerPhysical || 0),
+        depositsSinceLastClose: round(ledger.depositsSinceLastClose || 0),
+        openingNotes: state.cashRegister.notes || '',
+        resolutionAction: '',
+        resolutionNote: '',
+        resolvedAt: null,
+        resolvedByName: '',
+      });
+      Ledger.saveCashAudits(audits);
+      ledger.pendingShortage = shortage;
+      Ledger.writeCashLedger(ledger);
+    }
+
     saveCashState();
+    hideCashOpenAuditWarning();
+    amountInput.value = '';
     notesInput.value = '';
     syncCashRegisterLockUi();
-    showToast(`Caja aperturada con ${formatMoney(amount)}.`, 'success', 4500);
+    showToast(
+      auditTriggered
+        ? `Caja aperturada con ${formatMoney(reported)}. Se generó reporte de auditoría para Administración y Gerencia.`
+        : `Caja aperturada con ${formatMoney(reported)}.`,
+      auditTriggered ? 'info' : 'success',
+      5000
+    );
   }
 
   function computeShiftCashBreakdown() {
+    if (window.TBCashLedger && typeof window.TBCashLedger.computeShiftCashBreakdown === 'function') {
+      return window.TBCashLedger.computeShiftCashBreakdown(state.cashRegister);
+    }
     const openedMs = state.cashRegister && state.cashRegister.openedAt
       ? new Date(state.cashRegister.openedAt).getTime()
       : 0;
@@ -4492,14 +4594,19 @@
 
     return {
       opening,
+      expectedOpening: opening,
+      openingDiscrepancy: 0,
+      openingShortage: 0,
       efectivo: efectivoNeto,
       efectivoBruto: efectivo,
       egresosShift,
+      depositsShift: 0,
       transferencia,
       tarjeta,
       aplazo,
       totalCobrado,
       drawerCashTotal,
+      drawerCashExpectedTotal: drawerCashTotal,
     };
   }
 
@@ -4533,11 +4640,35 @@
     document.getElementById('cash-close-session-user').textContent = userText;
     document.getElementById('cash-close-open-info').textContent = openInfoText;
 
-    document.getElementById('cash-close-cash-amount').textContent = formatMoney(summary.efectivo);
-    document.getElementById('cash-close-drawer-note').textContent =
-      summary.egresosShift > 0
-        ? `Fondo inicial: ${formatMoney(summary.opening)} · Egresos: -${formatMoney(summary.egresosShift)} · En gaveta: ${formatMoney(summary.drawerCashTotal)}`
-        : `Fondo inicial: ${formatMoney(summary.opening)} · Total en gaveta: ${formatMoney(summary.drawerCashTotal)}`;
+    const expectedDrawer = summary.drawerCashExpectedTotal !== undefined
+      ? summary.drawerCashExpectedTotal
+      : summary.drawerCashTotal;
+    document.getElementById('cash-close-cash-amount').textContent = formatMoney(expectedDrawer);
+
+    const noteParts = [
+      `Apertura: ${formatMoney(summary.opening)}`,
+      `Ventas efec.: ${formatMoney(summary.efectivo)}`,
+    ];
+    if (summary.egresosShift > 0) {
+      noteParts.push(`Egresos: -${formatMoney(summary.egresosShift)}`);
+    }
+    if (summary.depositsShift > 0) {
+      noteParts.push(`Depósitos en turno: -${formatMoney(summary.depositsShift)}`);
+    }
+    noteParts.push(`En gaveta físico: ${formatMoney(summary.drawerCashTotal)}`);
+    document.getElementById('cash-close-drawer-note').textContent = noteParts.join(' · ');
+
+    const shortagePill = document.getElementById('cash-close-shortage-pill');
+    if (shortagePill) {
+      if (Math.abs(summary.openingShortage || 0) >= 0.01) {
+        shortagePill.style.display = 'inline-block';
+        shortagePill.textContent = summary.openingShortage > 0
+          ? `Contemplando faltante de auditoría: ${formatMoney(summary.openingShortage)} · Esperado total: ${formatMoney(expectedDrawer)}`
+          : `Contemplando sobrante previo: ${formatMoney(Math.abs(summary.openingShortage))}`;
+      } else {
+        shortagePill.style.display = 'none';
+      }
+    }
     document.getElementById('cash-close-transfer-amount').textContent = formatMoney(summary.transferencia);
     document.getElementById('cash-close-card-amount').textContent = formatMoney(summary.tarjeta);
     document.getElementById('cash-close-aplazo-amount').textContent = formatMoney(summary.aplazo);
@@ -4618,13 +4749,20 @@
       ctx.fillText(m.val, m.x, 116);
     });
 
+    const expectedDrawer = summary.drawerCashExpectedTotal !== undefined
+      ? summary.drawerCashExpectedTotal
+      : summary.drawerCashTotal;
+    const shortageLine = Math.abs(summary.openingShortage || 0) >= 0.01
+      ? ` · Contemplando faltante: ${formatMoney(summary.openingShortage)}`
+      : '';
+
     // Rows
     const rows = [
       {
-        title: 'Efectivo',
-        sub: 'Depositar esta cantidad a la cuenta ',
-        note: `Fondo inicial: ${formatMoney(summary.opening)} · Total en gaveta: ${formatMoney(summary.drawerCashTotal)}`,
-        amount: formatMoney(summary.efectivo),
+        title: 'Efectivo esperado para depositar',
+        sub: 'Depositar solo billetes a tarjeta Santander 5579 0870 2191 0739',
+        note: `Ventas efec.: ${formatMoney(summary.efectivo)} · Gaveta física: ${formatMoney(summary.drawerCashTotal)}${shortageLine}`,
+        amount: formatMoney(expectedDrawer),
         muted: false,
       },
       {
@@ -4761,6 +4899,9 @@
     state.cashHistory.unshift(closedRecord);
     state.cashRegister = null;
     saveCashState();
+    if (window.TBCashLedger && typeof window.TBCashLedger.applyClosedShiftToLedger === 'function') {
+      window.TBCashLedger.applyClosedShiftToLedger(closedRecord);
+    }
     stopCashReminderLoop();
     closeCashCloseModal();
     sessionStorage.setItem(
