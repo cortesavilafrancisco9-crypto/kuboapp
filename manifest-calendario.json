@@ -1,0 +1,26 @@
+{
+  "name": "Agenda Total Beauty",
+  "short_name": "Agenda TB",
+  "description": "Calendario oficial de citas, apartados y retoques Total Beauty Salon en tiempo real.",
+  "start_url": "./calendario.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#fcf6f9",
+  "theme_color": "#7d2552",
+  "lang": "es-MX",
+  "icons": [
+    {
+      "src": "imagenes/logo.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "imagenes/logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

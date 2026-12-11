@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Plataforma Kubo — Egresos y Gastos</title>
+  <link rel="icon" type="image/png" href="imagenes/logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../css/pv.css" />
+  <link rel="stylesheet" href="../css/egresos.css" />
+  <link rel="stylesheet" href="../css/monthly-theme.css" />
+  <script src="../js/window-guard.js"></script>
+  <script src="../js/session-manager.js"></script>
+  <link rel="stylesheet" href="css/mobile-kubo.css" />
+</head>
+<body>
+  <!-- Luxury Page Loader -->
+  <div class="page-loader" id="page-loader" aria-hidden="true">
+    <div class="loader-ambient"></div>
+    <div class="loader-stage">
+      <div class="loader-crest">
+        <div class="loader-ring loader-ring-outer"></div>
+        <div class="loader-ring loader-ring-inner"></div>
+        <img src="imagenes/kubo.png" alt="Plataforma Kubo" class="loader-logo" />
+      </div>
+      <div class="loader-bar-track">
+        <div class="loader-bar-fill"></div>
+      </div>
+      <p class="loader-caption">Cargando Control de Egresos</p>
+    </div>
+  </div>
+
+  <div class="app-shell sidebar-collapsed" id="app-shell">
+    <!-- Sidebar Navigation (Hamburger Drawer) -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand-block">
+        <img src="imagenes/logoh.png" alt="Plataforma Kubo" class="sidebar-brand-logo" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+        <div class="brand-title" style="display:none;">Plataforma Kubo</div>
+      </div>
+
+      <div class="nav-section-label">Egresos</div>
+      <nav class="nav-list" aria-label="Navegación de egresos">
+        <button class="nav-btn active" data-tab="registrar" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 5v14" />
+            <path d="M5 12h14" />
+          </svg>
+          <span>Registrar Egreso</span>
+        </button>
+
+        <button class="nav-btn" data-tab="resumen" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+            <polyline points="14 2 14 8 20 8" />
+            <line x1="16" y1="13" x2="8" y2="13" />
+            <line x1="16" y1="17" x2="8" y2="17" />
+          </svg>
+          <span>Resumen de Gastos</span>
+        </button>
+
+        <button class="nav-btn" data-tab="historico" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect width="18" height="18" x="3" y="4" rx="2" ry="2" />
+            <line x1="16" y1="2" x2="16" y2="6" />
+            <line x1="8" y1="2" x2="8" y2="6" />
+            <line x1="3" y1="10" x2="21" y2="10" />
+          </svg>
+          <span>Histórico por Fechas</span>
+        </button>
+
+        <div class="sidebar-nav-divider"></div>
+
+        <a class="nav-btn nav-link-anchor" href="menu.html">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+            <polyline points="9 22 9 12 15 12 15 22" />
+          </svg>
+          <span>Menú Principal</span>
+        </a>
+
+        <a class="nav-btn nav-link-anchor" href="pv.html">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+            <path d="M3 6h18" />
+            <path d="M16 10a4 4 0 0 1-8 0" />
+          </svg>
+          <span>Punto de Venta</span>
+        </a>
+
+        <button class="nav-btn nav-btn-logout" id="btn-egr-logout" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+            <polyline points="16 17 21 12 16 7" />
+            <line x1="21" y1="12" x2="9" y2="12" />
+          </svg>
+          <span>Cerrar Sesión</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="sidebar-stat">
+          <span>Gastos hoy</span>
+          <strong class="tabular" id="egr-side-today-count">0</strong>
+        </div>
+        <div class="sidebar-stat">
+          <span>Total hoy</span>
+          <strong class="tabular" id="egr-side-today-total">$0.00</strong>
+        </div>
+        <div class="sidebar-stat">
+          <span>Histórico total</span>
+          <strong class="tabular" id="egr-side-all-count">0</strong>
+        </div>
+      </div>
+    </aside>
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+    <!-- Main Workspace -->
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="hamburger-btn" id="btn-toggle-sidebar" aria-label="Mostrar u ocultar menú" title="Menú">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <line x1="3" y1="12" x2="21" y2="12" />
+              <line x1="3" y1="18" x2="21" y2="18" />
+            </svg>
+          </button>
+          <div class="topbar-title-group">
+            <h1 id="topbar-title">Egresos y Gastos del Día</h1>
+            <p id="topbar-subtitle">Registra gastos autorizados con contraseña y descuéntalos del ingreso generado en el día.</p>
+          </div>
+        </div>
+        <div class="topbar-meta">
+          <a href="menu.html" class="btn btn-secondary btn-sm" style="text-decoration: none;">← Menú</a>
+          <div class="live-clock">
+            <span id="clock-date">—</span>
+            <span>·</span>
+            <strong class="tabular" id="clock-time">00:00:00</strong>
+          </div>
+        </div>
+      </header>
+
+      <main class="workspace-content">
+        <!-- Quick Top Tabs Bar for Intuitive Switching -->
+        <div class="egr-quick-tabs">
+          <button type="button" class="segmented-btn active" data-tab="registrar">Registrar Egreso</button>
+          <button type="button" class="segmented-btn" data-tab="resumen">Resumen de Gastos del Día</button>
+          <button type="button" class="segmented-btn" data-tab="historico">Histórico (Rango de Fechas)</button>
+        </div>
+
+        <!-- ================================================================
+             TAB 1: REGISTRAR EGRESO DEL DÍA
+             ================================================================ -->
+        <section class="tab-panel scroll-panel active" id="tab-registrar">
+          <div class="kpi-grid" style="grid-template-columns: repeat(3, 1fr);">
+            <div class="card kpi-card">
+              <span class="kpi-label">Ingreso Total del Día</span>
+              <strong class="kpi-value tabular" id="reg-kpi-income">$0.00</strong>
+              <span class="kpi-sub" id="reg-kpi-income-sub">POS + Apartados + Academia</span>
+            </div>
+            <div class="card kpi-card">
+              <span class="kpi-label">Gastos / Egresos de Hoy</span>
+              <strong class="kpi-value tabular" style="color: var(--danger);" id="reg-kpi-expenses">$0.00</strong>
+              <span class="kpi-sub" id="reg-kpi-expenses-sub">0 egresos registrados hoy</span>
+            </div>
+            <div class="card kpi-card">
+              <span class="kpi-label">Restante Neto de Hoy</span>
+              <strong class="kpi-value accent tabular" id="reg-kpi-net">$0.00</strong>
+              <span class="kpi-sub">Ingresos del día − Gastos del día</span>
+            </div>
+          </div>
+
+          <div class="egr-split-layout">
+            <!-- Left: Formulario con Confirmación de Contraseña -->
+            <form class="card egr-form-card" id="form-add-egreso" novalidate>
+              <div class="ticket-header">
+                <h2>Nuevo Egreso del Día</h2>
+                <span class="badge badge-station">Con Autorización</span>
+              </div>
+
+              <div class="egr-form-body">
+                <div class="form-group">
+                  <label class="form-label" for="egr-user">Quién registra el gasto</label>
+                  <select class="form-control" id="egr-user" required>
+                    <!-- Populated dynamically from tb_users -->
+                  </select>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="egr-amount">Monto del gasto ($)</label>
+                  <input type="number" class="form-control tabular" id="egr-amount" min="0.01" step="0.01" placeholder="0.00" required />
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="egr-reason">Motivo del gasto</label>
+                  <textarea class="form-control" id="egr-reason" rows="3" placeholder="Ej. Compra de insumos, material de cabina, cambio..." required></textarea>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="egr-password">Confirmar con tu contraseña de acceso</label>
+                  <div class="egr-pass-wrap">
+                    <input type="password" class="form-control" id="egr-password" placeholder="Contraseña del usuario seleccionado" required autocomplete="current-password" />
+                    <button type="button" class="egr-pass-eye" id="btn-toggle-egr-pass" aria-label="Mostrar u ocultar contraseña">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+                        <circle cx="12" cy="12" r="3" />
+                      </svg>
+                    </button>
+                  </div>
+                  <span class="field-hint">Este gasto se descontará automáticamente del ingreso generado hoy.</span>
+                </div>
+              </div>
+
+              <div class="ticket-footer">
+                <button type="submit" class="btn btn-primary" style="width: 100%;">Confirmar y Registrar Egreso</button>
+              </div>
+            </form>
+
+            <!-- Right: Lista rápida de egresos de hoy -->
+            <div class="card table-card">
+              <div class="table-card-header">
+                <h3>Egresos Registrados Hoy</h3>
+                <span class="badge badge-neutral tabular" id="reg-today-badge">0 registros</span>
+              </div>
+              <div class="table-scroll" id="reg-today-table-container">
+                <!-- Populated dynamically -->
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             TAB 2: RESUMEN DE GASTOS DEL DÍA
+             ================================================================ -->
+        <section class="tab-panel scroll-panel" id="tab-resumen">
+          <div class="card section-header-bar">
+            <div class="filter-group">
+              <label class="form-label" for="res-date-input">Fecha:</label>
+              <input type="date" class="form-control" id="res-date-input" style="width: 175px;" />
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-res-today">Hoy</button>
+            </div>
+            <span class="badge badge-station" id="res-date-badge">—</span>
+          </div>
+
+          <div class="kpi-grid" style="grid-template-columns: repeat(3, 1fr);">
+            <div class="card kpi-card">
+              <span class="kpi-label">Ingreso Total del Salón</span>
+              <strong class="kpi-value tabular" id="res-kpi-income">$0.00</strong>
+              <span class="kpi-sub" id="res-kpi-income-sub">POS + Apartados + Academia</span>
+            </div>
+            <div class="card kpi-card">
+              <span class="kpi-label">Gastos del Día</span>
+              <strong class="kpi-value tabular" style="color: var(--danger);" id="res-kpi-expenses">$0.00</strong>
+              <span class="kpi-sub" id="res-kpi-expenses-sub">0 egresos en el día</span>
+            </div>
+            <div class="card kpi-card">
+              <span class="kpi-label">Restante (Ingresos − Gastos)</span>
+              <strong class="kpi-value accent tabular" id="res-kpi-net">$0.00</strong>
+              <span class="kpi-sub">Saldo neto resultante del día</span>
+            </div>
+          </div>
+
+          <div class="card table-card">
+            <div class="table-card-header">
+              <h3>Detalle de Gastos del Día (¿En qué se gastó?)</h3>
+              <span class="badge badge-neutral tabular" id="res-table-badge">0 gastos</span>
+            </div>
+            <div class="table-scroll" id="res-table-container">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             TAB 3: HISTÓRICO EN RANGO DE FECHAS MANUAL
+             ================================================================ -->
+        <section class="tab-panel scroll-panel" id="tab-historico">
+          <div class="card section-header-bar" style="flex-wrap: wrap; gap: 12px;">
+            <div class="filter-group" style="flex-wrap: wrap;">
+              <label class="form-label" for="hist-from-input">Desde:</label>
+              <input type="date" class="form-control" id="hist-from-input" style="width: 160px;" />
+              <label class="form-label" for="hist-to-input">Hasta:</label>
+              <input type="date" class="form-control" id="hist-to-input" style="width: 160px;" />
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-hist-month">Mes Actual</button>
+              <input type="text" class="form-control" id="hist-search-input" placeholder="Buscar por motivo o quien registró..." style="width: 240px;" autocomplete="off" />
+            </div>
+            <span class="badge badge-station tabular" id="hist-range-badge">—</span>
+          </div>
+
+          <div class="kpi-grid" style="grid-template-columns: repeat(3, 1fr);">
+            <div class="card kpi-card">
+              <span class="kpi-label">Ingresos del Rango</span>
+              <strong class="kpi-value tabular" id="hist-kpi-income">$0.00</strong>
+              <span class="kpi-sub" id="hist-kpi-income-sub">POS + Apartados + Academia</span>
+            </div>
+            <div class="card kpi-card">
+              <span class="kpi-label">Gastos del Rango</span>
+              <strong class="kpi-value tabular" style="color: var(--danger);" id="hist-kpi-expenses">$0.00</strong>
+              <span class="kpi-sub" id="hist-kpi-expenses-sub">0 egresos encontrados</span>
+            </div>
+            <div class="card kpi-card">
+              <span class="kpi-label">Restante Neto del Rango</span>
+              <strong class="kpi-value accent tabular" id="hist-kpi-net">$0.00</strong>
+              <span class="kpi-sub">Ingresos − Gastos del periodo</span>
+            </div>
+          </div>
+
+          <div class="card table-card">
+            <div class="table-card-header">
+              <h3>Histórico de Egresos en el Rango Seleccionado</h3>
+              <span class="badge badge-neutral tabular" id="hist-table-badge">0 registros</span>
+            </div>
+            <div class="table-scroll" id="hist-table-container">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Toast Notifications -->
+  <div class="toast-container" id="toast-container" aria-live="polite"></div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="../js/firebase-config.js"></script>
+  <script src="../js/firebase-sync.js"></script>
+  <script src="../js/page-state.js"></script>
+  <script src="../js/monthly-theme.js"></script>
+  <script src="../js/egresos.js"></script>
+</body>
+</html>

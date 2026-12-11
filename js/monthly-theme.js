@@ -312,9 +312,47 @@
   };
 
   const PAUSE_KEY = 'tb_monthly_theme_paused';
+  const CHOICE_KEY = 'tb_monthly_theme_choice';
+  const SESSION_KEY = 'tb_persistent_session';
   let previewThemeKey = null;
   let midnightTimerId = null;
   const listeners = new Set();
+
+  function getActiveLoginSession() {
+    try {
+      const raw = localStorage.getItem(SESSION_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return parsed && parsed.username ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function getStoredThemeChoice(loginAt) {
+    try {
+      const raw = localStorage.getItem(CHOICE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed.enabled !== 'boolean') return null;
+      if (loginAt && parsed.loginAt !== loginAt) return null;
+      return parsed;
+    } catch {
+      return null;
+    }
+  }
+
+  function saveThemeChoice(loginAt, enabled) {
+    try {
+      localStorage.setItem(CHOICE_KEY, JSON.stringify({
+        loginAt: loginAt || null,
+        enabled: Boolean(enabled),
+        decidedAt: new Date().toISOString(),
+      }));
+    } catch {
+      // Ignore storage errors
+    }
+  }
 
   function getAutoMonthKey(dateObj) {
     const d = dateObj instanceof Date && !Number.isNaN(dateObj.getTime()) ? dateObj : new Date();
@@ -374,6 +412,90 @@
     if (oldParticles) oldParticles.remove();
     const oldPill = document.getElementById('tb-season-pill');
     if (oldPill) oldPill.remove();
+    if (document.body) {
+      document.body.removeAttribute('data-season');
+      document.body.classList.remove('tb-season-paused');
+    }
+  }
+
+  function removeThemeActivationPrompt() {
+    const existing = document.getElementById('tb-theme-prompt-modal');
+    if (existing) existing.remove();
+  }
+
+  function showThemeActivationPrompt(preset, sess) {
+    if (!document.body || !preset || !sess) return;
+    if (document.getElementById('tb-theme-prompt-modal')) return;
+
+    const modal = document.createElement('div');
+    modal.id = 'tb-theme-prompt-modal';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-labelledby', 'tb-theme-prompt-title');
+    modal.style.cssText = [
+      'position:fixed',
+      'inset:0',
+      'z-index:2147483000',
+      'background:rgba(20,16,18,0.52)',
+      'backdrop-filter:blur(7px)',
+      '-webkit-backdrop-filter:blur(7px)',
+      'display:flex',
+      'align-items:center',
+      'justify-content:center',
+      'padding:18px',
+      'font-family:"Manrope",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif',
+    ].join(';');
+
+    const iconHtml = preset.motifs && preset.motifs.length
+      ? getMotifSvg(preset.motifs[0].type, 46, 'prompt')
+      : '';
+
+    modal.innerHTML = `
+      <div style="width:100%;max-width:410px;background:#ffffff;border:1px solid rgba(184,134,146,0.28);border-radius:20px;box-shadow:0 24px 64px rgba(15,10,12,0.26);padding:26px 24px 22px;text-align:center;color:#2b2326;">
+        <div style="width:68px;height:68px;margin:0 auto 14px;border-radius:18px;background:linear-gradient(135deg,rgba(184,134,146,0.14),rgba(232,197,204,0.26));display:flex;align-items:center;justify-content:center;">
+          ${iconHtml}
+        </div>
+        <span id="tb-theme-prompt-badge" style="display:inline-block;padding:4px 12px;border-radius:999px;background:rgba(184,134,146,0.13);color:#8f5866;font-size:11px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;margin-bottom:10px;"></span>
+        <h3 id="tb-theme-prompt-title" style="margin:0 0 8px;font-size:20px;font-weight:800;color:#241c1f;line-height:1.25;"></h3>
+        <p id="tb-theme-prompt-desc" style="margin:0 0 22px;font-size:13.5px;line-height:1.5;color:#6b5c62;"></p>
+        <div style="display:flex;gap:10px;justify-content:center;">
+          <button type="button" id="btn-tb-theme-no" style="flex:1;padding:11px 14px;border-radius:12px;border:1px solid #dfd3d7;background:#faf7f8;color:#54474c;font-size:14px;font-weight:700;cursor:pointer;">No</button>
+          <button type="button" id="btn-tb-theme-yes" style="flex:1.25;padding:11px 14px;border-radius:12px;border:none;background:linear-gradient(135deg,#b88692,#9c6674);color:#ffffff;font-size:14px;font-weight:700;cursor:pointer;box-shadow:0 8px 18px rgba(156,102,116,0.28);">Sí, activar</button>
+        </div>
+      </div>
+    `;
+
+    document.body.appendChild(modal);
+
+    const badgeEl = document.getElementById('tb-theme-prompt-badge');
+    const titleEl = document.getElementById('tb-theme-prompt-title');
+    const descEl = document.getElementById('tb-theme-prompt-desc');
+    if (badgeEl) badgeEl.textContent = `${preset.monthName} · ${preset.title}`;
+    if (titleEl) titleEl.textContent = `¿Quieres activar la animación de ${preset.monthName}?`;
+    if (descEl) descEl.textContent = 'Puedes activarla para ambientar esta sesión o mantener la pantalla limpia sin animaciones.';
+
+    const btnNo = document.getElementById('btn-tb-theme-no');
+    const btnYes = document.getElementById('btn-tb-theme-yes');
+
+    if (btnNo) {
+      btnNo.addEventListener('click', () => {
+        saveThemeChoice(sess.loginAt, false);
+        sessionStorage.removeItem(PAUSE_KEY);
+        removeThemeActivationPrompt();
+        unmountSeasonalEffects();
+        notifyListeners();
+      });
+    }
+
+    if (btnYes) {
+      btnYes.addEventListener('click', () => {
+        saveThemeChoice(sess.loginAt, true);
+        sessionStorage.removeItem(PAUSE_KEY);
+        removeThemeActivationPrompt();
+        mountSeasonalEffects();
+        notifyListeners();
+      });
+    }
   }
 
   function computeFramedLeftPercent(index, total) {
@@ -388,13 +510,35 @@
   function mountSeasonalEffects() {
     if (!document.body) return;
     unmountSeasonalEffects();
-    ensureSharedSvgDefs();
 
     const effectiveKey = getEffectiveThemeKey();
     const preset = SEASON_PRESETS[effectiveKey];
     if (!preset) return;
 
     const isPreview = Boolean(previewThemeKey);
+    if (isPreview) {
+      removeThemeActivationPrompt();
+    } else {
+      const sess = getActiveLoginSession();
+      if (!sess) {
+        // En pantalla de login aún no se inicia sesión: esperar hasta autenticar
+        removeThemeActivationPrompt();
+        return;
+      }
+      const choice = getStoredThemeChoice(sess.loginAt);
+      if (!choice) {
+        removeThemeActivationPrompt();
+        ensureSharedSvgDefs();
+        showThemeActivationPrompt(preset, sess);
+        return;
+      }
+      if (!choice.enabled) {
+        removeThemeActivationPrompt();
+        return;
+      }
+    }
+
+    ensureSharedSvgDefs();
     document.body.setAttribute('data-season', effectiveKey);
 
     const isPaused = isPreview ? false : sessionStorage.getItem(PAUSE_KEY) === 'true';
@@ -587,6 +731,13 @@
     },
     previewMonth,
     clearPreview,
+    refresh: mountSeasonalEffects,
+    isEnabledForSession() {
+      const sess = getActiveLoginSession();
+      if (!sess) return false;
+      const choice = getStoredThemeChoice(sess.loginAt);
+      return Boolean(choice && choice.enabled);
+    },
     subscribe(fn) {
       if (typeof fn === 'function') listeners.add(fn);
       return () => listeners.delete(fn);

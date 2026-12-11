@@ -3,6 +3,22 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=1100, initial-scale=1.0" />
+  <script>
+    (function () {
+      var search = String(window.location.search || '');
+      if (/[?&]pc=1(?:&|$)/.test(search)) return;
+      var ua = String(navigator.userAgent || navigator.vendor || window.opera || '');
+      var uaDataMobile = Boolean(navigator.userAgentData && navigator.userAgentData.mobile);
+      var uaMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile|Tablet|Silk|Kindle/i.test(ua);
+      var ipadTouch = typeof navigator.maxTouchPoints === 'number' && navigator.maxTouchPoints > 1 && /Macintosh/i.test(ua);
+      var viewportW = window.innerWidth || (document.documentElement && document.documentElement.clientWidth) || 1200;
+      var narrowScreen = viewportW > 0 && viewportW <= 900;
+      var coarsePointer = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+      if (uaDataMobile || uaMobile || ipadTouch || coarsePointer || narrowScreen) {
+        window.location.replace('movil/index.html' + search + (window.location.hash || ''));
+      }
+    })();
+  </script>
   <title>Plataforma Kubo — Iniciar Sesión</title>
   <link rel="icon" type="image/png" href="imagenes/logo.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />

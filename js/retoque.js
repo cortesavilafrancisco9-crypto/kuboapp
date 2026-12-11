@@ -44,7 +44,7 @@
 
   const APARTADO_GUESTS = [
     'cortesavilafrancisco9@gmail.com',
-    'dayanagarcia8172@gmail.com',
+    'dayanagracia8172@gmail.com',
     'totalbeautysalondebelleza@gmail.com',
   ];
 
@@ -316,60 +316,14 @@
     return `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
   }
 
-  function toCompactGcalDateTime(dateStr, timeStr) {
-    const cleanDate = String(dateStr || '').replace(/-/g, '');
-    const [hh = '10', mm = '00'] = String(timeStr || '10:00').split(':');
-    return `${cleanDate}T${hh.padStart(2, '0')}${mm.padStart(2, '0')}00`;
-  }
-
-  function addMinutesToDateTime(dateStr, timeStr, minutesToAdd) {
-    const base = new Date(`${dateStr}T12:00:00`);
-    const [hh = 10, mm = 0] = String(timeStr || '10:00').split(':').map(Number);
-    base.setHours(hh || 0, (mm || 0) + minutesToAdd, 0, 0);
-    const y = base.getFullYear();
-    const m = String(base.getMonth() + 1).padStart(2, '0');
-    const d = String(base.getDate()).padStart(2, '0');
-    const outH = String(base.getHours()).padStart(2, '0');
-    const outM = String(base.getMinutes()).padStart(2, '0');
-    return `${y}${m}${d}T${outH}${outM}00`;
-  }
-
-  function buildGoogleCalendarUrl(apartado) {
-    const sorted = [...(apartado.items || [])].sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
-    if (sorted.length === 0) return 'https://calendar.google.com/';
+  function buildInternalCalendarUrl(apartado) {
+    const sorted = [...((apartado && apartado.items) || [])].sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
     const first = sorted[0];
-    const lastSameDay = sorted.filter((i) => i.date === first.date).slice(-1)[0] || first;
-
-    const startCompact = toCompactGcalDateTime(first.date, first.time);
-    const endCompact = addMinutesToDateTime(lastSameDay.date, lastSameDay.time, 60);
-
-    const servicesLines = sorted
-      .map((i) => `• ${i.name} (${i.stationName}) — Día: ${i.date} · Hora: ${i.time} — ${formatMoney(i.salePrice)}`)
-      .join('\n');
-
-    const title = `Cita Total Beauty: ${apartado.client} (${formatApartadoFolio(apartado.folio)})`;
-    const details = [
-      `Clienta: ${apartado.client}`,
-      `Teléfono / WhatsApp: ${apartado.phone}`,
-      `Folio: ${formatApartadoFolio(apartado.folio)}`,
-      '',
-      'Servicios agendados:',
-      servicesLines,
-      '',
-      `Total servicios: ${formatMoney(apartado.totalSale)}`,
-      `Anticipo: ${formatMoney(apartado.deposit)}`,
-      `Resta por pagar el día de la cita: ${formatMoney(apartado.remaining)}`,
-    ].join('\n');
-
-    const params = new URLSearchParams({
-      action: 'TEMPLATE',
-      text: title,
-      dates: `${startCompact}/${endCompact}`,
-      ctz: 'America/Mexico_City',
-      details,
-    });
-    APARTADO_GUESTS.forEach((email) => params.append('add', email));
-    return `https://calendar.google.com/calendar/render?${params.toString()}`;
+    const params = new URLSearchParams();
+    if (first && first.date) params.set('date', first.date);
+    if (apartado && apartado.folio != null) params.set('folio', String(apartado.folio));
+    const q = params.toString();
+    return q ? `calendario.html?${q}` : 'calendario.html';
   }
 
   function buildApartadoWhatsappUrl(apartado) {
@@ -502,7 +456,7 @@
         : '';
 
     const calBtnHtml = linkedApt
-      ? `<a class="btn btn-secondary btn-sm" href="${escapeHtml(buildGoogleCalendarUrl(linkedApt))}" target="_blank" rel="noopener" style="text-decoration:none;">📅 Google Calendar</a>`
+      ? `<a class="btn btn-secondary btn-sm" href="${escapeHtml(buildInternalCalendarUrl(linkedApt))}" style="text-decoration:none;">📅 Ver en Agenda</a>`
       : '';
 
     return `
@@ -931,7 +885,7 @@
 
     showToast(`✓ ${clientName} agendada (${formatApartadoFolio(newApartado.folio)}) y movida a Completados.`, 'success');
 
-    const gcalUrl = buildGoogleCalendarUrl(newApartado);
+    const calUrl = buildInternalCalendarUrl(newApartado);
     const waUrl = buildApartadoWhatsappUrl(newApartado);
 
     const successWrap = document.getElementById('ret-apt-success-wrap');
@@ -941,7 +895,7 @@
           <div>
             <strong style="font-size:16px; color:#196843;">✓ Apartado y Cita Guardados (${escapeHtml(formatApartadoFolio(newApartado.folio))})</strong>
             <p style="margin:4px 0 0; font-size:13px; color:var(--text-secondary);">
-              <strong>${escapeHtml(clientName)}</strong> pasó automáticamente a la pestaña <strong>Completados (Agendó)</strong> y su apartado ya quedó visible en Punto de Venta -> Apartados y Citas.
+              <strong>${escapeHtml(clientName)}</strong> pasó automáticamente a la pestaña <strong>Completados (Agendó)</strong> y ya quedó visible en Punto de Venta y en el Calendario Total Beauty.
             </p>
           </div>
         </div>
@@ -956,8 +910,8 @@
             ${WA_ICON_SVG}
             <span>Enviar Confirmación por WhatsApp</span>
           </a>
-          <a href="${escapeHtml(gcalUrl)}" target="_blank" rel="noopener" class="btn btn-secondary" style="text-decoration:none;">
-            📅 Agendar en Google Calendar
+          <a href="${escapeHtml(calUrl)}" class="btn btn-secondary" style="text-decoration:none;">
+            📅 Ver en Calendario Total Beauty
           </a>
           <button type="button" class="btn btn-primary" id="btn-ret-apt-done" style="margin-left:auto;">
             Listo
@@ -976,9 +930,8 @@
     }
 
     const win = window.open(waUrl, '_blank', 'noopener,noreferrer');
-    window.open(gcalUrl, '_blank', 'noopener,noreferrer');
     if (!win) {
-      showToast('Usa los botones verdes/calendario aquí mismo para abrir WhatsApp o Calendar en pestaña nueva.', 'info', 4500);
+      showToast('Usa el botón verde para enviar la confirmación por WhatsApp.', 'info', 4500);
     }
   }
 

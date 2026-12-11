@@ -152,7 +152,7 @@
     let aptTotal = 0;
     let acaTotal = 0;
 
-    const methods = { Efectivo: 0, Tarjeta: 0, Transferencia: 0, Aplazo: 0 };
+    const methods = { Efectivo: 0, Tarjeta: 0, Transferencia: 0, Aplazo: 0, 'Tarjeta Digital de Regalo': 0 };
     const addMethod = (method, amt) => {
       const val = Number(amt || 0);
       if (val <= 0) return;
@@ -162,15 +162,22 @@
 
     const movements = [];
 
+    const Ledger = window.TBCashLedger;
+    const getSaleSalon = (s) => (Ledger && Ledger.getSaleSalonAmount ? Ledger.getSaleSalonAmount(s) : Number(s.totalSalon != null ? s.totalSalon : s.totalSale || 0));
+    const getAptSalon = (a, p) => (Ledger && Ledger.getApartadoPaymentSalonAmount ? Ledger.getApartadoPaymentSalonAmount(a, p) : Number(p.amount || 0));
+
     daySales.forEach((s) => {
-      const amt = Number(s.totalSale || 0);
+      if (s.fromApartadoFolio) return;
+      const amt = getSaleSalon(s);
+      const paidAmt = Number(s.totalSale || 0);
+      const splitNote = Math.abs(paidAmt - amt) >= 0.01 ? ` · Cobrado ${formatMoney(paidAmt)}` : '';
       posTotal += amt;
       addMethod(s.paymentMethod || 'Efectivo', amt);
       movements.push({
         type: 'in',
-        area: 'POS',
+        area: 'POS (Salón)',
         method: s.paymentMethod || 'Efectivo',
-        desc: `Ticket #${String(s.folio || 0).padStart(4, '0')} · ${(s.items || []).map((i) => `${i.qty}× ${i.name}`).join(', ') || 'Cupón'}`,
+        desc: `Ticket #${String(s.folio || 0).padStart(4, '0')} · ${(s.items || []).map((i) => `${i.qty}× ${i.name}`).join(', ') || 'Cupón'}${splitNote}`,
         actor: s.client || 'Clienta',
         amount: amt,
         ts: s.timestamp,
@@ -181,14 +188,16 @@
       (a.payments || [])
         .filter((p) => p.dateKey === dk)
         .forEach((p) => {
-          const amt = Number(p.amount || 0);
+          const amt = getAptSalon(a, p);
+          const paidAmt = Number(p.amount || 0);
+          const splitNote = Math.abs(paidAmt - amt) >= 0.01 ? ` · Ingresado ${formatMoney(paidAmt)} (Salón: ${formatMoney(amt)})` : '';
           aptTotal += amt;
           addMethod(p.method || 'Efectivo', amt);
           movements.push({
             type: 'in',
-            area: 'Apartado',
+            area: 'Apartado (Salón)',
             method: p.method || 'Efectivo',
-            desc: `Apartado APT-${String(a.folio || 0).padStart(4, '0')}`,
+            desc: `Apartado APT-${String(a.folio || 0).padStart(4, '0')}${splitNote}`,
             actor: a.client || 'Clienta',
             amount: amt,
             ts: p.timestamp,
@@ -284,6 +293,8 @@
     document.getElementById('resdia-method-transfer').textContent = formatMoney(snap.methods.Transferencia);
     document.getElementById('resdia-method-card').textContent = formatMoney(snap.methods.Tarjeta);
     document.getElementById('resdia-method-aplazo').textContent = formatMoney(snap.methods.Aplazo);
+    const gcEl = document.getElementById('resdia-method-giftcard');
+    if (gcEl) gcEl.textContent = formatMoney(snap.methods['Tarjeta Digital de Regalo'] || 0);
 
     document.getElementById('resdia-side-income').textContent = formatMoney(snap.totalIncome);
     document.getElementById('resdia-side-expenses').textContent = formatMoney(snap.totalExpenses);
@@ -394,7 +405,7 @@
     const scale = 2;
     const w = 640;
     const movListH = shownMovs.length > 0 ? 44 + shownMovs.length * 26 : 48;
-    const h = 445 + movListH;
+    const h = 490 + movListH;
 
     const canvas = document.createElement('canvas');
     canvas.width = w * scale;
@@ -474,6 +485,7 @@
       { label: 'Transferencias', val: formatMoney(snap.methods.Transferencia) },
       { label: 'Pagos con Tarjeta', val: formatMoney(snap.methods.Tarjeta) },
       { label: 'Aplazo', val: formatMoney(snap.methods.Aplazo) },
+      { label: 'Tarjeta Digital', val: formatMoney(snap.methods['Tarjeta Digital de Regalo'] || 0) },
     ];
 
     let my = 194;

@@ -23,6 +23,7 @@
     'cupon.html': 'Generador de Cupones · Plataforma Kubo',
     'depositos.html': 'Registrar Depósito · Plataforma Kubo',
     'auditoria.html': 'Auditoría de Caja · Plataforma Kubo',
+    'prod.html': 'Productos (POS Independiente) · Plataforma Kubo',
   };
 
   function getCurrentPageFile() {

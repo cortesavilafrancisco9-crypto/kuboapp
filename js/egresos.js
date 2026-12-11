@@ -150,14 +150,18 @@
 
     const inRange = (dk) => Boolean(dk && dk >= startKey && dk <= endKey);
 
+    const Ledger = window.TBCashLedger;
+    const getSaleSalon = (s) => (Ledger && Ledger.getSaleSalonAmount ? Ledger.getSaleSalonAmount(s) : Number(s.totalSalon != null ? s.totalSalon : s.totalSale || 0));
+    const getAptSalon = (a, p) => (Ledger && Ledger.getApartadoPaymentSalonAmount ? Ledger.getApartadoPaymentSalonAmount(a, p) : Number(p.amount || 0));
+
     const posTotal = sales
-      .filter((s) => inRange(s.dateKey))
-      .reduce((sum, s) => sum + Number(s.totalSale || 0), 0);
+      .filter((s) => inRange(s.dateKey) && !s.fromApartadoFolio)
+      .reduce((sum, s) => sum + getSaleSalon(s), 0);
 
     const aptTotal = apartados.reduce((sum, a) => {
       const paid = (a.payments || [])
         .filter((p) => inRange(p.dateKey))
-        .reduce((ps, p) => ps + Number(p.amount || 0), 0);
+        .reduce((ps, p) => ps + getAptSalon(a, p), 0);
       return sum + paid;
     }, 0);
 

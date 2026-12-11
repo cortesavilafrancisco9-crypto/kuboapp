@@ -53,7 +53,7 @@
 
   const APARTADO_GUESTS = [
     'cortesavilafrancisco9@gmail.com',
-    'dayanagarcia8172@gmail.com',
+    'dayanagracia8172@gmail.com',
     'totalbeautysalondebelleza@gmail.com',
   ];
 
@@ -328,8 +328,15 @@
   const modalTitleEl = document.getElementById('modal-title');
   const modalBodyEl = document.getElementById('modal-body');
   const modalFooterEl = document.getElementById('modal-footer');
+  let activeModalOnClose = null;
 
-  function openModal({ title, bodyHtml, buttons = [] }) {
+  function openModal({ title, bodyHtml, buttons = [], onClose = null }) {
+    if (typeof activeModalOnClose === 'function') {
+      const prev = activeModalOnClose;
+      activeModalOnClose = null;
+      try { prev(); } catch { /* ignore */ }
+    }
+    activeModalOnClose = typeof onClose === 'function' ? onClose : null;
     modalTitleEl.textContent = title;
     modalBodyEl.innerHTML = bodyHtml;
     modalFooterEl.innerHTML = '';
@@ -351,6 +358,11 @@
 
   function closeModal() {
     modalEl.classList.remove('open');
+    if (typeof activeModalOnClose === 'function') {
+      const fn = activeModalOnClose;
+      activeModalOnClose = null;
+      try { fn(); } catch { /* ignore */ }
+    }
   }
 
   document.getElementById('modal-close-x').addEventListener('click', closeModal);
@@ -401,9 +413,17 @@
     return hashAccessKey(String(rawInput || '').trim()) === CONFIG_ACCESS_DIGEST;
   }
 
+  let allowConfigWithoutCash = false;
+
   function promptConfigAccess() {
     openModal({
       title: 'Acceso a Configuración',
+      onClose: () => {
+        if (!state.configUnlocked && !isCashRegisterOpen()) {
+          allowConfigWithoutCash = false;
+          syncCashRegisterLockUi();
+        }
+      },
       bodyHtml: `
         <p style="font-size:12.5px; color:var(--text-secondary);">Esta sección está protegida. Ingresa la clave para continuar.</p>
         <div class="form-group">
@@ -422,6 +442,9 @@
             if (!input) return;
             if (verifyConfigKey(input.value)) {
               state.configUnlocked = true;
+              if (!isCashRegisterOpen()) {
+                allowConfigWithoutCash = true;
+              }
               closeModal();
               switchTab('config');
               showToast('Acceso concedido a Configuración.', 'success');
@@ -454,6 +477,13 @@
       promptConfigAccess();
       return;
     }
+    if (!isCashRegisterOpen() && tabName !== 'config') {
+      allowConfigWithoutCash = false;
+      state.activeTab = 'vender';
+      syncCashRegisterLockUi();
+      showToast('Debes aperturar la caja para usar esta sección.', 'info');
+      return;
+    }
     state.activeTab = tabName;
 
     document.querySelectorAll('.nav-btn').forEach((btn) => {
@@ -469,6 +499,7 @@
 
     persistUiDraft();
     renderActiveTab();
+    syncCashRegisterLockUi();
   }
 
   function updateSidebarStats() {
@@ -625,6 +656,7 @@
         stationId: service.stationId,
         stationName: getStationName(service.stationId),
         originalSalePrice: Number(service.salePrice),
+        originalSalonPrice: Number(service.salonPrice),
         salePrice: Number(service.salePrice),
         salonPrice: Number(service.salonPrice),
         priceModified: false,
@@ -638,72 +670,316 @@
     renderTicket();
   }
 
-  function openEditTicketPriceModal(serviceId) {
-    const item = state.cart.find((c) => c.serviceId === serviceId);
-    if (!item) return;
+  function isPrivilegedPriceRole() {
+    const role = String((activeUser && activeUser.role) || '');
+    return role === 'Administrador' || role === 'Gerente';
+  }
 
-    const basePrice = Number.isFinite(item.originalSalePrice) ? item.originalSalePrice : item.salePrice;
+  function formatAuthCountdown(msLeft) {
+    const secs = Math.max(0, Math.ceil(msLeft / 1000));
+    const mm = String(Math.floor(secs / 60)).padStart(2, '0');
+    const ss = String(secs % 60).padStart(2, '0');
+    return `${mm}:${ss}`;
+  }
+
+  function authorizePriceModification({ targetLabel, onAuthorized }) {
+    if (typeof onAuthorized !== 'function') return;
+    if (isPrivilegedPriceRole()) {
+      onAuthorized();
+      return;
+    }
+
+    let pendingReqId = null;
+    let consumed = false;
+    let timerId = null;
+
+    const cleanup = () => {
+      if (timerId) {
+        clearInterval(timerId);
+        timerId = null;
+      }
+      if (pendingReqId && !consumed && window.TBFirebaseSync && typeof window.TBFirebaseSync.cancelPriceAuthCode === 'function') {
+        const idToCancel = pendingReqId;
+        pendingReqId = null;
+        window.TBFirebaseSync.cancelPriceAuthCode(idToCancel);
+      }
+    };
+
+    const showEnterCodeStage = (reqData) => {
+      pendingReqId = reqData.id;
+      const expiresAtMs = Number(reqData.expiresAtMs || (Date.now() + 5 * 60 * 1000));
+
+      modalTitleEl.textContent = 'Ingresar Clave de Autorización';
+      modalBodyEl.innerHTML = `
+        <div class="confirm-card">
+          <div class="confirm-row">
+            <span>Concepto</span>
+            <strong>${escapeHtml(targetLabel || 'Modificación de precio')}</strong>
+          </div>
+          <div class="confirm-row">
+            <span>Vigencia restante</span>
+            <strong class="tabular" id="modal-price-auth-countdown" style="color:var(--accent-primary-hover);">${formatAuthCountdown(expiresAtMs - Date.now())}</strong>
+          </div>
+        </div>
+        <p style="margin:10px 0 12px; font-size:13px; color:var(--text-muted); line-height:1.45;">
+          La clave ya se envió al Menú Principal de Gerente / Administrador. Pídela e ingrésala abajo (caduca en cuanto se valida).
+        </p>
+        <div class="form-group" style="margin-bottom:6px;">
+          <label class="form-label" for="modal-price-auth-code">Clave única de autorización</label>
+          <input type="text" class="form-control tabular" id="modal-price-auth-code" placeholder="Ej. K7M9P2" autocomplete="off" style="text-transform:uppercase; letter-spacing:0.14em; font-weight:700; font-size:16px;" />
+        </div>
+        <div id="modal-price-auth-error" style="min-height:18px; font-size:12.5px; font-weight:600; color:var(--danger, #b91c1c);"></div>
+      `;
+
+      modalFooterEl.innerHTML = '';
+
+      const cancelBtn = document.createElement('button');
+      cancelBtn.type = 'button';
+      cancelBtn.className = 'btn btn-secondary';
+      cancelBtn.textContent = 'Cancelar';
+      cancelBtn.addEventListener('click', () => {
+        closeModal();
+      });
+
+      const verifyBtn = document.createElement('button');
+      verifyBtn.type = 'button';
+      verifyBtn.className = 'btn btn-primary';
+      verifyBtn.textContent = 'Validar clave';
+
+      const codeInput = document.getElementById('modal-price-auth-code');
+      const errEl = document.getElementById('modal-price-auth-error');
+      const countdownEl = document.getElementById('modal-price-auth-countdown');
+
+      timerId = setInterval(() => {
+        const left = expiresAtMs - Date.now();
+        if (countdownEl) countdownEl.textContent = formatAuthCountdown(left);
+        if (left <= 0) {
+          clearInterval(timerId);
+          timerId = null;
+          if (errEl) errEl.textContent = 'La clave expiró (vigencia de 5 minutos). Cancela y solicita una nueva.';
+          if (verifyBtn) verifyBtn.disabled = true;
+          if (codeInput) codeInput.disabled = true;
+        }
+      }, 1000);
+
+      const submitCode = async () => {
+        const entered = codeInput ? codeInput.value.trim() : '';
+        if (!entered) {
+          if (errEl) errEl.textContent = 'Ingresa la clave compartida por Gerencia o Administración.';
+          if (codeInput) codeInput.focus();
+          return;
+        }
+        if (!window.TBFirebaseSync || typeof window.TBFirebaseSync.consumePriceAuthCode !== 'function') {
+          if (errEl) errEl.textContent = 'Firebase no disponible para validar la clave.';
+          return;
+        }
+        verifyBtn.disabled = true;
+        verifyBtn.textContent = 'Validando...';
+        if (errEl) errEl.textContent = '';
+
+        const res = await window.TBFirebaseSync.consumePriceAuthCode({
+          requestId: pendingReqId,
+          code: entered,
+        });
+
+        if (!res || !res.ok) {
+          verifyBtn.disabled = Boolean(res && res.expired);
+          verifyBtn.textContent = 'Validar clave';
+          if (res && res.expired) {
+            consumed = true;
+            if (codeInput) codeInput.disabled = true;
+          }
+          if (errEl) errEl.textContent = (res && res.error) || 'Clave incorrecta o expirada.';
+          if (codeInput && !codeInput.disabled) {
+            codeInput.focus();
+            codeInput.select();
+          }
+          return;
+        }
+
+        consumed = true;
+        pendingReqId = null;
+        if (timerId) {
+          clearInterval(timerId);
+          timerId = null;
+        }
+        closeModal();
+        showToast('Clave autorizada y eliminada del servidor. Ya puedes modificar el precio.', 'success');
+        onAuthorized();
+      };
+
+      verifyBtn.addEventListener('click', submitCode);
+      if (codeInput) {
+        codeInput.addEventListener('keydown', (ev) => {
+          if (ev.key === 'Enter') {
+            ev.preventDefault();
+            submitCode();
+          }
+        });
+        setTimeout(() => codeInput.focus(), 40);
+      }
+
+      modalFooterEl.appendChild(cancelBtn);
+      modalFooterEl.appendChild(verifyBtn);
+    };
 
     openModal({
-      title: `Modificar Precio · ${item.name}`,
+      title: 'Autorización de Modificación de Precio',
+      onClose: cleanup,
       bodyHtml: `
         <div class="confirm-card">
           <div class="confirm-row">
-            <span>Precio de catálogo</span>
-            <strong class="tabular">${formatMoney(basePrice)} c/u</strong>
+            <span>Concepto</span>
+            <strong>${escapeHtml(targetLabel || 'Modificación de precio')}</strong>
           </div>
           <div class="confirm-row">
-            <span>Precio actual en ticket</span>
-            <strong class="tabular">${formatMoney(item.salePrice)} c/u (×${item.qty})</strong>
+            <span>Solicita</span>
+            <strong>${escapeHtml(activeUser.name || activeUser.username)} (${escapeHtml(activeUser.role || 'Usuario')})</strong>
           </div>
         </div>
-        <div class="form-group">
-          <label class="form-label" for="modal-edit-price-val">Nuevo precio unitario ($)</label>
-          <input type="number" class="form-control tabular" id="modal-edit-price-val" min="0" step="0.01" value="${Number(item.salePrice).toFixed(2)}" />
+        <p style="margin:12px 0 6px; font-size:13.5px; line-height:1.5; color:var(--text-main);">
+          La modificación de precios debe ser autorizada con una clave única generada por el servidor (vigencia de 5 minutos, caduca al usarse).
+        </p>
+        <div id="modal-price-req-error" style="min-height:18px; font-size:12.5px; font-weight:600; color:var(--danger, #b91c1c);"></div>
+      `,
+      buttons: [
+        { label: 'Cancelar', className: 'btn btn-secondary' },
+        {
+          label: 'Solicitar clave',
+          className: 'btn btn-primary',
+          closeOnClick: false,
+          onClick: async () => {
+            const errBox = document.getElementById('modal-price-req-error');
+            const reqBtns = modalFooterEl.querySelectorAll('button');
+            const reqBtn = reqBtns[1];
+            if (!window.TBFirebaseSync || typeof window.TBFirebaseSync.requestPriceAuthCode !== 'function') {
+              if (errBox) errBox.textContent = 'No se detectó Firebase Sync para generar clave del servidor.';
+              return;
+            }
+            if (reqBtn) {
+              reqBtn.disabled = true;
+              reqBtn.textContent = 'Solicitando clave...';
+            }
+            if (errBox) errBox.textContent = '';
+
+            const res = await window.TBFirebaseSync.requestPriceAuthCode({
+              requestedByUsername: activeUser.username,
+              requestedByName: activeUser.name || activeUser.username,
+              targetLabel,
+            });
+
+            if (!res || !res.ok) {
+              if (reqBtn) {
+                reqBtn.disabled = false;
+                reqBtn.textContent = 'Solicitar clave';
+              }
+              if (errBox) errBox.textContent = (res && res.error) || 'No se pudo solicitar la clave en Firebase.';
+              return;
+            }
+
+            showEnterCodeStage(res);
+          },
+        },
+      ],
+    });
+  }
+
+  function openSaleAndSalonPriceEditorModal({
+    title,
+    basePriceLabel,
+    basePrice,
+    baseSalon,
+    currentPriceLabel,
+    currentPrice,
+    currentSalon,
+    priceInputLabel,
+    salonInputLabel,
+    currentReason,
+    minPrice = 0,
+    extraRowHtml = '',
+    onCancel = null,
+    onSave,
+  }) {
+    const cleanMin = Math.max(0, Number(minPrice || 0));
+    openModal({
+      title,
+      bodyHtml: `
+        <div class="confirm-card">
+          <div class="confirm-row">
+            <span>${escapeHtml(basePriceLabel || 'Precio base')}</span>
+            <strong class="tabular">${formatMoney(basePrice)} (Salón: ${formatMoney(baseSalon)})</strong>
+          </div>
+          <div class="confirm-row">
+            <span>${escapeHtml(currentPriceLabel || 'Precio actual')}</span>
+            <strong class="tabular">${formatMoney(currentPrice)} (Salón: ${formatMoney(currentSalon)})</strong>
+          </div>
+          ${extraRowHtml}
         </div>
+        <div class="ticket-meta-grid">
+          <div class="form-group">
+            <label class="form-label" for="modal-edit-price-val">${escapeHtml(priceInputLabel || 'Nuevo precio de venta ($)')}</label>
+            <input type="number" class="form-control tabular" id="modal-edit-price-val" min="${cleanMin.toFixed(2)}" step="0.01" value="${Number(currentPrice || 0).toFixed(2)}" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="modal-edit-salon-val">${escapeHtml(salonInputLabel || '¿Cuánto se quedará en el salón? ($)')}</label>
+            <input type="number" class="form-control tabular" id="modal-edit-salon-val" min="0" step="0.01" value="${Number(currentSalon || 0).toFixed(2)}" />
+          </div>
+        </div>
+        <span class="field-hint" style="display:block; margin:-6px 0 10px;">El monto del salón no puede ser mayor al nuevo precio de venta y es el que se registrará en caja y Resumen del Día.</span>
         <div class="form-group">
           <label class="form-label" for="modal-edit-price-reason">Confirmación / Motivo de modificación</label>
-          <textarea class="form-control" id="modal-edit-price-reason" rows="2" placeholder="Indica el motivo del descuento o ajuste de precio...">${escapeHtml(item.discountReason || '')}</textarea>
+          <textarea class="form-control" id="modal-edit-price-reason" rows="2" placeholder="Indica el motivo del descuento o ajuste de precio...">${escapeHtml(currentReason || '')}</textarea>
           <span class="field-hint">Este motivo es de control interno y no se mostrará en el ticket del cliente.</span>
         </div>
       `,
       buttons: [
-        { label: 'Cancelar', className: 'btn btn-secondary' },
+        {
+          label: 'Cancelar',
+          className: 'btn btn-secondary',
+          closeOnClick: !onCancel,
+          onClick: onCancel || undefined,
+        },
         {
           label: 'Confirmar Cambio',
           className: 'btn btn-primary',
           closeOnClick: false,
           onClick: () => {
             const valInput = document.getElementById('modal-edit-price-val');
+            const salonInput = document.getElementById('modal-edit-salon-val');
             const reasonInput = document.getElementById('modal-edit-price-reason');
-            const newPrice = Number(valInput.value);
+            const newPrice = Math.round(Number(valInput.value) * 100) / 100;
+            const newSalon = Math.round(Number(salonInput.value) * 100) / 100;
             const reason = reasonInput.value.trim();
 
-            if (!Number.isFinite(newPrice) || newPrice < 0) {
-              showToast('Ingresa un precio válido mayor o igual a 0.', 'error');
+            if (!Number.isFinite(newPrice) || newPrice < cleanMin - 0.001) {
+              showToast(
+                cleanMin > 0
+                  ? `El precio no puede ser menor a ${formatMoney(cleanMin)}.`
+                  : 'Ingresa un precio de venta válido mayor o igual a 0.',
+                'error'
+              );
               valInput.focus();
               return;
             }
+            if (!Number.isFinite(newSalon) || newSalon < 0) {
+              showToast('Ingresa un monto para el salón válido mayor o igual a 0.', 'error');
+              salonInput.focus();
+              return;
+            }
+            if (newSalon > newPrice + 0.001) {
+              showToast('El monto que se queda en el salón no puede ser mayor al precio de venta.', 'error');
+              salonInput.focus();
+              return;
+            }
 
-            if (newPrice !== basePrice && !reason) {
+            const changed = Math.abs(newPrice - basePrice) >= 0.01 || Math.abs(newSalon - baseSalon) >= 0.01;
+            if (changed && !reason) {
               showToast('Debes escribir el motivo de la modificación de precio.', 'error');
               reasonInput.focus();
               return;
             }
 
-            item.originalSalePrice = basePrice;
-            item.salePrice = newPrice;
-            item.priceModified = newPrice !== basePrice;
-            item.discountReason = item.priceModified ? reason : '';
-
-            closeModal();
-            renderTicket();
-            showToast(
-              item.priceModified
-                ? `Precio actualizado a ${formatMoney(newPrice)} c/u.`
-                : 'Precio restablecido al costo original.',
-              'success'
-            );
+            onSave({ newPrice, newSalon, reason, changed });
           },
         },
       ],
@@ -716,6 +992,53 @@
         input.select();
       }
     }, 40);
+  }
+
+  function openEditTicketPriceForm(serviceId) {
+    const item = state.cart.find((c) => c.serviceId === serviceId);
+    if (!item) return;
+
+    const basePrice = Number.isFinite(item.originalSalePrice) ? item.originalSalePrice : item.salePrice;
+    const baseSalon = Number.isFinite(item.originalSalonPrice) ? item.originalSalonPrice : item.salonPrice;
+
+    openSaleAndSalonPriceEditorModal({
+      title: `Modificar Precio · ${item.name}`,
+      basePriceLabel: 'Precio de catálogo c/u',
+      basePrice,
+      baseSalon,
+      currentPriceLabel: `Precio actual (×${item.qty})`,
+      currentPrice: item.salePrice,
+      currentSalon: item.salonPrice,
+      priceInputLabel: 'Nuevo precio de venta c/u ($)',
+      salonInputLabel: '¿Cuánto se quedará en el salón c/u? ($)',
+      currentReason: item.discountReason || '',
+      onSave: ({ newPrice, newSalon, reason, changed }) => {
+        item.originalSalePrice = basePrice;
+        item.originalSalonPrice = baseSalon;
+        item.salePrice = newPrice;
+        item.salonPrice = newSalon;
+        item.priceModified = changed;
+        item.discountReason = changed ? reason : '';
+
+        closeModal();
+        renderTicket();
+        showToast(
+          changed
+            ? `Precio actualizado: Venta ${formatMoney(newPrice)} · Salón ${formatMoney(newSalon)} c/u.`
+            : 'Precio restablecido al costo original.',
+          'success'
+        );
+      },
+    });
+  }
+
+  function openEditTicketPriceModal(serviceId) {
+    const item = state.cart.find((c) => c.serviceId === serviceId);
+    if (!item) return;
+    authorizePriceModification({
+      targetLabel: `Ticket Actual · ${item.name}`,
+      onAuthorized: () => openEditTicketPriceForm(serviceId),
+    });
   }
 
   function updateCartQty(serviceId, delta) {
@@ -1972,11 +2295,11 @@
     const uniqueSlots = new Set(sorted.map((i) => `${i.date} ${i.time}`));
 
     const linksHtml = [
-      `<a class="btn btn-secondary btn-sm" href="${escapeHtml(buildGoogleCalendarUrl(apartado))}" target="_blank" rel="noopener">📅 Abrir evento en Google Calendar (3 invitados)</a>`,
+      `<a class="btn btn-secondary btn-sm" href="${escapeHtml(buildInternalCalendarUrl(apartado))}">📅 Ver o Reagendar en Agenda Total Beauty</a>`,
       ...(uniqueSlots.size > 1
         ? sorted.map(
             (item) =>
-              `<a class="btn btn-secondary btn-sm" href="${escapeHtml(buildGoogleCalendarUrl(apartado, item))}" target="_blank" rel="noopener">📅 ${escapeHtml(item.name)} (${escapeHtml(item.date)} ${escapeHtml(item.time)})</a>`
+              `<a class="btn btn-secondary btn-sm" href="${escapeHtml(buildInternalCalendarUrl(apartado, item))}">📅 ${escapeHtml(item.name)} (${escapeHtml(item.date)} ${escapeHtml(item.time)})</a>`
           )
         : []),
     ].join('');
@@ -1992,6 +2315,73 @@
 
   function closeReceiptModal() {
     document.getElementById('receipt-modal').classList.remove('open');
+  }
+
+  function updateGiftCardStatusBox(codeInputId, statusElId, requiredAmount) {
+    const input = document.getElementById(codeInputId);
+    const statusEl = document.getElementById(statusElId);
+    if (!input || !statusEl) return;
+
+    const clean = String(input.value || '').replace(/\D/g, '');
+    if (!clean) {
+      statusEl.style.color = 'var(--text-secondary)';
+      statusEl.textContent = 'Ingresa los 12 dígitos de la tarjeta para validar su saldo.';
+      return;
+    }
+    if (clean.length < 12) {
+      statusEl.style.color = 'var(--text-secondary)';
+      statusEl.textContent = `Faltan ${12 - clean.length} dígito(s) (${clean.length}/12).`;
+      return;
+    }
+
+    const GC = window.TBGiftCards;
+    const card = GC && typeof GC.findByCode === 'function' ? GC.findByCode(clean) : null;
+    if (!card) {
+      statusEl.style.color = 'var(--danger, #b91c1c)';
+      statusEl.textContent = 'No existe ninguna Tarjeta Digital con ese código de 12 dígitos.';
+      return;
+    }
+
+    const bal = Number(card.balance || 0);
+    const req = Number(requiredAmount || 0);
+    const holder = card.recipientName || card.buyerName || 'Clienta Total Beauty';
+    if (bal <= 0) {
+      statusEl.style.color = 'var(--danger, #b91c1c)';
+      statusEl.textContent = `Tarjeta de ${holder} sin saldo disponible ($0.00).`;
+      return;
+    }
+    if (req > 0 && bal < req - 0.001) {
+      statusEl.style.color = 'var(--danger, #b91c1c)';
+      statusEl.textContent = `Saldo insuficiente (${formatMoney(bal)}) para cubrir ${formatMoney(req)}. Titular: ${holder}.`;
+      return;
+    }
+
+    statusEl.style.color = '#15803d';
+    statusEl.textContent = `✓ Saldo disponible: ${formatMoney(bal)} · Titular: ${holder}.`;
+  }
+
+  function syncTicketGiftCardBox() {
+    const payEl = document.getElementById('sale-payment');
+    const boxEl = document.getElementById('sale-giftcard-box');
+    if (!payEl || !boxEl) return;
+    const isGc = payEl.value === 'Tarjeta Digital de Regalo';
+    boxEl.style.display = isGc ? 'block' : 'none';
+    if (isGc) {
+      const { totalSale } = getTicketTotals();
+      updateGiftCardStatusBox('sale-giftcard-code', 'sale-giftcard-status', totalSale);
+    }
+  }
+
+  function syncApartadoGiftCardBox() {
+    const methodEl = document.getElementById('apt-deposit-method');
+    const boxEl = document.getElementById('apt-giftcard-box');
+    if (!methodEl || !boxEl) return;
+    const isGc = methodEl.value === 'Tarjeta Digital de Regalo';
+    boxEl.style.display = isGc ? 'block' : 'none';
+    if (isGc) {
+      const dep = Number((document.getElementById('apt-deposit-input') && document.getElementById('apt-deposit-input').value) || 0);
+      updateGiftCardStatusBox('apt-giftcard-code', 'apt-giftcard-status', dep);
+    }
   }
 
   async function completeSale() {
@@ -2052,6 +2442,31 @@
     const dateKey = getLocalDateKey(now);
     const { subtotalSale, couponDiscount, totalSale } = getTicketTotals();
     const totalSalon = state.cart.reduce((sum, item) => sum + item.salonPrice * item.qty, 0);
+    const chosenPaymentMethod = paymentSelect.value || 'Efectivo';
+
+    let giftCardRedeemRes = null;
+    if (chosenPaymentMethod === 'Tarjeta Digital de Regalo') {
+      const gcInput = document.getElementById('sale-giftcard-code');
+      const gcCodeRaw = gcInput ? gcInput.value : '';
+      const GC = window.TBGiftCards;
+      if (!GC || typeof GC.redeem !== 'function') {
+        showToast('Módulo de Tarjetas Digitales no disponible.', 'error');
+        return;
+      }
+      giftCardRedeemRes = GC.redeem({
+        code: gcCodeRaw,
+        amount: totalSale,
+        reference: `Servicio Ticket ${formatFolio(state.nextFolio)} · ${clientName}`,
+        userObj: activeUser,
+      });
+      if (!giftCardRedeemRes.ok) {
+        showToast(giftCardRedeemRes.error || 'No se pudo aplicar la Tarjeta Digital.', 'error', 4500);
+        setTicketStep(2);
+        syncTicketGiftCardBox();
+        if (gcInput) gcInput.focus();
+        return;
+      }
+    }
 
     // Count total visits by this phone number (including current sale)
     const visitNumber = getVisitsCountForPhone(rawWhatsapp) + 1;
@@ -2102,7 +2517,9 @@
       dateKey,
       client: clientName,
       whatsapp: rawWhatsapp,
-      paymentMethod: paymentSelect.value || 'Efectivo',
+      paymentMethod: chosenPaymentMethod,
+      giftCardCode: giftCardRedeemRes ? giftCardRedeemRes.card.code : null,
+      giftCardBalanceAfter: giftCardRedeemRes ? giftCardRedeemRes.balanceAfter : null,
       items: state.cart.map((item) => ({ ...item })),
       subtotalBeforeCoupon: subtotalSale,
       couponDiscountAmount: redeemedCouponCode ? couponDiscount : 0,
@@ -2161,6 +2578,9 @@
     clientInput.value = '';
     whatsappInput.value = '';
     document.getElementById('coupon-code-input').value = '';
+    const saleGcInput = document.getElementById('sale-giftcard-code');
+    if (saleGcInput) saleGcInput.value = '';
+    syncTicketGiftCardBox();
     const retoqueDateEl = document.getElementById('sale-retoque-date');
     if (retoqueDateEl) retoqueDateEl.value = '';
     renderCouponFeedback(null, '');
@@ -2201,71 +2621,21 @@
   }
 
   // =========================================================================
-  // TAB 2: APARTADOS Y CITAS (Google Calendar + Abonos + Venta del Día)
+  // TAB 2: APARTADOS Y CITAS (Agenda Total Beauty + Abonos + Venta del Día)
   // =========================================================================
 
   function formatApartadoFolio(folio) {
     return `APT-${String(folio).padStart(4, '0')}`;
   }
 
-  function toCompactGcalDateTime(dateStr, timeStr) {
-    const cleanDate = String(dateStr || '').replace(/-/g, '');
-    const [hh = '10', mm = '00'] = String(timeStr || '10:00').split(':');
-    return `${cleanDate}T${hh.padStart(2, '0')}${mm.padStart(2, '0')}00`;
-  }
-
-  function addMinutesToDateTime(dateStr, timeStr, minutesToAdd) {
-    const base = parseLocalDate(dateStr);
-    const [hh = 10, mm = 0] = String(timeStr || '10:00').split(':').map(Number);
-    base.setHours(hh || 0, (mm || 0) + minutesToAdd, 0, 0);
-    const y = base.getFullYear();
-    const m = String(base.getMonth() + 1).padStart(2, '0');
-    const d = String(base.getDate()).padStart(2, '0');
-    const outH = String(base.getHours()).padStart(2, '0');
-    const outM = String(base.getMinutes()).padStart(2, '0');
-    return `${y}${m}${d}T${outH}${outM}00`;
-  }
-
-  function buildGoogleCalendarUrl(apartado, specificItem = null) {
-    const sorted = [...apartado.items].sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
+  function buildInternalCalendarUrl(apartado, specificItem = null) {
+    const sorted = [...(apartado.items || [])].sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
     const first = specificItem || sorted[0];
-    const lastSameDay = sorted.filter((i) => i.date === first.date).slice(-1)[0] || first;
-
-    const startCompact = toCompactGcalDateTime(first.date, first.time);
-    const endCompact = specificItem
-      ? addMinutesToDateTime(first.date, first.time, 60)
-      : addMinutesToDateTime(lastSameDay.date, lastSameDay.time, 60);
-
-    const servicesLines = sorted
-      .map((i) => `• ${i.name} (${i.stationName}) — Día: ${i.date} · Hora: ${i.time} — ${formatMoney(i.salePrice)}`)
-      .join('\n');
-
-    const title = specificItem
-      ? `Cita Total Beauty: ${apartado.client} · ${specificItem.name}`
-      : `Cita Total Beauty: ${apartado.client} (${formatApartadoFolio(apartado.folio)})`;
-
-    const details = [
-      `Clienta: ${apartado.client}`,
-      `Teléfono / WhatsApp: ${apartado.phone}`,
-      `Folio: ${formatApartadoFolio(apartado.folio)}`,
-      '',
-      'Servicios agendados:',
-      servicesLines,
-      '',
-      `Total servicios: ${formatMoney(apartado.totalSale)}`,
-      `Anticipo: ${formatMoney(apartado.deposit)}`,
-      `Resta por pagar el día de la cita: ${formatMoney(apartado.remaining)}`,
-    ].join('\n');
-
-    const params = new URLSearchParams({
-      action: 'TEMPLATE',
-      text: title,
-      dates: `${startCompact}/${endCompact}`,
-      ctz: 'America/Mexico_City',
-      details,
-    });
-    APARTADO_GUESTS.forEach((email) => params.append('add', email));
-    return `https://calendar.google.com/calendar/render?${params.toString()}`;
+    const params = new URLSearchParams();
+    if (first && first.date) params.set('date', first.date);
+    if (apartado && apartado.folio != null) params.set('folio', String(apartado.folio));
+    const q = params.toString();
+    return q ? `calendario.html?${q}` : 'calendario.html';
   }
 
   function buildApartadoWhatsappUrl(apartado) {
@@ -2588,14 +2958,66 @@
       name: service.name,
       stationId: service.stationId,
       stationName: getStationName(service.stationId),
+      originalSalePrice: Number(service.salePrice),
+      originalSalonPrice: Number(service.salonPrice),
       salePrice: Number(service.salePrice),
       salonPrice: Number(service.salonPrice),
+      priceModified: false,
+      discountReason: '',
       date: dateVal,
       time: timeVal,
     });
 
     renderApartadoDraftList();
     updateApartadoDraftTotals();
+  }
+
+  function openApartadoDraftPriceForm(uid) {
+    const item = state.apartadoDraftItems.find((i) => i.uid === uid);
+    if (!item) return;
+
+    const basePrice = Number.isFinite(item.originalSalePrice) ? item.originalSalePrice : item.salePrice;
+    const baseSalon = Number.isFinite(item.originalSalonPrice) ? item.originalSalonPrice : item.salonPrice;
+
+    openSaleAndSalonPriceEditorModal({
+      title: `Modificar Precio Apartado · ${item.name}`,
+      basePriceLabel: 'Precio de catálogo',
+      basePrice,
+      baseSalon,
+      currentPriceLabel: 'Precio actual en apartado',
+      currentPrice: item.salePrice,
+      currentSalon: item.salonPrice,
+      priceInputLabel: 'Nuevo precio de venta ($)',
+      salonInputLabel: '¿Cuánto se quedará en el salón? ($)',
+      currentReason: item.discountReason || '',
+      onSave: ({ newPrice, newSalon, reason, changed }) => {
+        item.originalSalePrice = basePrice;
+        item.originalSalonPrice = baseSalon;
+        item.salePrice = newPrice;
+        item.salonPrice = newSalon;
+        item.priceModified = changed;
+        item.discountReason = changed ? reason : '';
+
+        closeModal();
+        renderApartadoDraftList();
+        updateApartadoDraftTotals();
+        showToast(
+          changed
+            ? `Apartado actualizado: Venta ${formatMoney(newPrice)} · Salón ${formatMoney(newSalon)}.`
+            : 'Precio restablecido al costo original.',
+          'success'
+        );
+      },
+    });
+  }
+
+  function openEditApartadoDraftPriceModal(uid) {
+    const item = state.apartadoDraftItems.find((i) => i.uid === uid);
+    if (!item) return;
+    authorizePriceModification({
+      targetLabel: `Apartado · ${item.name}`,
+      onAuthorized: () => openApartadoDraftPriceForm(uid),
+    });
   }
 
   function renderApartadoDraftList() {
@@ -2617,9 +3039,10 @@
               <div>
                 <strong>${escapeHtml(item.name)}</strong>
                 <span class="badge badge-station" style="margin-left:6px;">${escapeHtml(item.stationName)}</span>
+                ${item.priceModified ? '<span style="margin-left:6px; font-size:11px; color:var(--warning); font-weight:700;">Ajustado</span>' : ''}
               </div>
               <div style="display:flex; align-items:center; gap:8px;">
-                <strong class="tabular">${formatMoney(item.salePrice)}</strong>
+                <button type="button" class="ticket-price-btn tabular ${item.priceModified ? 'modified' : ''}" data-edit-apt-draft-price="${escapeHtml(item.uid)}" title="Toca para modificar precio">${formatMoney(item.salePrice)}</button>
                 <button type="button" class="btn-danger-ghost" data-remove-apt-draft="${escapeHtml(item.uid)}" style="padding:2px 6px;">×</button>
               </div>
             </div>
@@ -2693,6 +3116,28 @@
     const dateKey = getLocalDateKey(now);
     const method = methodSelect.value || 'Efectivo';
 
+    let aptGcRedeemRes = null;
+    if (method === 'Tarjeta Digital de Regalo') {
+      const gcInput = document.getElementById('apt-giftcard-code');
+      const GC = window.TBGiftCards;
+      if (!GC || typeof GC.redeem !== 'function') {
+        showToast('Módulo de Tarjetas Digitales no disponible.', 'error');
+        return;
+      }
+      aptGcRedeemRes = GC.redeem({
+        code: gcInput ? gcInput.value : '',
+        amount: depositVal,
+        reference: `Anticipo Apartado ${formatApartadoFolio(state.nextApartadoFolio)} · ${clientName}`,
+        userObj: activeUser,
+      });
+      if (!aptGcRedeemRes.ok) {
+        showToast(aptGcRedeemRes.error || 'No se pudo aplicar la Tarjeta Digital al anticipo.', 'error', 4500);
+        syncApartadoGiftCardBox();
+        if (gcInput) gcInput.focus();
+        return;
+      }
+    }
+
     const newApartado = {
       id: generateId('apt'),
       folio: state.nextApartadoFolio,
@@ -2706,7 +3151,15 @@
       deposit: depositVal,
       paidTotal: depositVal,
       remaining: Math.max(0, totalSale - depositVal),
-      payments: depositVal > 0 ? [{ amount: depositVal, method, dateKey, timestamp: now.toISOString() }] : [],
+      payments: depositVal > 0
+        ? [{
+            amount: depositVal,
+            method,
+            dateKey,
+            timestamp: now.toISOString(),
+            giftCardCode: aptGcRedeemRes ? aptGcRedeemRes.card.code : null,
+          }]
+        : [],
       arrived: false,
       status: 'scheduled', // 'scheduled' | 'arrived' | 'completed'
       saleFolio: null,
@@ -2719,6 +3172,9 @@
     clientInput.value = '';
     phoneInput.value = '';
     depositInput.value = '';
+    const aptGcInput = document.getElementById('apt-giftcard-code');
+    if (aptGcInput) aptGcInput.value = '';
+    syncApartadoGiftCardBox();
     saveState();
     if (window.TBPageState) window.TBPageState.saveAllInputs();
 
@@ -2745,11 +3201,10 @@
       statusEl.textContent = 'Vista previa lista. Usa los botones debajo para copiar o descargar.';
     }
 
-    // Open WhatsApp & Google Calendar
+    // Open WhatsApp (la cita ya quedó sincronizada automáticamente en calendario.html)
     const waWin = window.open(buildApartadoWhatsappUrl(newApartado), '_blank', 'noopener');
-    const calWin = window.open(buildGoogleCalendarUrl(newApartado), '_blank', 'noopener');
-    if (!waWin || !calWin) {
-      showToast('Si el navegador bloqueó una pestaña, usa los botones "Abrir WhatsApp" y "Google Calendar" en el ticket.', 'info');
+    if (!waWin) {
+      showToast('Si el navegador bloqueó la pestaña de WhatsApp, usa el botón "Abrir WhatsApp" en el ticket.', 'info');
     }
   }
 
@@ -2780,7 +3235,7 @@
       container.innerHTML = `
         <div class="empty-state" style="margin: 18px;">
           <h3>Sin apartados registrados</h3>
-          <p>Crea un apartado a la izquierda con los servicios, día, hora y anticipo para agendar en Google Calendar.</p>
+          <p>Crea un apartado a la izquierda con los servicios, día, hora y anticipo para agendarlo en el Calendario Total Beauty.</p>
         </div>
       `;
       return;
@@ -2832,14 +3287,15 @@
                   <td>${statusBadge}</td>
                   <td class="text-right">
                     ${
-                      apt.status !== 'completed'
-                        ? `<button type="button" class="btn-edit-ghost" data-manage-apt="${escapeHtml(apt.id)}">Asistencia / Liquidar</button>`
+                      canEditRegisteredApartados() && apt.status !== 'completed'
+                        ? `<button type="button" class="btn-edit-ghost" data-edit-apt="${escapeHtml(apt.id)}">Editar</button>
+                           <button type="button" class="btn-edit-ghost" data-manage-apt="${escapeHtml(apt.id)}">Asistencia / Liquidar</button>`
                         : ''
                     }
                     <button type="button" class="btn-edit-ghost" data-ticket-apt="${escapeHtml(apt.id)}">Ticket</button>
-                    <a class="btn-edit-ghost" href="${escapeHtml(buildGoogleCalendarUrl(apt))}" target="_blank" rel="noopener" style="text-decoration:none;">Calendar</a>
+                    <a class="btn-edit-ghost" href="${escapeHtml(buildInternalCalendarUrl(apt))}" style="text-decoration:none;">Agenda</a>
                     ${
-                      apt.status !== 'completed'
+                      canEditRegisteredApartados() && apt.status !== 'completed'
                         ? `<button type="button" class="btn-danger-ghost" data-delete-apt="${escapeHtml(apt.id)}">Eliminar</button>`
                         : ''
                     }
@@ -2853,7 +3309,198 @@
     `;
   }
 
+  function canEditRegisteredApartados() {
+    return isPrivilegedPriceRole();
+  }
+
+  function openEditRegisteredApartadoModal(apartadoId) {
+    if (!canEditRegisteredApartados()) {
+      showToast('Solo Administrador o Gerente puede editar Citas y Apartados Registrados.', 'error');
+      return;
+    }
+    const apt = state.apartados.find((a) => a.id === apartadoId);
+    if (!apt || apt.status === 'completed') return;
+
+    const minAllowed = Math.max(0, Number(apt.paidTotal || 0));
+    const currentSalon = Number(apt.totalSalon != null ? apt.totalSalon : apt.totalSale || 0);
+    const itemsHtml = (apt.items || [])
+      .map(
+        (item, idx) => `
+          <div class="confirm-card" style="padding:10px 12px; margin-bottom:8px;">
+            <div style="font-weight:700; margin-bottom:6px;">${escapeHtml(item.name || 'Servicio')} <span class="badge badge-station" style="margin-left:6px;">${escapeHtml(item.stationName || '')}</span></div>
+            <div class="ticket-meta-grid">
+              <div class="form-group" style="margin-bottom:0;">
+                <label class="form-label" for="edit-apt-item-date-${idx}">Día</label>
+                <input type="date" class="form-control tabular" id="edit-apt-item-date-${idx}" value="${escapeHtml(item.date || '')}" />
+              </div>
+              <div class="form-group" style="margin-bottom:0;">
+                <label class="form-label" for="edit-apt-item-time-${idx}">Hora</label>
+                <input type="time" class="form-control tabular" id="edit-apt-item-time-${idx}" value="${escapeHtml(item.time || '')}" />
+              </div>
+            </div>
+          </div>
+        `
+      )
+      .join('');
+
+    openModal({
+      title: `Editar Apartado ${formatApartadoFolio(apt.folio)}`,
+      bodyHtml: `
+        <div class="ticket-meta-grid">
+          <div class="form-group">
+            <label class="form-label" for="edit-apt-client">Nombre de la clienta</label>
+            <input type="text" class="form-control" id="edit-apt-client" value="${escapeHtml(apt.client || '')}" autocomplete="off" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="edit-apt-phone">WhatsApp / Teléfono</label>
+            <input type="text" class="form-control tabular" id="edit-apt-phone" value="${escapeHtml(apt.phone || '')}" autocomplete="off" />
+          </div>
+        </div>
+        <div class="ticket-meta-grid">
+          <div class="form-group">
+            <label class="form-label" for="edit-apt-total-sale">Total del apartado ($)</label>
+            <input type="number" class="form-control tabular" id="edit-apt-total-sale" min="${minAllowed.toFixed(2)}" step="0.01" value="${Number(apt.totalSale || 0).toFixed(2)}" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="edit-apt-total-salon">Monto para el salón ($)</label>
+            <input type="number" class="form-control tabular" id="edit-apt-total-salon" min="0" step="0.01" value="${currentSalon.toFixed(2)}" />
+          </div>
+        </div>
+        <span class="field-hint" style="display:block; margin:-6px 0 10px;">Abonado hasta ahora: ${formatMoney(minAllowed)}. El total no puede ser menor a lo ya abonado.</span>
+        <div class="form-group" style="margin-bottom:8px;">
+          <label class="form-label">Servicios y Horarios de la Cita</label>
+          ${itemsHtml}
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label" for="edit-apt-reason">Motivo de edición</label>
+          <input type="text" class="form-control" id="edit-apt-reason" value="${escapeHtml(apt.discountReason || '')}" placeholder="Opcional si no cambió el precio" autocomplete="off" />
+        </div>
+      `,
+      buttons: [
+        { label: 'Cancelar', className: 'btn btn-secondary' },
+        {
+          label: 'Guardar Edición',
+          className: 'btn btn-primary',
+          closeOnClick: false,
+          onClick: () => {
+            const clientVal = document.getElementById('edit-apt-client').value.trim();
+            const phoneVal = document.getElementById('edit-apt-phone').value.trim();
+            const normalizedWa = normalizeWhatsappNumber(phoneVal);
+            const newTotal = Math.round(Number(document.getElementById('edit-apt-total-sale').value) * 100) / 100;
+            const newSalon = Math.round(Number(document.getElementById('edit-apt-total-salon').value) * 100) / 100;
+            const reasonVal = document.getElementById('edit-apt-reason').value.trim();
+
+            if (!clientVal) {
+              showToast('El nombre de la clienta es obligatorio.', 'error');
+              return;
+            }
+            if (!normalizedWa) {
+              showToast('Ingresa un teléfono válido de al menos 10 dígitos.', 'error');
+              return;
+            }
+            if (!Number.isFinite(newTotal) || newTotal < minAllowed - 0.001) {
+              showToast(`El total no puede ser menor a lo ya abonado (${formatMoney(minAllowed)}).`, 'error');
+              return;
+            }
+            if (!Number.isFinite(newSalon) || newSalon < 0 || newSalon > newTotal + 0.001) {
+              showToast('El monto para el salón debe estar entre $0.00 y el total del apartado.', 'error');
+              return;
+            }
+
+            const updatedItems = [];
+            for (let idx = 0; idx < (apt.items || []).length; idx += 1) {
+              const dVal = document.getElementById(`edit-apt-item-date-${idx}`).value;
+              const tVal = document.getElementById(`edit-apt-item-time-${idx}`).value;
+              if (!dVal || !tVal) {
+                showToast('Todos los servicios deben tener día y hora.', 'error');
+                return;
+              }
+              updatedItems.push({ ...apt.items[idx], date: dVal, time: tVal });
+            }
+
+            const baseSale = Number.isFinite(apt.originalTotalSale) ? apt.originalTotalSale : Number(apt.totalSale || 0);
+            const baseSalon = Number.isFinite(apt.originalTotalSalon) ? apt.originalTotalSalon : currentSalon;
+            const priceChanged = Math.abs(newTotal - baseSale) >= 0.01 || Math.abs(newSalon - baseSalon) >= 0.01;
+            if (priceChanged && !reasonVal) {
+              showToast('Indica el motivo de edición al modificar el precio.', 'error');
+              document.getElementById('edit-apt-reason').focus();
+              return;
+            }
+
+            apt.client = clientVal;
+            apt.phone = phoneVal;
+            apt.items = updatedItems;
+            apt.originalTotalSale = baseSale;
+            apt.originalTotalSalon = baseSalon;
+            apt.totalSale = newTotal;
+            apt.totalSalon = newSalon;
+            apt.remaining = Math.max(0, Math.round((newTotal - minAllowed) * 100) / 100);
+            apt.priceModified = priceChanged;
+            if (priceChanged) apt.discountReason = reasonVal;
+
+            saveState();
+            closeModal();
+            renderAll();
+            showToast(`Apartado ${formatApartadoFolio(apt.folio)} actualizado.`, 'success');
+          },
+        },
+      ],
+    });
+  }
+
+  function openSavedApartadoPriceForm(apartadoId) {
+    if (!canEditRegisteredApartados()) {
+      showToast('Solo Administrador o Gerente puede editar Citas y Apartados Registrados.', 'error');
+      return;
+    }
+    const apt = state.apartados.find((a) => a.id === apartadoId);
+    if (!apt || apt.status === 'completed') return;
+
+    const baseTotal = Number.isFinite(apt.originalTotalSale) ? apt.originalTotalSale : Number(apt.totalSale || 0);
+    const baseSalon = Number.isFinite(apt.originalTotalSalon) ? apt.originalTotalSalon : Number(apt.totalSalon != null ? apt.totalSalon : baseTotal);
+    const minAllowed = Math.max(0, Number(apt.paidTotal || 0));
+
+    openSaleAndSalonPriceEditorModal({
+      title: `Modificar Precio · ${formatApartadoFolio(apt.folio)}`,
+      basePriceLabel: 'Precio base del apartado',
+      basePrice: baseTotal,
+      baseSalon,
+      currentPriceLabel: 'Total actual',
+      currentPrice: Number(apt.totalSale || 0),
+      currentSalon: Number(apt.totalSalon != null ? apt.totalSalon : apt.totalSale || 0),
+      priceInputLabel: 'Nuevo total del apartado ($)',
+      salonInputLabel: '¿Cuánto se quedará en el salón? ($)',
+      currentReason: apt.discountReason || '',
+      minPrice: minAllowed,
+      extraRowHtml: `
+        <div class="confirm-row">
+          <span>Abonado hasta ahora</span>
+          <strong class="tabular" style="color:var(--success);">${formatMoney(minAllowed)}</strong>
+        </div>
+      `,
+      onCancel: () => openApartadoManageModal(apt.id),
+      onSave: ({ newPrice, newSalon, reason, changed }) => {
+        apt.originalTotalSale = baseTotal;
+        apt.originalTotalSalon = baseSalon;
+        apt.totalSale = newPrice;
+        apt.totalSalon = newSalon;
+        apt.remaining = Math.max(0, Math.round((newPrice - minAllowed) * 100) / 100);
+        apt.priceModified = changed;
+        apt.discountReason = changed ? reason : '';
+
+        saveState();
+        renderAll();
+        showToast(`Apartado actualizado: Venta ${formatMoney(apt.totalSale)} · Salón ${formatMoney(apt.totalSalon)}.`, 'success');
+        openApartadoManageModal(apt.id);
+      },
+    });
+  }
+
   function openApartadoManageModal(apartadoId) {
+    if (!canEditRegisteredApartados()) {
+      showToast('Solo Administrador o Gerente puede editar o liquidar Citas y Apartados Registrados.', 'error');
+      return;
+    }
     const apt = state.apartados.find((a) => a.id === apartadoId);
     if (!apt || apt.status === 'completed') return;
 
@@ -2872,8 +3519,8 @@
       bodyHtml: `
         <div class="confirm-card">
           <div class="confirm-row">
-            <span>Total de servicios</span>
-            <strong class="tabular">${formatMoney(apt.totalSale)}</strong>
+            <span>Total de servicios ${apt.priceModified ? '<span style="color:var(--warning); font-weight:700;">(Ajustado)</span>' : ''}</span>
+            <button type="button" class="ticket-price-btn tabular ${apt.priceModified ? 'modified' : ''}" id="btn-modal-apt-edit-price" title="Toca para modificar precio del apartado">${formatMoney(apt.totalSale)}</button>
           </div>
           <div class="confirm-row">
             <span>Abonado hasta ahora</span>
@@ -2903,8 +3550,15 @@
               <option value="Tarjeta">Tarjeta</option>
               <option value="Transferencia">Transferencia</option>
               <option value="Aplazo">Aplazo</option>
+              <option value="Tarjeta Digital de Regalo">Tarjeta Digital de Regalo</option>
             </select>
           </div>
+        </div>
+
+        <div id="modal-apt-giftcard-box" style="display:none; padding:12px; border-radius:12px; border:1px solid rgba(184,134,75,0.42); background:rgba(244,211,139,0.1); margin-bottom:12px;">
+          <label class="form-label" for="modal-apt-giftcard-code" style="margin-bottom:6px;">Código Tarjeta Digital de Regalo (12 dígitos)</label>
+          <input type="text" class="form-control tabular" id="modal-apt-giftcard-code" placeholder="Ej. 4829 1048 5732" maxlength="16" autocomplete="off" style="letter-spacing:0.08em; font-weight:700;" />
+          <div id="modal-apt-giftcard-status" style="margin-top:6px; font-size:12px; font-weight:600; color:var(--text-secondary);">Ingresa los 12 dígitos de la tarjeta para validar su saldo.</div>
         </div>
 
         <label style="display:flex; align-items:center; gap:8px; font-weight:600; cursor:pointer; padding:10px; border-radius:8px; background:var(--success-soft); color:var(--success);">
@@ -2929,6 +3583,28 @@
               return;
             }
 
+            let modalGcRedeem = null;
+            if (payAmount > 0 && payMethod === 'Tarjeta Digital de Regalo') {
+              const gcInput = document.getElementById('modal-apt-giftcard-code');
+              const GC = window.TBGiftCards;
+              if (!GC || typeof GC.redeem !== 'function') {
+                showToast('Módulo de Tarjetas Digitales no disponible.', 'error');
+                return;
+              }
+              modalGcRedeem = GC.redeem({
+                code: gcInput ? gcInput.value : '',
+                amount: payAmount,
+                reference: `Abono/Liquidación ${formatApartadoFolio(apt.folio)} · ${apt.client}`,
+                userObj: activeUser,
+              });
+              if (!modalGcRedeem.ok) {
+                showToast(modalGcRedeem.error || 'No se pudo aplicar la Tarjeta Digital.', 'error', 4500);
+                updateGiftCardStatusBox('modal-apt-giftcard-code', 'modal-apt-giftcard-status', payAmount);
+                if (gcInput) gcInput.focus();
+                return;
+              }
+            }
+
             const now = new Date();
             const dateKey = getLocalDateKey(now);
 
@@ -2938,6 +3614,7 @@
                 method: payMethod,
                 dateKey,
                 timestamp: now.toISOString(),
+                giftCardCode: modalGcRedeem ? modalGcRedeem.card.code : null,
               });
               apt.paidTotal += payAmount;
               apt.remaining = Math.max(0, apt.totalSale - apt.paidTotal);
@@ -3018,9 +3695,39 @@
         },
       ],
     });
+
+    const aptPriceBtn = document.getElementById('btn-modal-apt-edit-price');
+    if (aptPriceBtn) {
+      aptPriceBtn.addEventListener('click', () => {
+        authorizePriceModification({
+          targetLabel: `Apartado ${formatApartadoFolio(apt.folio)} · ${apt.client}`,
+          onAuthorized: () => openSavedApartadoPriceForm(apt.id),
+        });
+      });
+    }
+
+    const modalMethodEl = document.getElementById('modal-apt-method');
+    const modalGcBox = document.getElementById('modal-apt-giftcard-box');
+    const modalGcCode = document.getElementById('modal-apt-giftcard-code');
+    const modalPayEl = document.getElementById('modal-apt-pay');
+    const syncModalGc = () => {
+      if (!modalMethodEl || !modalGcBox) return;
+      const show = modalMethodEl.value === 'Tarjeta Digital de Regalo';
+      modalGcBox.style.display = show ? 'block' : 'none';
+      if (show) {
+        updateGiftCardStatusBox('modal-apt-giftcard-code', 'modal-apt-giftcard-status', Number((modalPayEl && modalPayEl.value) || 0));
+      }
+    };
+    if (modalMethodEl) modalMethodEl.addEventListener('change', syncModalGc);
+    if (modalGcCode) modalGcCode.addEventListener('input', syncModalGc);
+    if (modalPayEl) modalPayEl.addEventListener('input', syncModalGc);
   }
 
   function confirmDeleteApartado(apartadoId) {
+    if (!canEditRegisteredApartados()) {
+      showToast('Solo Administrador o Gerente puede eliminar Citas y Apartados Registrados.', 'error');
+      return;
+    }
     const apt = state.apartados.find((a) => a.id === apartadoId);
     if (!apt) return;
 
@@ -3047,6 +3754,31 @@
   // TAB 3: VENTAS DEL DÍA
   // =========================================================================
 
+  function getSaleSalonAmount(sale) {
+    if (window.TBCashLedger && typeof window.TBCashLedger.getSaleSalonAmount === 'function') {
+      return window.TBCashLedger.getSaleSalonAmount(sale);
+    }
+    if (!sale) return 0;
+    const saleVal = Number(sale.totalSale || 0);
+    const hasSalon = sale.totalSalon !== undefined && sale.totalSalon !== null && Number.isFinite(Number(sale.totalSalon));
+    if (!hasSalon) return Math.round(Math.max(0, saleVal) * 100) / 100;
+    return Math.round(Math.max(0, Math.min(Number(sale.totalSalon), saleVal)) * 100) / 100;
+  }
+
+  function getApartadoPaymentSalonAmount(apt, payment) {
+    if (window.TBCashLedger && typeof window.TBCashLedger.getApartadoPaymentSalonAmount === 'function') {
+      return window.TBCashLedger.getApartadoPaymentSalonAmount(apt, payment);
+    }
+    if (!payment) return 0;
+    const payAmt = Number(payment.amount || 0);
+    if (!Number.isFinite(payAmt) || payAmt <= 0) return 0;
+    const saleTotal = Number((apt && apt.totalSale) || 0);
+    const hasSalon = apt && apt.totalSalon !== undefined && apt.totalSalon !== null && Number.isFinite(Number(apt.totalSalon));
+    if (!hasSalon || saleTotal <= 0) return Math.round(payAmt * 100) / 100;
+    const ratio = Math.min(1, Math.max(0, Number(apt.totalSalon) / saleTotal));
+    return Math.round(payAmt * ratio * 100) / 100;
+  }
+
   function renderDailyView() {
     const dateInput = document.getElementById('daily-date-input');
     dateInput.value = state.dailyDate;
@@ -3056,7 +3788,9 @@
       .filter((sale) => sale.dateKey === state.dailyDate)
       .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
 
-    const totalSalon = daySales.reduce((sum, s) => sum + Number(s.totalSalon), 0);
+    const directSalonSales = daySales
+      .filter((s) => !s.fromApartadoFolio)
+      .reduce((sum, s) => sum + getSaleSalonAmount(s), 0);
     const totalItems = daySales.reduce(
       (sum, s) => sum + s.items.reduce((iSum, item) => iSum + item.qty, 0),
       0
@@ -3067,31 +3801,36 @@
     state.apartados.forEach((apt) => {
       (apt.payments || []).forEach((p) => {
         if (p.dateKey === state.dailyDate) {
-          dayApartadoPayments.push(p);
+          dayApartadoPayments.push({
+            ...p,
+            salonAmount: getApartadoPaymentSalonAmount(apt, p),
+          });
         }
       });
     });
 
-    const totalApartadosDay = dayApartadoPayments.reduce((sum, p) => sum + Number(p.amount || 0), 0);
+    const totalApartadosBruto = dayApartadoPayments.reduce((sum, p) => sum + Number(p.amount || 0), 0);
+    const totalApartadosSalon = dayApartadoPayments.reduce((sum, p) => sum + Number(p.salonAmount || 0), 0);
+    const totalSalon = directSalonSales + totalApartadosSalon;
 
     document.getElementById('daily-kpi-count').textContent = String(daySales.length);
-    document.getElementById('daily-kpi-apartados').textContent = formatMoney(totalApartadosDay);
-    document.getElementById('daily-kpi-apartados-sub').textContent = `${dayApartadoPayments.length} ${dayApartadoPayments.length === 1 ? 'abono/anticipo' : 'abonos/anticipos'} en el día`;
+    document.getElementById('daily-kpi-apartados').textContent = formatMoney(totalApartadosSalon);
+    document.getElementById('daily-kpi-apartados-sub').textContent = `${dayApartadoPayments.length} ${dayApartadoPayments.length === 1 ? 'abono' : 'abonos'} · Bruto ${formatMoney(totalApartadosBruto)}`;
     document.getElementById('daily-kpi-salon').textContent = formatMoney(totalSalon);
     document.getElementById('daily-kpi-services').textContent = String(totalItems);
 
-    // Breakdown per payment method (direct POS sales + apartado payments on this day, zero double counting)
-    const methods = ['Efectivo', 'Tarjeta', 'Transferencia', 'Aplazo'];
+    // Breakdown per payment method using Precio del Salón (what actually belongs in Caja)
+    const methods = ['Efectivo', 'Tarjeta', 'Transferencia', 'Aplazo', 'Tarjeta Digital de Regalo'];
     let grandTotalMethods = 0;
 
     const methodCardsHtml = methods
       .map((method) => {
         const directSalesSum = daySales
           .filter((s) => !s.fromApartadoFolio && s.paymentMethod === method)
-          .reduce((sum, s) => sum + Number(s.totalSale || 0), 0);
+          .reduce((sum, s) => sum + getSaleSalonAmount(s), 0);
         const apartadosSum = dayApartadoPayments
           .filter((p) => p.method === method)
-          .reduce((sum, p) => sum + Number(p.amount || 0), 0);
+          .reduce((sum, p) => sum + Number(p.salonAmount || 0), 0);
         const totalMethod = directSalesSum + apartadosSum;
         grandTotalMethods += totalMethod;
 
@@ -3099,14 +3838,14 @@
           <div class="payment-method-box">
             <span class="payment-method-name">${escapeHtml(method)}</span>
             <strong class="payment-method-amount tabular">${formatMoney(totalMethod)}</strong>
-            <span class="payment-method-sub tabular">Ventas: ${formatMoney(directSalesSum)} · Apartados: ${formatMoney(apartadosSum)}</span>
+            <span class="payment-method-sub tabular">Salón POS: ${formatMoney(directSalesSum)} · Apartados: ${formatMoney(apartadosSum)}</span>
           </div>
         `;
       })
       .join('');
 
     document.getElementById('daily-payment-methods-grid').innerHTML = methodCardsHtml;
-    document.getElementById('daily-methods-total-badge').textContent = `Total en métodos: ${formatMoney(grandTotalMethods)}`;
+    document.getElementById('daily-methods-total-badge').textContent = `Total Salón en métodos: ${formatMoney(grandTotalMethods)}`;
 
     // Daily discounts / price modifications alert
     const dayDiscounts = [];
@@ -3400,10 +4139,10 @@
         const key = getLocalDateKey(d);
         const total = filteredSales
           .filter((s) => s.dateKey === key)
-          .reduce((sum, s) => sum + Number(s.totalSale), 0);
+          .reduce((sum, s) => sum + getSaleSalonAmount(s), 0);
         return { label: `${label} ${d.getDate()}`, value: total };
       });
-      document.getElementById('period-chart-title').textContent = 'Ventas por Día de la Semana';
+      document.getElementById('period-chart-title').textContent = 'Ingresos del Salón por Día (Precio Salón)';
     } else if (state.periodMode === 'month') {
       const [yearStr, monthStr] = state.periodMonthRef.split('-');
       const year = Number(yearStr);
@@ -3421,10 +4160,10 @@
         const key = `${prefix}${String(dayNum).padStart(2, '0')}`;
         const total = filteredSales
           .filter((s) => s.dateKey === key)
-          .reduce((sum, s) => sum + Number(s.totalSale), 0);
+          .reduce((sum, s) => sum + getSaleSalonAmount(s), 0);
         return { label: String(dayNum), value: total };
       });
-      document.getElementById('period-chart-title').textContent = 'Ventas Diarias del Mes';
+      document.getElementById('period-chart-title').textContent = 'Ingresos Diarios del Mes (Precio Salón)';
     } else {
       const yearStr = String(state.periodYearRef);
       rangeLabel = `Año ${yearStr}`;
@@ -3435,17 +4174,17 @@
         const prefix = `${yearStr}-${String(idx + 1).padStart(2, '0')}-`;
         const total = filteredSales
           .filter((s) => s.dateKey.startsWith(prefix))
-          .reduce((sum, s) => sum + Number(s.totalSale), 0);
+          .reduce((sum, s) => sum + getSaleSalonAmount(s), 0);
         return { label, value: total };
       });
-      document.getElementById('period-chart-title').textContent = 'Ventas Mensuales del Año';
+      document.getElementById('period-chart-title').textContent = 'Ingresos Mensuales del Año (Precio Salón)';
     }
 
     filteredSales.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
 
     const totalSale = filteredSales.reduce((sum, s) => sum + Number(s.totalSale), 0);
-    const totalSalon = filteredSales.reduce((sum, s) => sum + Number(s.totalSalon), 0);
-    const avgTicket = filteredSales.length > 0 ? totalSale / filteredSales.length : 0;
+    const totalSalon = filteredSales.reduce((sum, s) => sum + getSaleSalonAmount(s), 0);
+    const avgTicket = filteredSales.length > 0 ? totalSalon / filteredSales.length : 0;
 
     document.getElementById('period-range-label').textContent = rangeLabel;
     document.getElementById('period-kpi-count').textContent = String(filteredSales.length);
@@ -3636,7 +4375,9 @@
             .map(
               (service) => `
                 <tr>
-                  <td><strong>${escapeHtml(service.name)}</strong></td>
+                  <td>
+                    <input type="text" class="inline-select" style="width:100%; min-width:190px; font-weight:600;" value="${escapeHtml(service.name)}" data-edit-service-name="${escapeHtml(service.id)}" aria-label="Nombre de ${escapeHtml(service.name)}" autocomplete="off" />
+                  </td>
                   <td>
                     <select class="inline-select" data-edit-station="${escapeHtml(service.id)}" aria-label="Estación de ${escapeHtml(service.name)}">
                       ${stationOptionsHtml(service.stationId)}
@@ -3752,6 +4493,21 @@
   function updateServiceField(serviceId, field, rawValue) {
     const service = state.services.find((s) => s.id === serviceId);
     if (!service) return;
+
+    if (field === 'name') {
+      const nextName = String(rawValue || '').trim();
+      if (!nextName) {
+        showToast('El nombre del servicio no puede quedar vacío.', 'error');
+        renderConfigServicesTable();
+        return;
+      }
+      if (nextName === service.name) return;
+      service.name = nextName;
+      saveState();
+      renderAll();
+      showToast(`Nombre del servicio actualizado a "${nextName}".`, 'success');
+      return;
+    }
 
     if (field === 'stationId') {
       service.stationId = rawValue;
@@ -4078,6 +4834,10 @@
     });
 
     document.getElementById('btn-complete-sale').addEventListener('click', completeSale);
+    const salePaySel = document.getElementById('sale-payment');
+    if (salePaySel) salePaySel.addEventListener('change', syncTicketGiftCardBox);
+    const saleGcInput = document.getElementById('sale-giftcard-code');
+    if (saleGcInput) saleGcInput.addEventListener('input', syncTicketGiftCardBox);
 
     // Customer receipt modal controls
     document.getElementById('btn-receipt-close').addEventListener('click', closeReceiptModal);
@@ -4131,6 +4891,11 @@
     document.getElementById('btn-apt-add-service').addEventListener('click', addServiceToApartadoDraft);
 
     document.getElementById('apt-draft-items').addEventListener('click', (e) => {
+      const editPriceBtn = e.target.closest('[data-edit-apt-draft-price]');
+      if (editPriceBtn) {
+        openEditApartadoDraftPriceModal(editPriceBtn.dataset.editAptDraftPrice);
+        return;
+      }
       const btn = e.target.closest('[data-remove-apt-draft]');
       if (!btn) return;
       state.apartadoDraftItems = state.apartadoDraftItems.filter((i) => i.uid !== btn.dataset.removeAptDraft);
@@ -4151,7 +4916,14 @@
       }
     });
 
-    document.getElementById('apt-deposit-input').addEventListener('input', updateApartadoDraftTotals);
+    document.getElementById('apt-deposit-input').addEventListener('input', () => {
+      updateApartadoDraftTotals();
+      syncApartadoGiftCardBox();
+    });
+    const aptDepMethodSel = document.getElementById('apt-deposit-method');
+    if (aptDepMethodSel) aptDepMethodSel.addEventListener('change', syncApartadoGiftCardBox);
+    const aptGcCodeInput = document.getElementById('apt-giftcard-code');
+    if (aptGcCodeInput) aptGcCodeInput.addEventListener('input', syncApartadoGiftCardBox);
 
     document.getElementById('btn-apt-clear').addEventListener('click', () => {
       state.apartadoDraftItems = [];
@@ -4179,6 +4951,9 @@
     });
 
     document.getElementById('apartados-table-container').addEventListener('click', async (e) => {
+      const editBtn = e.target.closest('[data-edit-apt]');
+      if (editBtn) return openEditRegisteredApartadoModal(editBtn.dataset.editApt);
+
       const manageBtn = e.target.closest('[data-manage-apt]');
       if (manageBtn) return openApartadoManageModal(manageBtn.dataset.manageApt);
 
@@ -4272,6 +5047,9 @@
 
     const configServicesContainer = document.getElementById('config-services-container');
     configServicesContainer.addEventListener('change', (e) => {
+      const nameInput = e.target.closest('[data-edit-service-name]');
+      if (nameInput) return updateServiceField(nameInput.dataset.editServiceName, 'name', nameInput.value);
+
       const stationSelect = e.target.closest('[data-edit-station]');
       if (stationSelect) return updateServiceField(stationSelect.dataset.editStation, 'stationId', stationSelect.value);
 
@@ -4307,6 +5085,28 @@
     if (auditOpenBtn) {
       auditOpenBtn.addEventListener('click', () => completeOpenCashRegister(true));
     }
+    const openConfigBtn = document.getElementById('btn-cash-open-config');
+    if (openConfigBtn) {
+      openConfigBtn.addEventListener('click', () => {
+        const openModalEl = document.getElementById('cash-open-modal');
+        if (!state.configUnlocked) {
+          if (openModalEl) openModalEl.classList.remove('open');
+          promptConfigAccess();
+          return;
+        }
+        allowConfigWithoutCash = true;
+        switchTab('config');
+      });
+    }
+    const backToOpenCashBtn = document.getElementById('btn-config-open-cash-modal');
+    if (backToOpenCashBtn) {
+      backToOpenCashBtn.addEventListener('click', () => {
+        allowConfigWithoutCash = false;
+        state.activeTab = 'vender';
+        switchTab('vender');
+        syncCashRegisterLockUi();
+      });
+    }
     document.getElementById('btn-cash-close').addEventListener('click', openCashCloseModal);
     document.getElementById('btn-cash-close-x').addEventListener('click', closeCashCloseModal);
     document.getElementById('btn-cash-close-cancel').addEventListener('click', closeCashCloseModal);
@@ -4325,7 +5125,14 @@
 
     window.addEventListener('storage', (ev) => {
       if (!ev || !ev.key) return;
-      if (!Object.values(STORAGE_KEYS).includes(ev.key) && ev.key !== 'tb_users') return;
+      const extraCashKeys = ['tb_users', 'tb_cash_ledger', 'tb_cash_deposits', 'tb_cash_audits', 'tb_egresos', 'tb_gift_cards'];
+      if (!Object.values(STORAGE_KEYS).includes(ev.key) && !extraCashKeys.includes(ev.key)) return;
+      if (ev.key === 'tb_gift_cards') {
+        syncTicketGiftCardBox();
+        syncApartadoGiftCardBox();
+        renderDailyView();
+        return;
+      }
       state.stations = loadJson(STORAGE_KEYS.stations, []);
       state.services = loadJson(STORAGE_KEYS.services, []);
       state.sales = loadJson(STORAGE_KEYS.sales, []);
@@ -4337,7 +5144,7 @@
       state.cashHistory = loadJson(STORAGE_KEYS.cashHistory, []);
       state.retoques = loadJson(STORAGE_KEYS.retoques, []);
       renderAll();
-      if (ev.key === STORAGE_KEYS.cashRegister) {
+      if (ev.key === STORAGE_KEYS.cashRegister || ev.key === STORAGE_KEYS.cashHistory || ev.key === 'tb_cash_ledger' || ev.key === 'tb_cash_deposits') {
         syncCashRegisterLockUi();
       }
     });
@@ -4404,25 +5211,35 @@
 
   function syncCashRegisterLockUi() {
     const shell = document.getElementById('app-shell');
-    const openModal = document.getElementById('cash-open-modal');
+    const openModalEl = document.getElementById('cash-open-modal');
     const statusTextEl = document.getElementById('cash-status-text');
     const openUserEl = document.getElementById('cash-open-session-user');
+    const noCashBannerEl = document.getElementById('config-no-cash-banner');
 
     if (openUserEl) {
       openUserEl.textContent = `${activeUser.name || activeUser.username}`;
     }
 
     const open = isCashRegisterOpen();
-    if (shell) shell.classList.toggle('cash-locked', !open);
+    if (open) allowConfigWithoutCash = false;
+    const viewingConfigWithoutCash = !open && allowConfigWithoutCash && state.activeTab === 'config' && state.configUnlocked;
+
+    if (shell) shell.classList.toggle('cash-locked', !open && !viewingConfigWithoutCash);
+    if (noCashBannerEl) {
+      noCashBannerEl.style.display = viewingConfigWithoutCash ? 'flex' : 'none';
+    }
 
     if (!open) {
       stopCashReminderLoop();
       hideCashOpenAuditWarning();
-      if (openModal) openModal.classList.add('open');
+      if (openModalEl) {
+        if (viewingConfigWithoutCash) openModalEl.classList.remove('open');
+        else openModalEl.classList.add('open');
+      }
       if (statusTextEl) statusTextEl.textContent = 'Caja cerrada';
     } else {
       hideCashOpenAuditWarning();
-      if (openModal) openModal.classList.remove('open');
+      if (openModalEl) openModalEl.classList.remove('open');
       if (statusTextEl) {
         statusTextEl.textContent = `Caja abierta · Fondo ${formatMoney(state.cashRegister.openingAmount)}`;
       }
@@ -4444,15 +5261,20 @@
     if (submitBtn) submitBtn.style.display = '';
   }
 
+  let isOpeningCashPending = false;
+
   function handleOpenCashRegister(e) {
     e.preventDefault();
     completeOpenCashRegister(false);
   }
 
-  function completeOpenCashRegister(forceAudit) {
+  async function completeOpenCashRegister(forceAudit) {
+    if (isOpeningCashPending) return;
     const amountInput = document.getElementById('cash-open-amount');
     const reminderSelect = document.getElementById('cash-open-reminder');
     const notesInput = document.getElementById('cash-open-notes');
+    const submitBtn = document.getElementById('btn-cash-open-submit');
+    const auditBtn = document.getElementById('btn-cash-open-audit');
 
     const rawAmount = Number(amountInput.value);
     if (!Number.isFinite(rawAmount) || rawAmount < 0 || String(amountInput.value).trim() === '') {
@@ -4461,87 +5283,121 @@
       return;
     }
 
-    const Ledger = window.TBCashLedger;
-    const round = Ledger ? Ledger.roundMoney : (v) => Math.round((Number(v) || 0) * 100) / 100;
-    const reported = round(rawAmount);
-    const ledger = Ledger ? Ledger.readCashLedger() : { expectedDrawerCash: 0, pendingShortage: 0 };
-    const expected = round(ledger.expectedDrawerCash || 0);
-    const discrepancy = round(reported - expected);
-    const shortage = round(expected - reported);
-
-    // Blind validation: do NOT disclose expected amount in apertura UI
-    if (!forceAudit && Math.abs(discrepancy) >= 0.01) {
-      showCashOpenAuditWarning();
-      const recountBtn = document.getElementById('btn-cash-open-recount');
-      if (recountBtn) recountBtn.focus();
-      return;
+    isOpeningCashPending = true;
+    const prevSubmitLabel = submitBtn ? submitBtn.textContent : '';
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Verificando cierre anterior...';
     }
+    if (auditBtn) auditBtn.disabled = true;
 
-    const reminderMins = Number(reminderSelect.value) === 30 ? 30 : 15;
-    const now = new Date();
-    const auditTriggered = Boolean(forceAudit && Math.abs(discrepancy) >= 0.01);
+    try {
+      if (window.TBFirebaseSync && typeof window.TBFirebaseSync.isConfigured === 'function' && window.TBFirebaseSync.isConfigured()) {
+        await Promise.race([
+          window.TBFirebaseSync.ready,
+          new Promise((resolve) => setTimeout(resolve, 3000)),
+        ]);
+        state.cashRegister = loadJsonObject(STORAGE_KEYS.cashRegister, null);
+        state.cashHistory = loadJson(STORAGE_KEYS.cashHistory, []);
+      }
 
-    state.cashRegister = {
-      id: generateId('cash'),
-      openedAt: now.toISOString(),
-      openedDateKey: getLocalDateKey(now),
-      openedByUsername: activeUser.username,
-      openedByName: activeUser.name || activeUser.username,
-      openedByRole: activeUser.role || 'Usuario',
-      openingAmount: reported,
-      expectedOpeningAmount: expected,
-      openingDiscrepancy: discrepancy,
-      openingShortage: shortage,
-      auditTriggered,
-      reminderIntervalMinutes: reminderMins,
-      notes: (notesInput.value || '').trim(),
-      closedAt: null,
-    };
+      if (isCashRegisterOpen()) {
+        syncCashRegisterLockUi();
+        showToast('La caja ya se encontraba abierta.', 'info');
+        return;
+      }
 
-    if (auditTriggered && Ledger) {
-      const audits = Ledger.readCashAudits();
-      audits.unshift({
-        id: generateId('audit'),
-        createdAt: now.toISOString(),
-        dateKey: getLocalDateKey(now),
-        shiftId: state.cashRegister.id,
-        status: 'pending',
-        expectedAmount: expected,
-        reportedAmount: reported,
-        discrepancy,
-        shortage,
+      const Ledger = window.TBCashLedger;
+      const round = Ledger ? Ledger.roundMoney : (v) => Math.round((Number(v) || 0) * 100) / 100;
+      const reported = round(rawAmount);
+      const ledger = Ledger
+        ? (typeof Ledger.reconcileCashLedger === 'function' ? Ledger.reconcileCashLedger(true) : Ledger.readCashLedger())
+        : { expectedDrawerCash: 0, pendingShortage: 0 };
+      const expected = round(ledger.expectedDrawerCash || 0);
+      const discrepancy = round(reported - expected);
+      const shortage = round(expected - reported);
+
+      // Blind validation: do NOT disclose expected amount in apertura UI
+      if (!forceAudit && Math.abs(discrepancy) >= 0.01) {
+        showCashOpenAuditWarning();
+        const recountBtn = document.getElementById('btn-cash-open-recount');
+        if (recountBtn) recountBtn.focus();
+        return;
+      }
+
+      const reminderMins = Number(reminderSelect.value) === 30 ? 30 : 15;
+      const now = new Date();
+      const auditTriggered = Boolean(forceAudit && Math.abs(discrepancy) >= 0.01);
+
+      state.cashRegister = {
+        id: generateId('cash'),
+        openedAt: now.toISOString(),
+        openedDateKey: getLocalDateKey(now),
         openedByUsername: activeUser.username,
         openedByName: activeUser.name || activeUser.username,
         openedByRole: activeUser.role || 'Usuario',
-        lastClosedShiftId: ledger.lastClosedShiftId || '',
-        lastClosedDateKey: ledger.lastClosedDateKey || '',
-        lastClosedByName: ledger.lastClosedByName || '',
-        lastCloseExpectedCash: round(ledger.lastCloseExpectedCash || 0),
-        lastCloseDrawerPhysical: round(ledger.lastCloseDrawerPhysical || 0),
-        depositsSinceLastClose: round(ledger.depositsSinceLastClose || 0),
-        openingNotes: state.cashRegister.notes || '',
-        resolutionAction: '',
-        resolutionNote: '',
-        resolvedAt: null,
-        resolvedByName: '',
-      });
-      Ledger.saveCashAudits(audits);
-      ledger.pendingShortage = shortage;
-      Ledger.writeCashLedger(ledger);
-    }
+        openingAmount: reported,
+        expectedOpeningAmount: expected,
+        openingDiscrepancy: discrepancy,
+        openingShortage: shortage,
+        auditTriggered,
+        reminderIntervalMinutes: reminderMins,
+        notes: (notesInput.value || '').trim(),
+        closedAt: null,
+      };
 
-    saveCashState();
-    hideCashOpenAuditWarning();
-    amountInput.value = '';
-    notesInput.value = '';
-    syncCashRegisterLockUi();
-    showToast(
-      auditTriggered
-        ? `Caja aperturada con ${formatMoney(reported)}. Se generó reporte de auditoría para Administración y Gerencia.`
-        : `Caja aperturada con ${formatMoney(reported)}.`,
-      auditTriggered ? 'info' : 'success',
-      5000
-    );
+      if (auditTriggered && Ledger) {
+        const audits = Ledger.readCashAudits();
+        audits.unshift({
+          id: generateId('audit'),
+          createdAt: now.toISOString(),
+          dateKey: getLocalDateKey(now),
+          shiftId: state.cashRegister.id,
+          status: 'pending',
+          expectedAmount: expected,
+          reportedAmount: reported,
+          discrepancy,
+          shortage,
+          openedByUsername: activeUser.username,
+          openedByName: activeUser.name || activeUser.username,
+          openedByRole: activeUser.role || 'Usuario',
+          lastClosedShiftId: ledger.lastClosedShiftId || '',
+          lastClosedDateKey: ledger.lastClosedDateKey || '',
+          lastClosedByName: ledger.lastClosedByName || '',
+          lastCloseExpectedCash: round(ledger.lastCloseExpectedCash || 0),
+          lastCloseDrawerPhysical: round(ledger.lastCloseDrawerPhysical || 0),
+          depositsSinceLastClose: round(ledger.depositsSinceLastClose || 0),
+          openingNotes: state.cashRegister.notes || '',
+          resolutionAction: '',
+          resolutionNote: '',
+          resolvedAt: null,
+          resolvedByName: '',
+        });
+        Ledger.saveCashAudits(audits);
+        ledger.pendingShortage = shortage;
+        Ledger.writeCashLedger(ledger);
+      }
+
+      saveCashState();
+      hideCashOpenAuditWarning();
+      amountInput.value = '';
+      notesInput.value = '';
+      syncCashRegisterLockUi();
+      showToast(
+        auditTriggered
+          ? `Caja aperturada con ${formatMoney(reported)}. Se generó reporte de auditoría para Administración y Gerencia.`
+          : `Caja aperturada con ${formatMoney(reported)}.`,
+        auditTriggered ? 'info' : 'success',
+        5000
+      );
+    } finally {
+      isOpeningCashPending = false;
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = prevSubmitLabel || 'Aperturar Caja y Vender';
+      }
+      if (auditBtn) auditBtn.disabled = false;
+    }
   }
 
   function computeShiftCashBreakdown() {
@@ -4556,6 +5412,7 @@
     let transferencia = 0;
     let tarjeta = 0;
     let aplazo = 0;
+    let tarjetaRegalo = 0;
 
     const addAmount = (method, amount) => {
       const val = Number(amount || 0);
@@ -4563,13 +5420,14 @@
       if (method === 'Transferencia') transferencia += val;
       else if (method === 'Tarjeta') tarjeta += val;
       else if (method === 'Aplazo') aplazo += val;
+      else if (method === 'Tarjeta Digital de Regalo') tarjetaRegalo += val;
       else efectivo += val;
     };
 
     state.sales.forEach((sale) => {
       const ts = new Date(sale.timestamp || 0).getTime();
-      if (ts >= openedMs) {
-        addAmount(sale.paymentMethod || 'Efectivo', sale.totalSale);
+      if (ts >= openedMs && !sale.fromApartadoFolio) {
+        addAmount(sale.paymentMethod || 'Efectivo', getSaleSalonAmount(sale));
       }
     });
 
@@ -4577,7 +5435,7 @@
       (apt.payments || []).forEach((p) => {
         const ts = new Date(p.timestamp || 0).getTime();
         if (ts >= openedMs) {
-          addAmount(p.method || 'Efectivo', p.amount);
+          addAmount(p.method || 'Efectivo', getApartadoPaymentSalonAmount(apt, p));
         }
       });
     });
@@ -4588,7 +5446,7 @@
       .reduce((sum, e) => sum + Number(e.amount || 0), 0);
 
     const opening = state.cashRegister ? Number(state.cashRegister.openingAmount || 0) : 0;
-    const totalCobrado = efectivo + transferencia + tarjeta + aplazo - egresosShift;
+    const totalCobrado = efectivo + transferencia + tarjeta + aplazo + tarjetaRegalo - egresosShift;
     const efectivoNeto = efectivo - egresosShift;
     const drawerCashTotal = opening + efectivoNeto;
 
@@ -4604,6 +5462,7 @@
       transferencia,
       tarjeta,
       aplazo,
+      tarjetaRegalo,
       totalCobrado,
       drawerCashTotal,
       drawerCashExpectedTotal: drawerCashTotal,
@@ -4614,6 +5473,7 @@
 
   function openCashCloseModal() {
     if (!isCashRegisterOpen()) {
+      allowConfigWithoutCash = false;
       syncCashRegisterLockUi();
       return;
     }
@@ -4672,6 +5532,8 @@
     document.getElementById('cash-close-transfer-amount').textContent = formatMoney(summary.transferencia);
     document.getElementById('cash-close-card-amount').textContent = formatMoney(summary.tarjeta);
     document.getElementById('cash-close-aplazo-amount').textContent = formatMoney(summary.aplazo);
+    const gcCloseEl = document.getElementById('cash-close-giftcard-amount');
+    if (gcCloseEl) gcCloseEl.textContent = formatMoney(summary.tarjetaRegalo || 0);
     document.getElementById('cash-close-total-amount').textContent = formatMoney(summary.totalCobrado);
 
     const statusEl = document.getElementById('cash-close-copy-status');
@@ -4690,7 +5552,7 @@
     const [logoImg] = await loadReceiptCanvasAssets();
     const scale = 2;
     const w = 540;
-    const h = 585;
+    const h = 660;
     const canvas = document.createElement('canvas');
     canvas.width = w * scale;
     canvas.height = h * scale;
@@ -4784,6 +5646,13 @@
         sub: 'Cobros autorizados con Aplazo en el turno',
         note: '',
         amount: formatMoney(summary.aplazo),
+        muted: true,
+      },
+      {
+        title: 'Tarjeta Digital de Regalo',
+        sub: 'Cobros descontados de tarjetas de regalo Total Beauty',
+        note: '',
+        amount: formatMoney(summary.tarjetaRegalo || 0),
         muted: true,
       },
     ];
@@ -4882,8 +5751,15 @@
     if (modal) modal.classList.remove('open');
   }
 
-  function confirmCloseCashRegister() {
+  async function confirmCloseCashRegister() {
     if (!isCashRegisterOpen()) return;
+    const confirmBtn = document.getElementById('btn-cash-close-confirm');
+    if (confirmBtn) {
+      if (confirmBtn.disabled) return;
+      confirmBtn.disabled = true;
+      confirmBtn.textContent = 'Cerrando caja...';
+    }
+
     const now = new Date();
     const summary = computeShiftCashBreakdown();
 
@@ -4895,6 +5771,10 @@
       closedByName: activeUser.name || activeUser.username,
       summary,
     };
+
+    if (window.TBFirebaseSync && typeof window.TBFirebaseSync.markRegisterClosed === 'function') {
+      window.TBFirebaseSync.markRegisterClosed(closedRecord.id);
+    }
 
     state.cashHistory.unshift(closedRecord);
     state.cashRegister = null;
@@ -4908,6 +5788,13 @@
       'tb_resdia_cierre_trigger',
       JSON.stringify({ closedId: closedRecord.id, dateKey: closedRecord.closedDateKey, ts: Date.now() })
     );
+
+    if (window.TBFirebaseSync && typeof window.TBFirebaseSync.flushNow === 'function') {
+      await Promise.race([
+        window.TBFirebaseSync.flushNow(),
+        new Promise((resolve) => setTimeout(resolve, 3500)),
+      ]);
+    }
     window.location.href = 'resdia.html?cierre=1';
   }
 
@@ -4945,7 +5832,7 @@
     bindEvents();
     renderAll();
     if (window.TBPageState) window.TBPageState.restoreInputs();
-    if (state.activeTab && state.activeTab !== 'vender' && state.activeTab !== 'config') {
+    if (isCashRegisterOpen() && state.activeTab && state.activeTab !== 'vender' && state.activeTab !== 'config') {
       switchTab(state.activeTab);
     }
     if (state.ticketStep > 1 && (state.cart.length > 0 || state.appliedCoupon)) {

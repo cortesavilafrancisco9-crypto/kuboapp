@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Plataforma Kubo — Tarjeta Digital de Regalo Total Beauty</title>
+  <link rel="icon" type="image/png" href="imagenes/logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../css/pv.css" />
+  <link rel="stylesheet" href="../css/tdl.css" />
+  <link rel="stylesheet" href="../css/monthly-theme.css" />
+  <script src="../js/window-guard.js"></script>
+  <script src="../js/session-manager.js"></script>
+  <link rel="stylesheet" href="css/mobile-kubo.css" />
+</head>
+<body>
+  <div class="page-loader" id="page-loader" aria-hidden="true">
+    <div class="loader-ambient"></div>
+    <div class="loader-stage">
+      <div class="loader-crest">
+        <div class="loader-ring loader-ring-outer"></div>
+        <div class="loader-ring loader-ring-inner"></div>
+        <img src="imagenes/kubo.png" alt="Plataforma Kubo" class="loader-logo" />
+      </div>
+      <div class="loader-bar-track">
+        <div class="loader-bar-fill"></div>
+      </div>
+      <p class="loader-caption">Cargando Tarjetas Digitales Total Beauty</p>
+    </div>
+  </div>
+
+  <div class="app-shell sidebar-collapsed" id="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand-block">
+        <img src="imagenes/logoh.png" alt="Plataforma Kubo" class="sidebar-brand-logo" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+        <div class="brand-title" style="display:none;">Plataforma Kubo</div>
+      </div>
+
+      <div class="nav-section-label">Tarjetas de Regalo</div>
+      <nav class="nav-list" aria-label="Navegación tarjetas de regalo">
+        <button class="nav-btn active" data-tab="vender" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="5" width="20" height="14" rx="2" />
+            <path d="M2 10h20" />
+            <path d="M7 15h4" />
+          </svg>
+          <span>Vender Tarjeta</span>
+        </button>
+
+        <button class="nav-btn" data-tab="consultar" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.3-4.3" />
+          </svg>
+          <span>Consultar Saldo</span>
+        </button>
+
+        <button class="nav-btn" data-tab="historial" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+            <polyline points="14 2 14 8 20 8" />
+            <line x1="16" y1="13" x2="8" y2="13" />
+            <line x1="16" y1="17" x2="8" y2="17" />
+          </svg>
+          <span>Historial de Tarjetas</span>
+        </button>
+
+        <div class="sidebar-nav-divider"></div>
+
+        <a class="nav-btn nav-link-anchor" href="pv.html">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+            <path d="M3 6h18" />
+          </svg>
+          <span>Punto de Venta</span>
+        </a>
+
+        <a class="nav-btn nav-link-anchor" href="menu.html">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+            <polyline points="9 22 9 12 15 12 15 22" />
+          </svg>
+          <span>Menú Principal</span>
+        </a>
+
+        <button class="nav-btn nav-btn-logout" id="btn-tdl-logout" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+            <polyline points="16 17 21 12 16 7" />
+            <line x1="21" y1="12" x2="9" y2="12" />
+          </svg>
+          <span>Cerrar Sesión</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="sidebar-stat">
+          <span>Tarjetas activas</span>
+          <strong class="tabular" id="tdl-side-active">0</strong>
+        </div>
+        <div class="sidebar-stat">
+          <span>Saldo circulante</span>
+          <strong class="tabular" id="tdl-side-balance">$0.00</strong>
+        </div>
+      </div>
+    </aside>
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="hamburger-btn" id="btn-toggle-sidebar" aria-label="Mostrar u ocultar menú" title="Menú">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <line x1="3" y1="12" x2="21" y2="12" />
+              <line x1="3" y1="18" x2="21" y2="18" />
+            </svg>
+          </button>
+          <div class="topbar-title-group">
+            <h1>Tarjetas Digitales de Regalo Total Beauty</h1>
+            <p>Vende tarjetas con código de 12 dígitos, envíalas por WhatsApp y úsalas en servicios o apartados.</p>
+          </div>
+        </div>
+        <div class="topbar-meta">
+          <a href="menu.html" class="btn btn-secondary btn-sm btn-topbar-menu" style="text-decoration: none;">← Menú</a>
+          <span class="badge badge-station" id="tdl-user-badge">—</span>
+          <div class="live-clock">
+            <span id="clock-date">—</span>
+            <span>·</span>
+            <strong class="tabular" id="clock-time">00:00:00</strong>
+          </div>
+        </div>
+      </header>
+
+      <main class="workspace-content tdl-workspace">
+        <div class="tdl-strip">
+          <div class="tdl-quick-tabs">
+            <button type="button" class="segmented-btn active" data-tab="vender">Vender Tarjeta</button>
+            <button type="button" class="segmented-btn" data-tab="consultar">Consultar Saldo</button>
+            <button type="button" class="segmented-btn" data-tab="historial">Historial de Tarjetas</button>
+          </div>
+          <span class="badge badge-neutral">Código único de 12 dígitos</span>
+        </div>
+
+        <!-- TAB 1: VENDER TARJETA DIGITAL -->
+        <section class="tab-panel scroll-panel active" id="tab-vender">
+          <div class="tdl-layout">
+            <div class="card" style="padding: 20px 22px;">
+              <div class="table-card-header" style="padding:0 0 12px; border:none;">
+                <h3>1. Selecciona el Monto y Color de la Tarjeta</h3>
+                <span class="badge badge-station tabular" id="gc-selected-color-label">—</span>
+              </div>
+
+              <div class="tdl-denom-grid" id="gc-denom-grid">
+                <!-- Populated dynamically with 10 denominations/colors -->
+              </div>
+
+              <form id="form-sell-giftcard" novalidate>
+                <div class="ticket-meta-grid">
+                  <div class="form-group">
+                    <label class="form-label" for="gc-buyer-name">Nombre de quien compra</label>
+                    <input type="text" class="form-control" id="gc-buyer-name" placeholder="Nombre de la clienta" required autocomplete="off" />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="gc-recipient-name">Para (opcional / quién la usará)</label>
+                    <input type="text" class="form-control" id="gc-recipient-name" placeholder="Nombre del destinatario" autocomplete="off" />
+                  </div>
+                </div>
+
+                <div class="ticket-meta-grid">
+                  <div class="form-group">
+                    <label class="form-label" for="gc-whatsapp">WhatsApp para enviar tarjeta</label>
+                    <input type="tel" class="form-control tabular" id="gc-whatsapp" placeholder="10 dígitos (ej. 5512345678)" required autocomplete="off" />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="gc-payment-method">Método de pago</label>
+                    <select class="form-control" id="gc-payment-method">
+                      <option value="Efectivo">Efectivo</option>
+                      <option value="Tarjeta">Tarjeta</option>
+                      <option value="Transferencia">Transferencia</option>
+                      <option value="Aplazo">Aplazo</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="gc-note">Mensaje o nota adicional (opcional)</label>
+                  <input type="text" class="form-control" id="gc-note" placeholder="Ej. ¡Feliz cumpleaños!" autocomplete="off" />
+                </div>
+
+                <button type="submit" class="btn btn-primary" style="width:100%; padding:13px;">
+                  Cobrar y Generar Tarjeta Digital Total Beauty
+                </button>
+              </form>
+            </div>
+
+            <div class="tdl-preview-card-wrap">
+              <div class="tdl-luxury-card" id="gc-live-preview" data-motif="botanical">
+                <div class="tdl-card-art" id="gc-preview-art" aria-hidden="true"></div>
+                <div class="tdl-card-foil-shine" aria-hidden="true"></div>
+                <div class="tdl-card-inner-frame" aria-hidden="true"></div>
+
+                <div class="tdl-card-top">
+                  <div class="tdl-card-brand">
+                    <div class="tdl-card-logo-ring">
+                      <img src="imagenes/logo.png" alt="Total Beauty" onerror="this.style.display='none'" />
+                    </div>
+                    <div>
+                      <div class="tdl-card-kicker">Total Beauty · Regalo Digital</div>
+                      <div class="tdl-card-title" id="gc-preview-theme-name">Edición Esmeralda Velvet</div>
+                    </div>
+                  </div>
+                  <div class="tdl-card-amount-pill">
+                    <span>Saldo de Regalo</span>
+                    <strong class="tabular" id="gc-preview-amount">$500.00</strong>
+                  </div>
+                </div>
+
+                <div class="tdl-card-badge-row">
+                  <span class="tdl-card-edition-pill" id="gc-preview-tag">BOTÁNICA</span>
+                  <span class="tdl-card-pin-pill tabular" id="gc-preview-pin">Clave: ••••</span>
+                </div>
+
+                <div class="tdl-card-code-box">
+                  <div class="tdl-card-code-digits tabular" id="gc-preview-code">•••• •••• ••••</div>
+                </div>
+
+                <div class="tdl-card-bottom">
+                  <div class="tdl-card-holder">
+                    <span class="tdl-card-sublabel">Para / Titular</span>
+                    <strong id="gc-preview-recipient">Clienta Total Beauty</strong>
+                    <div class="tdl-card-note-line" id="gc-preview-note" hidden></div>
+                  </div>
+                  <div class="tdl-card-footer-right">
+                    <span class="tdl-card-sublabel">Consulta en Línea</span>
+                    <strong class="tdl-card-portal-url" id="gc-preview-url">totalbeautysalon.com.mx/tarjetas</strong>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card" style="padding:14px 16px; font-size:12.5px; color:var(--text-secondary); line-height:1.5;">
+                <strong>¿Cómo funciona?</strong> Cada monto cuenta con su propio diseño artístico exclusivo. Al cobrar, la tarjeta muestra sus últimos 4 dígitos y una <strong>clave única de acceso (4 dígitos)</strong> para que solo el titular pueda consultar su saldo y código completo en <strong>totalbeautysalon.com.mx/tarjetas</strong>.
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 2: CONSULTAR SALDO -->
+        <section class="tab-panel scroll-panel" id="tab-consultar">
+          <div class="card" style="padding:20px 22px; margin-bottom:16px;">
+            <div class="table-card-header" style="padding:0 0 12px; border:none;">
+              <h3>Consultar Saldo de Tarjeta Digital</h3>
+              <span class="badge badge-neutral">Código de 12 dígitos</span>
+            </div>
+            <form id="form-lookup-giftcard" class="tdl-lookup-box" novalidate>
+              <div class="form-group" style="margin-bottom:0;">
+                <label class="form-label" for="gc-lookup-code">Ingresa los 12 dígitos de la tarjeta</label>
+                <input type="text" class="form-control tabular" id="gc-lookup-code" placeholder="Ej. 4829 1048 5732" maxlength="16" autocomplete="off" style="font-size:16px; letter-spacing:0.1em; font-weight:700;" />
+              </div>
+              <button type="submit" class="btn btn-primary" style="height:42px;">Consultar Saldo</button>
+            </form>
+            <div id="gc-lookup-result">
+              <div class="empty-state" style="padding:24px;">
+                Ingresa el código de 12 dígitos para ver el saldo disponible, vigencia y movimientos de la tarjeta.
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 3: HISTORIAL DE TARJETAS -->
+        <section class="tab-panel scroll-panel" id="tab-historial">
+          <div class="tdl-kpi-row">
+            <div class="card kpi-card">
+              <span class="kpi-label">Tarjetas Emitidas</span>
+              <strong class="kpi-value tabular" id="gc-kpi-count">0</strong>
+              <span class="kpi-sub">Total histórico</span>
+            </div>
+            <div class="card kpi-card">
+              <span class="kpi-label">Total Vendido</span>
+              <strong class="kpi-value tabular" id="gc-kpi-sold">$0.00</strong>
+              <span class="kpi-sub">Suma de emisiones</span>
+            </div>
+            <div class="card kpi-card">
+              <span class="kpi-label">Saldo Disponible Circulante</span>
+              <strong class="kpi-value tabular" id="gc-kpi-balance">$0.00</strong>
+              <span class="kpi-sub">Por redimir en servicios</span>
+            </div>
+            <div class="card kpi-card">
+              <span class="kpi-label">Saldo Utilizado</span>
+              <strong class="kpi-value tabular" id="gc-kpi-redeemed">$0.00</strong>
+              <span class="kpi-sub">Descontado en salón/apartados</span>
+            </div>
+          </div>
+
+          <div class="card table-card">
+            <div class="table-card-header">
+              <h3>Tarjetas Digitales Registradas</h3>
+              <div class="filter-group">
+                <div class="search-box" style="width:240px;">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="11" cy="11" r="8" />
+                    <path d="m21 21-4.3-4.3" />
+                  </svg>
+                  <input type="search" class="form-control" id="gc-history-search" placeholder="Código, clienta o WhatsApp..." autocomplete="off" />
+                </div>
+                <span class="badge badge-neutral tabular" id="gc-hist-badge">0 tarjetas</span>
+              </div>
+            </div>
+            <div class="table-scroll" id="gc-history-container"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- MODAL: COMPARTIR / ENVIAR TARJETA POR WHATSAPP -->
+  <div class="modal-backdrop" id="modal-gc-share" role="dialog" aria-modal="true" aria-labelledby="gc-share-title">
+    <div class="modal-card" style="width: 580px; max-height: 92vh; overflow-y: auto;">
+      <div class="modal-header">
+        <div>
+          <h3 id="gc-share-title">Tarjeta Digital Lista para Enviar</h3>
+          <p class="modal-subtitle" id="gc-share-meta">—</p>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-close-gc-share">Cerrar</button>
+      </div>
+      <div class="modal-body">
+        <div class="tdl-canvas-stage" id="gc-canvas-stage">
+          <img id="gc-rendered-img" alt="Tarjeta Digital Total Beauty" />
+        </div>
+        <div class="receipt-status-pill" id="gc-copy-status" style="margin-top:10px;">
+          Copia la imagen y presiona "Enviar por WhatsApp" para adjuntarla con el mensaje.
+        </div>
+      </div>
+      <div class="modal-footer" style="justify-content:space-between; flex-wrap:wrap; gap:8px;">
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-gc-copy">Copiar Imagen</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-gc-download">Descargar PNG</button>
+        </div>
+        <button type="button" class="btn btn-primary" id="btn-gc-whatsapp">Enviar por WhatsApp</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toast-container" aria-live="polite"></div>
+
+  <script src="../js/logos-data.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="../js/firebase-config.js"></script>
+  <script src="../js/firebase-sync.js"></script>
+  <script src="../js/page-state.js"></script>
+  <script src="../js/monthly-theme.js"></script>
+  <script src="../js/tdl.js"></script>
+</body>
+</html>

@@ -211,7 +211,43 @@
         return;
       }
 
+      const deviceId = window.TBSessionManager && typeof window.TBSessionManager.getDeviceId === 'function'
+        ? window.TBSessionManager.getDeviceId()
+        : undefined;
+      const expiresAtMs = window.TBSessionManager && typeof window.TBSessionManager.computeNextElevenPmMs === 'function'
+        ? window.TBSessionManager.computeNextElevenPmMs(new Date())
+        : (Date.now() + 12 * 3600 * 1000);
+
       const mustChange = passVal === DEFAULT_TEMP_PASSWORD || Boolean(result.user.mustChangePassword);
+
+      // Verificar sesión única por computadora en Firestore
+      if (window.TBFirebaseSync) {
+        statusText.textContent = 'Verificando sesión única por equipo...';
+        const lockCheck = mustChange
+          ? (typeof window.TBFirebaseSync.checkUserDeviceSessionAvailable === 'function'
+              ? await window.TBFirebaseSync.checkUserDeviceSessionAvailable(result.user.username, deviceId)
+              : { ok: true })
+          : (typeof window.TBFirebaseSync.claimUserDeviceSession === 'function'
+              ? await window.TBFirebaseSync.claimUserDeviceSession({
+                  username: result.user.username,
+                  name: result.user.name,
+                  role: result.user.role,
+                  deviceId,
+                  expiresAtMs,
+                })
+              : { ok: true });
+
+        if (!lockCheck.ok) {
+          fill.classList.remove('running');
+          showView('pass');
+          passInput.value = '';
+          errorPass.textContent = lockCheck.reason || 'Este usuario ya inició sesión en otra computadora.';
+          triggerShake(passInput);
+          passInput.focus();
+          return;
+        }
+      }
+
       if (mustChange) {
         fill.classList.remove('running');
         pendingForceUser = result.user;
@@ -231,7 +267,7 @@
     }, 3000);
   }
 
-  function handleForcePasswordSubmit(e) {
+  async function handleForcePasswordSubmit(e) {
     e.preventDefault();
     if (!pendingForceUser) {
       showView('user');
@@ -258,6 +294,26 @@
       triggerShake(forceConfirmPassInput);
       forceConfirmPassInput.focus();
       return;
+    }
+
+    if (window.TBFirebaseSync && typeof window.TBFirebaseSync.claimUserDeviceSession === 'function') {
+      const deviceId = window.TBSessionManager && typeof window.TBSessionManager.getDeviceId === 'function'
+        ? window.TBSessionManager.getDeviceId()
+        : undefined;
+      const expiresAtMs = window.TBSessionManager && typeof window.TBSessionManager.computeNextElevenPmMs === 'function'
+        ? window.TBSessionManager.computeNextElevenPmMs(new Date())
+        : (Date.now() + 12 * 3600 * 1000);
+      const claim = await window.TBFirebaseSync.claimUserDeviceSession({
+        username: pendingForceUser.username,
+        name: pendingForceUser.name,
+        role: pendingForceUser.role,
+        deviceId,
+        expiresAtMs,
+      });
+      if (!claim.ok) {
+        errorForcePass.textContent = claim.reason || 'Este usuario ya inició sesión en otra computadora.';
+        return;
+      }
     }
 
     const users = loadConfiguredUsers();
@@ -343,4 +399,8 @@
   spawnGoldParticles();
   bindEvents();
   restoreLoginDraft();
+  if (new URLSearchParams(window.location.search).get('kicked') === '1') {
+    showView('user');
+    errorUser.textContent = 'Tu sesión anterior se cerró en otro equipo.';
+  }
 })();

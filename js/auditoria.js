@@ -336,7 +336,8 @@
               <th>Folio</th>
               <th>Cliente</th>
               <th>Método Pago</th>
-              <th>Total</th>
+              <th>Precio Salón (Caja)</th>
+              <th>Total Venta</th>
               <th>Registró</th>
             </tr>
           </thead>
@@ -345,9 +346,10 @@
               <tr>
                 <td class="tabular">${escapeHtml(formatDateTime(s.timestamp))}</td>
                 <td class="tabular">${escapeHtml(s.folio || '—')}</td>
-                <td>${escapeHtml(s.clientName || 'Público general')}</td>
+                <td>${escapeHtml(s.client || s.clientName || 'Público general')}</td>
                 <td><span class="badge badge-neutral">${escapeHtml(s.paymentMethod || 'Efectivo')}</span></td>
-                <td class="tabular"><strong>${formatCurrency(s.totalSale)}</strong></td>
+                <td class="tabular"><strong>${formatCurrency(Ledger && Ledger.getSaleSalonAmount ? Ledger.getSaleSalonAmount(s) : (s.totalSalon != null ? s.totalSalon : s.totalSale))}</strong></td>
+                <td class="tabular">${formatCurrency(s.totalSale)}</td>
                 <td>${escapeHtml(s.cashierName || s.attendedByName || '—')}</td>
               </tr>
             `).join('')}

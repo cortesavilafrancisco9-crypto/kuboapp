@@ -1,0 +1,552 @@
+/* Boutique de Productos — Luxury Aesthetic aligned with pv.css */
+
+.prod-workspace {
+  gap: 12px;
+}
+
+.prod-strip-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+
+.prod-quick-tabs,
+.prod-hist-subtabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.prod-strip-badges {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.prod-isolation-chip {
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #f9f3e6, #f3e8d2);
+  border: 1px solid rgba(184, 134, 75, 0.42);
+  color: #7d5322;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.prod-cut-reminder {
+  padding: 4px 6px 4px 12px;
+  border-radius: 999px;
+  background: rgba(180, 83, 9, 0.12);
+  border: 1px solid rgba(180, 83, 9, 0.34);
+  color: #92400e;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11.5px;
+}
+
+.prod-cash-pill .cash-status-dot.closed {
+  background: #d97706;
+  box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.22);
+}
+
+/* Full-height Boutique POS Grid */
+#tab-vender .pos-layout {
+  grid-template-columns: 1fr 395px;
+}
+
+.prod-catalog-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.prod-catalog-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 12px;
+  padding-bottom: 10px;
+}
+
+.prod-item-card {
+  position: relative;
+  text-align: left;
+  padding: 15px 16px;
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-xs);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.prod-item-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: linear-gradient(90deg, #d7b178, #b8864b);
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+
+.prod-item-card:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: rgba(184, 134, 75, 0.62);
+  box-shadow: 0 12px 24px rgba(24, 18, 28, 0.08);
+}
+
+.prod-item-card:hover:not(:disabled)::before {
+  opacity: 1;
+}
+
+.prod-item-card.out-of-stock {
+  opacity: 0.56;
+  cursor: not-allowed;
+  background: var(--bg-surface-alt);
+}
+
+.prod-item-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.prod-item-cat {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #8a5e2b;
+  background: var(--accent-primary-soft);
+  padding: 3px 8px;
+  border-radius: 999px;
+}
+
+.prod-stock-badge {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.prod-stock-badge.ok {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.prod-stock-badge.low {
+  background: rgba(217, 119, 6, 0.16);
+  color: #b45309;
+}
+
+.prod-stock-badge.out {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.prod-item-name {
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--text-primary);
+  line-height: 1.3;
+}
+
+.prod-item-brand {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.prod-item-bottom {
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.prod-item-price {
+  font-size: 16.5px;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.prod-item-add-chip {
+  font-size: 11px;
+  font-weight: 700;
+  color: #8a5e2b;
+  background: #faf3e5;
+  border: 1px solid rgba(184, 134, 75, 0.38);
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+
+/* Luxury Boutique Ticket Panel */
+.prod-ticket-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid rgba(184, 134, 75, 0.34);
+  box-shadow: var(--shadow-md);
+}
+
+.prod-ticket-hero {
+  padding: 14px 18px;
+  background: linear-gradient(135deg, #161219 0%, #261e2c 100%);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-bottom: 2px solid #b8864b;
+  flex-shrink: 0;
+}
+
+.prod-ticket-kicker {
+  display: block;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  color: #e4bc7d;
+}
+
+.prod-ticket-hero h3 {
+  margin: 2px 0 0;
+  font-family: var(--font-display);
+  font-size: 21px;
+  color: #ffffff;
+}
+
+.btn-ticket-clear {
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #f4d99b;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-ticket-clear:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.prod-register-gate {
+  margin: 12px 14px 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(217, 119, 6, 0.1);
+  border: 1px dashed rgba(180, 83, 9, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.prod-register-gate strong {
+  display: block;
+  font-size: 12.5px;
+  color: #92400e;
+}
+
+.prod-register-gate p {
+  margin: 2px 0 0;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.prod-ticket-items {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.prod-cart-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--bg-surface-alt);
+  border: 1px solid var(--border-subtle);
+}
+
+.prod-cart-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.prod-cart-info strong {
+  font-size: 12.5px;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.prod-cart-info span {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.prod-qty-ctrl {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.prod-qty-btn {
+  width: 25px;
+  height: 25px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: #ffffff;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.prod-qty-btn:hover {
+  border-color: var(--accent-primary);
+  color: #8a5e2b;
+}
+
+.prod-ticket-footer {
+  padding: 12px 14px 14px;
+  border-top: 1px solid var(--border-subtle);
+  background: var(--bg-surface-alt);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.prod-footer-inputs {
+  display: flex;
+  gap: 8px;
+}
+
+.prod-pay-pills {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.prod-pay-pill {
+  padding: 7px 6px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 150ms ease;
+}
+
+.prod-pay-pill.active {
+  background: #17131a;
+  border-color: #b8864b;
+  color: #f4d99b;
+}
+
+.prod-pay-pill[data-pay-method='Aplazo'].active {
+  background: linear-gradient(135deg, #101d1b, #172a27);
+  border-color: #53e2b8;
+  color: #53e2b8;
+}
+
+.prod-aplazo-quick {
+  margin-top: 0;
+  padding: 7px 10px;
+}
+
+.prod-totals-box {
+  padding: 11px 14px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #17131a 0%, #241c2b 100%);
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.prod-total-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.prod-total-row.grand {
+  padding-top: 5px;
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+  font-size: 16px;
+  font-weight: 800;
+  color: #f4d99b;
+}
+
+.prod-checkout-btn {
+  width: 100%;
+  padding: 11px 16px;
+  font-size: 13.5px;
+}
+
+/* Inventory & Expenses Tabs */
+.prod-inv-kpis {
+  grid-template-columns: repeat(5, 1fr);
+}
+
+.prod-inv-toolbar {
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.prod-expenses-grid {
+  display: grid;
+  grid-template-columns: minmax(340px, 0.92fr) minmax(380px, 1.28fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.prod-expense-form-card {
+  padding: 20px 22px;
+}
+
+.prod-section-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.prod-section-head h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 21px;
+}
+
+.prod-section-head p {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.prod-form-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.modal-subtitle {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+/* Product Cut Modal Card */
+.prod-cut-summary-card {
+  border-radius: 16px;
+  border: 1px solid var(--border-subtle);
+  background: #fcfaf6;
+  overflow: hidden;
+}
+
+.prod-cut-head {
+  padding: 14px 18px;
+  background: linear-gradient(135deg, #161219 0%, #271f2c 100%);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.prod-cut-head span {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #f4d99b;
+}
+
+.prod-cut-head h4 {
+  margin: 2px 0 0;
+  font-family: var(--font-display);
+  font-size: 20px;
+  color: #ffffff;
+}
+
+.prod-cut-rows {
+  padding: 14px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.prod-cut-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.prod-cut-divider {
+  height: 1px;
+  background: var(--border-subtle);
+  margin: 3px 0;
+}
+
+.prod-cut-row.highlight {
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.prod-cut-row.total {
+  padding: 10px 13px;
+  border-radius: 10px;
+  background: #17131a;
+  color: #f4d99b;
+  font-weight: 800;
+  font-size: 15px;
+}
+
+@media (max-width: 1120px) {
+  #tab-vender .pos-layout,
+  .prod-expenses-grid {
+    grid-template-columns: 1fr;
+  }
+  .prod-inv-kpis {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}

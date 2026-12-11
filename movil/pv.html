@@ -1,0 +1,997 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Plataforma Kubo — Punto de Venta</title>
+  <link rel="icon" type="image/png" href="imagenes/logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../css/pv.css" />
+  <link rel="stylesheet" href="../css/monthly-theme.css" />
+  <script src="../js/window-guard.js"></script>
+  <script src="../js/session-manager.js"></script>
+  <link rel="stylesheet" href="css/mobile-kubo.css" />
+</head>
+<body>
+  <!-- Luxury Page Loader -->
+  <div class="page-loader" id="page-loader" aria-hidden="true">
+    <div class="loader-ambient"></div>
+    <div class="loader-stage">
+      <div class="loader-crest">
+        <div class="loader-ring loader-ring-outer"></div>
+        <div class="loader-ring loader-ring-inner"></div>
+        <img src="imagenes/kubo.png" alt="Total Beauty" class="loader-logo" />
+      </div>
+      <div class="loader-bar-track">
+        <div class="loader-bar-fill"></div>
+      </div>
+      <p class="loader-caption">Preparando Punto de Venta</p>
+    </div>
+  </div>
+
+  <div class="app-shell sidebar-collapsed" id="app-shell">
+    <!-- Sidebar Navigation (Hamburger Drawer) -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand-block">
+        <img src="imagenes/logoh.png" alt="Total Beauty" class="sidebar-brand-logo" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+      </div>
+
+        <a class="nav-btn" href="menu.html" style="text-decoration: none;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+            <polyline points="9 22 9 12 15 12 15 22" />
+          </svg>
+          <span>Menú Principal</span>
+        </a>
+        <div style="margin: 8px 8px 6px; border-top: 1px solid rgba(255, 255, 255, 0.08);"></div>
+
+      <div class="nav-section-label">Operación</div>
+      <nav class="nav-list" aria-label="Navegación principal">
+        <button class="nav-btn active" data-tab="vender" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+            <path d="M3 6h18" />
+            <path d="M16 10a4 4 0 0 1-8 0" />
+          </svg>
+          <span>Vender</span>
+        </button>
+
+        <button class="nav-btn" data-tab="apartados" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect width="18" height="18" x="3" y="4" rx="2" />
+            <path d="M16 2v4" />
+            <path d="M8 2v4" />
+            <path d="M3 10h18" />
+            <path d="m9 16 2 2 4-4" />
+          </svg>
+          <span>Apartados</span>
+        </button>
+
+        <button class="nav-btn" data-tab="dia" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect width="18" height="18" x="3" y="4" rx="2" />
+            <path d="M16 2v4" />
+            <path d="M8 2v4" />
+            <path d="M3 10h18" />
+            <path d="M8 14h.01" />
+            <path d="M12 14h.01" />
+            <path d="M16 14h.01" />
+          </svg>
+          <span>Ventas del Día</span>
+        </button>
+        <br>
+   <div class="nav-section-label">Historico</div>
+        <button class="nav-btn" data-tab="periodos" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 3v18h18" />
+            <path d="M18 17V9" />
+            <path d="M13 17V5" />
+            <path d="M8 17v-3" />
+          </svg>
+          <span>Semana, Mes y Año</span>
+        </button>
+        <br>
+   <div class="nav-section-label">Configuración</div>
+        <button class="nav-btn" data-tab="config" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+          <span>Configuración</span>
+        </button>
+
+
+
+      </nav>
+        <button class="nav-btn" id="btn-pv-logout" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+            <polyline points="16 17 21 12 16 7" />
+            <line x1="21" y1="12" x2="9" y2="12" />
+          </svg>
+          <span>Cerrar Sesión</span>
+        </button>
+      <div class="sidebar-footer">
+        <div class="sidebar-stat" style="display: none;">
+          <span>Estaciones</span>
+          <strong class="tabular" id="sidebar-stations-count">0</strong>
+        </div>
+        <div class="sidebar-stat"  style="display: none;">
+          <span>Servicios</span>
+          <strong class="tabular" id="sidebar-services-count">0</strong>
+        </div>
+        <div class="sidebar-stat">
+          <span>Apartados activos</span>
+          <strong class="tabular" id="sidebar-apartados-count">0</strong>
+        </div>
+        <div class="sidebar-stat">
+          <span>Ventas hoy</span>
+          <strong class="tabular" id="sidebar-today-count">0</strong>
+        </div>
+      </div>
+    </aside>
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+    <!-- Main Workspace -->
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="hamburger-btn" id="btn-toggle-sidebar" aria-label="Mostrar u ocultar menú" title="Minimizar / expandir menú">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <line x1="3" y1="12" x2="21" y2="12" />
+              <line x1="3" y1="18" x2="21" y2="18" />
+            </svg>
+          </button>
+          <div class="topbar-title-group">
+            <h1 id="topbar-title">Punto de Venta</h1>
+            <p id="topbar-subtitle">Selecciona servicios y registra la venta.</p>
+          </div>
+        </div>
+        <div class="topbar-meta">
+          <a href="menu.html" class="btn btn-secondary btn-sm btn-topbar-menu" style="text-decoration: none;">← Menú</a>
+          <button type="button" class="btn-cash-status" id="btn-cash-close" title="Ver corte / Cerrar Caja">
+            <span class="cash-status-dot"></span>
+            <strong>Cerrar Caja</strong>
+          </button>
+          <button type="button" class="btn-aplazo-pos" id="btn-open-aplazo-pos" title="Abrir terminal Aplazo para vender con Aplazo">
+            <img src="https://cdn.aplazo.mx/logos/new-aplazo-logo-colores.svg" alt="Aplazo" onerror="this.onerror=null; this.src='imagenes/aplazo.png';" />
+            <span>Vender con Aplazo</span>
+          </button>
+          <div class="live-clock">
+            <span id="clock-date">—</span>
+            <span>·</span>
+            <strong class="tabular" id="clock-time">00:00:00</strong>
+          </div>
+        </div>
+      </header>
+
+      <main class="workspace-content">
+        <!-- ================================================================
+             TAB 1: VENDER (Default First View)
+             ================================================================ -->
+        <section class="tab-panel active" id="tab-vender">
+          <div class="pos-layout">
+            <!-- Left: Coupon Bar, Station Filters & Service Cards -->
+            <div class="pos-catalog">
+              <div class="card coupon-catalog-bar">
+                <div class="coupon-catalog-main">
+                  <div class="coupon-catalog-label">
+                    <span class="coupon-title">Ingresar Cupón</span>
+                  </div>
+                  <div class="coupon-input-row">
+                    <input type="text" class="form-control tabular" id="coupon-code-input" placeholder="Código de cupón (ej. CEJAS-0001)" autocomplete="off" />
+                    <button type="button" class="btn btn-secondary btn-sm" id="btn-apply-coupon">Aplicar Cupón</button>
+                    <a href="cupon.html" class="btn btn-primary btn-sm" id="btn-open-coupon-gen" style="text-decoration:none; white-space:nowrap;">Generar Cupón</a>
+                  </div>
+                </div>
+                <div class="coupon-feedback" id="coupon-feedback"></div>
+              </div>
+
+              <div class="card pos-toolbar">
+                <div class="station-pills" id="pos-station-filters">
+                  <!-- Populated dynamically -->
+                </div>
+                <div class="search-box">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="11" cy="11" r="8" />
+                    <path d="m21 21-4.3-4.3" />
+                  </svg>
+                  <input type="text" class="form-control" id="pos-search" placeholder="Buscar servicio..." autocomplete="off" />
+                </div>
+              </div>
+
+              <div class="services-grid-wrap" id="pos-services-container">
+                <!-- Populated dynamically -->
+              </div>
+            </div>
+
+            <!-- Right: Ticket / Checkout (3-Step Wizard) -->
+            <aside class="card pos-ticket">
+              <div class="ticket-header">
+                <h2>Ticket Actual</h2>
+                <span class="badge badge-neutral tabular" id="ticket-items-count">0 servicios</span>
+              </div>
+
+              <!-- Stepper Bar -->
+              <div class="ticket-steps-bar" role="tablist" aria-label="Pasos del ticket">
+                <button type="button" class="step-pill active" data-ticket-step="1">
+                  <span class="step-num">1</span>
+                  <span>Servicios</span>
+                </button>
+                <button type="button" class="step-pill" data-ticket-step="2">
+                  <span class="step-num">2</span>
+                  <span>Cliente</span>
+                </button>
+                <button type="button" class="step-pill" data-ticket-step="3">
+                  <span class="step-num">3</span>
+                  <span>Confirmar</span>
+                </button>
+              </div>
+
+              <!-- PASO 1: Seleccionar servicios/productos -->
+              <div class="ticket-step-panel active" id="ticket-step-1">
+                <div class="ticket-items" id="ticket-items-list">
+                  <!-- Populated dynamically -->
+                </div>
+
+                <div class="ticket-footer">
+                  <div class="ticket-summary">
+                    <div class="summary-row total" style="border-top: none; padding-top: 0;">
+                      <span>Total Venta</span>
+                      <strong class="tabular" id="ticket-sale-total">$0.00</strong>
+                    </div>
+                  </div>
+                  <div class="ticket-actions">
+                    <button type="button" class="btn btn-secondary" id="btn-clear-ticket">Limpiar</button>
+                    <button type="button" class="btn btn-primary" id="btn-step1-next" disabled>Siguiente: Cliente →</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- PASO 2: Ingresar datos del cliente -->
+              <div class="ticket-step-panel" id="ticket-step-2">
+                <div class="ticket-step-body">
+                  <div class="form-group">
+                    <label class="form-label" for="sale-client">Nombre de la clienta </label>
+                    <input type="text" class="form-control" id="sale-client" placeholder="Ej. Sofía (solo nombre, sin apellidos)" autocomplete="off" />
+                  </div>
+
+                  <div class="form-group">
+                    <label class="form-label" for="sale-whatsapp">Número de WhatsApp</label>
+                    <input type="tel" class="form-control tabular" id="sale-whatsapp" placeholder="Ej. 5512345678" autocomplete="off" />
+                  </div>
+
+                  <div class="visits-preview-box" id="client-visits-preview">
+                    
+                  </div>
+
+                  <div class="performers-step-box" id="step2-performers-box">
+                    <!-- Populated dynamically -->
+                  </div>
+
+                  <div class="form-group">
+                    <label class="form-label" for="sale-payment">Método de pago</label>
+                    <select class="form-control" id="sale-payment">
+                      <option value="Efectivo">Efectivo</option>
+                      <option value="Tarjeta">Tarjeta</option>
+                      <option value="Transferencia">Transferencia</option>
+                      <option value="Aplazo">Aplazo</option>
+                      <option value="Tarjeta Digital de Regalo">Tarjeta Digital de Regalo</option>
+                    </select>
+                  </div>
+
+                  <div id="sale-giftcard-box" style="display:none; padding:12px; border-radius:12px; border:1px solid rgba(184,134,75,0.42); background:rgba(244,211,139,0.1); margin-bottom:12px;">
+                    <label class="form-label" for="sale-giftcard-code" style="margin-bottom:6px;">Código Tarjeta Digital de Regalo (12 dígitos)</label>
+                    <input type="text" class="form-control tabular" id="sale-giftcard-code" placeholder="Ej. 4829 1048 5732" maxlength="16" autocomplete="off" style="letter-spacing:0.08em; font-weight:700;" />
+                    <div id="sale-giftcard-status" style="margin-top:6px; font-size:12px; font-weight:600; color:var(--text-secondary);">Ingresa los 12 dígitos de la tarjeta para validar su saldo.</div>
+                  </div>
+
+                  <div class="aplazo-checkout-quick" id="aplazo-checkout-quick">
+                    <div class="aplazo-checkout-quick-info">
+                      <strong>Pago a plazos con Aplazo</strong>
+                    </div>
+                    <button type="button" class="btn-aplazo" id="btn-ticket-open-aplazo" title="Cobrar con Aplazo">
+                      <img src="https://cdn.aplazo.mx/logos/new-aplazo-logo-colores.svg" alt="Aplazo" onerror="this.onerror=null; this.src='imagenes/aplazo.png';" />
+                      
+                    </button>
+                  </div>
+                </div>
+
+                <div class="ticket-footer">
+                  <div class="ticket-actions">
+                    <button type="button" class="btn btn-secondary" id="btn-step2-back">← Atrás</button>
+                    <button type="button" class="btn btn-primary" id="btn-step2-next">Siguiente: Confirmar →</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- PASO 3: Confirmar venta -->
+              <div class="ticket-step-panel" id="ticket-step-3">
+                <div class="ticket-step-body">
+                  <div id="confirm-summary-container">
+                    <!-- Populated dynamically -->
+                  </div>
+
+                  <div class="step3-retoque-card" id="step3-retoque-card">
+                    <div class="step3-retoque-head">
+                      <div>
+                        <span class="step3-retoque-kicker">Seguimiento obligatorio</span>
+                        <h4>¿Necesita un retoque posterior?</h4>
+                      </div>
+                      <span class="badge badge-danger" id="step3-retoque-badge">Obligatorio</span>
+                    </div>
+
+                    <div class="retoque-choice-grid">
+                      <button type="button" class="retoque-choice-btn" id="btn-retoque-no" data-retoque-choice="no">
+                        <span class="retoque-choice-dot"></span>
+                        <div>
+                          <strong>No</strong>
+                          <span>No requiere retoque</span>
+                        </div>
+                      </button>
+                      <button type="button" class="retoque-choice-btn" id="btn-retoque-si" data-retoque-choice="si">
+                        <span class="retoque-choice-dot"></span>
+                        <div>
+                          <strong>Sí</strong>
+                          <span>Programar fecha de retoque</span>
+                        </div>
+                      </button>
+                    </div>
+
+                    <div class="retoque-date-panel" id="retoque-date-panel" style="display: none;">
+                      <label class="form-label" for="sale-retoque-date">Día que le toca retoque (Calendario) *</label>
+                      <input type="date" class="form-control tabular" id="sale-retoque-date" />
+                      <div class="retoque-quick-chips" aria-label="Sugerencias rápidas de días">
+                        <button type="button" class="retoque-chip-btn" data-retoque-days="7">+7 días</button>
+                        <button type="button" class="retoque-chip-btn" data-retoque-days="15">+15 días</button>
+                        <button type="button" class="retoque-chip-btn" data-retoque-days="21">+21 días</button>
+                        <button type="button" class="retoque-chip-btn" data-retoque-days="30">+30 días</button>
+                      </div>
+                    </div>
+
+                    <p class="retoque-status-hint pending" id="step3-retoque-hint">
+                      Responde si necesita retoque para habilitar Confirmar Venta.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="ticket-footer">
+                  <div class="ticket-actions">
+                    <button type="button" class="btn btn-secondary" id="btn-step3-back">← Atrás</button>
+                    <button type="button" class="btn btn-primary" id="btn-complete-sale" disabled>Confirmar Venta</button>
+                  </div>
+                </div>
+              </div>
+            </aside>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             TAB 2: APARTADOS Y CITAS (Agenda Total Beauty + Abonos + Venta del Día)
+             ================================================================ -->
+        <section class="tab-panel" id="tab-apartados">
+          <div class="apartados-layout">
+            <!-- Left: Crear Apartado -->
+            <aside class="card apartados-builder">
+              <div class="ticket-header">
+                <h2>Nuevo Apartado</h2>
+                <span class="badge badge-station">Kubo App</span>
+              </div>
+
+              <div class="apartados-builder-body">
+                <div class="ticket-meta-grid">
+                  <div class="form-group">
+                    <label class="form-label" for="apt-client">Nombre</label>
+                    <input type="text" class="form-control" id="apt-client" placeholder="(solo el nombre) Ej. Sofía" autocomplete="off" />
+                  </div><br>
+                  <div class="form-group">
+                    <label class="form-label" for="apt-phone">Número de teléfono</label>
+                    <input type="tel" class="form-control tabular" id="apt-phone" placeholder="Ej. 5512345678" autocomplete="off" />
+                  </div>
+                </div>
+<br>
+                <div class="apt-add-service-box">
+                  <span class="coupon-title" style="text-align: center;">Agregar servicios</span>
+                  <div class="apt-add-grid">
+                    <div class="form-group" style="grid-column: 1 / -1;"><br>
+                      <div class="search-box" style="width: 100%;">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <circle cx="11" cy="11" r="8" />
+                          <path d="m21 21-4.3-4.3" />
+                        </svg>
+                        <input type="text" class="form-control" id="apt-service-search" placeholder="Buscar servicio por nombre o estación..." autocomplete="off" />
+                      </div>
+                    </div>
+                    <div class="form-group" style="grid-column: 1 / -1;">
+                      <label class="form-label" for="apt-service-select" style="text-align: center;">Servicio</label>
+                      <select class="form-control" id="apt-service-select"></select>
+                    </div>
+                    <div class="form-group">
+                      <label class="form-label" for="apt-service-date" style="text-align: center;">Día</label>
+                      <input type="date" class="form-control tabular" id="apt-service-date" />
+                    </div>
+                    <div class="form-group">
+                      <label class="form-label" for="apt-service-time" style="text-align: center;">Hora</label>
+                      <input type="time" class="form-control tabular" id="apt-service-time" />
+                    </div><br></div>
+                    <button type="button" class="btn btn-secondary" id="btn-apt-add-service" style="height: 35px; width: 100%;">+ Agregar</button>
+                  
+                </div>
+
+                <div class="apt-draft-list" id="apt-draft-items">
+                  <!-- Populated dynamically -->
+                </div><br>
+<hr><br>
+                <div class="ticket-meta-grid">
+                  <div class="apt-add-grid">
+                  <div class="form-group">
+                    <label class="form-label" for="apt-deposit-input">Anticipo ($ con el que aparta)</label>
+                    <input type="number" class="form-control tabular" id="apt-deposit-input" min="50" step="0.01" placeholder="Mínimo 50.00" />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="apt-deposit-method">Método del anticipo</label>
+                    <select class="form-control" id="apt-deposit-method">
+                      <option value="Efectivo">Efectivo</option>
+                      <option value="Tarjeta">Tarjeta</option>
+                      <option value="Transferencia">Transferencia</option>
+                      <option value="Aplazo">Aplazo</option>
+                      <option value="Tarjeta Digital de Regalo">Tarjeta Digital de Regalo</option>
+                    </select>
+                  </div>
+                  </div>
+                  <div id="apt-giftcard-box" style="display:none; padding:12px; border-radius:12px; border:1px solid rgba(184,134,75,0.42); background:rgba(244,211,139,0.1); margin-top:8px;">
+                    <label class="form-label" for="apt-giftcard-code" style="margin-bottom:6px;">Código Tarjeta Digital de Regalo (12 dígitos)</label>
+                    <input type="text" class="form-control tabular" id="apt-giftcard-code" placeholder="Ej. 4829 1048 5732" maxlength="16" autocomplete="off" style="letter-spacing:0.08em; font-weight:700;" />
+                    <div id="apt-giftcard-status" style="margin-top:6px; font-size:12px; font-weight:600; color:var(--text-secondary);">Ingresa los 12 dígitos de la tarjeta para validar su saldo.</div>
+                  </div><br>
+                </div>
+
+                <div class="apt-calendar-guests" style="display: none;">
+                  <strong>Sincronizado en Calendario Total Beauty:</strong>
+                  <span>Las citas quedan guardadas automáticamente en la Agenda compartida (calendario.html).</span>
+                </div>
+              </div>
+
+              <div class="ticket-footer">
+                <div class="ticket-summary">
+                  <div class="summary-row">
+                    <span>Total Servicios</span>
+                    <strong class="tabular" id="apt-total-display">$0.00</strong>
+                  </div>
+                  <div class="summary-row total">
+                    <span>Resta el día del servicio</span>
+                    <strong class="tabular" id="apt-remaining-display">$0.00</strong>
+                  </div>
+                </div>
+
+                <div class="ticket-actions">
+                  <button type="button" class="btn btn-secondary" id="btn-apt-clear">Limpiar</button>
+                  <button type="button" class="btn btn-primary" id="btn-apt-submit" disabled>Confirmar y Agendar</button>
+                </div>
+              </div>
+            </aside>
+
+            <!-- Right: Lista y Seguimiento de Apartados -->
+            <div class="apartados-list-col">
+              <div class="card section-header-bar">
+                <div class="filter-group">
+                  <div class="segmented-control" role="tablist" aria-label="Filtrar apartados">
+                    <button type="button" class="segmented-btn active" data-apt-filter="active">Pendientes / En salón</button>
+                    <button type="button" class="segmented-btn" data-apt-filter="completed">Completados</button>
+                    <button type="button" class="segmented-btn" data-apt-filter="all">Todos</button>
+                  </div>
+                </div>
+                <div class="filter-group">
+                  <div class="search-box" style="width: 175px;">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <circle cx="11" cy="11" r="8" />
+                      <path d="m21 21-4.3-4.3" />
+                    </svg>
+                    <input type="text" class="form-control" id="apt-search" placeholder="Buscar nombre o teléfono..." autocomplete="off" />
+                  </div>
+                  <span class="badge badge-neutral tabular" id="apt-count-badge">0 apartados</span>
+                </div>
+              </div>
+
+              <div class="card table-card">
+                <div class="table-card-header">
+                  <h3>Citas y Apartados Registrados</h3>
+                  <span class="badge badge-neutral">Confirma asistencia, registra abonos y pasa a Venta del Día</span>
+                </div>
+                <div class="table-scroll" id="apartados-table-container">
+                  <!-- Populated dynamically -->
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             TAB 3: VENTAS DEL DÍA
+             ================================================================ -->
+        <section class="tab-panel scroll-panel" id="tab-dia">
+          <div class="card section-header-bar">
+            <div class="filter-group">
+              <label class="form-label" for="daily-date-input">Fecha:</label>
+              <input type="date" class="form-control" id="daily-date-input" style="width: 175px;" />
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-daily-today">Hoy</button>
+            </div>
+            <div class="badge badge-neutral" id="daily-date-label">—</div>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="card kpi-card">
+              <span class="kpi-label">Ventas Realizadas</span>
+              <strong class="kpi-value tabular" id="daily-kpi-count">0</strong>
+              <span class="kpi-sub">Tickets cerrados en el día</span>
+            </div>
+            <div class="card kpi-card">
+              <span class="kpi-label">$ Apartados</span>
+              <strong class="kpi-value accent tabular" id="daily-kpi-apartados">$0.00</strong>
+              <span class="kpi-sub" id="daily-kpi-apartados-sub">Anticipos y abonos del día</span>
+            </div>
+            <div class="card kpi-card">
+              <span class="kpi-label">Total Salón</span>
+              <strong class="kpi-value tabular" id="daily-kpi-salon">$0.00</strong>
+              <span class="kpi-sub">Suma a precio del salón</span>
+            </div>
+            <div class="card kpi-card">
+              <span class="kpi-label">Servicios Vendidos</span>
+              <strong class="kpi-value tabular" id="daily-kpi-services">0</strong>
+              <span class="kpi-sub">Unidades acumuladas</span>
+            </div>
+          </div>
+
+          <div class="card payment-breakdown-card">
+            <div class="payment-breakdown-header">
+              <h3>Corte por Método de Pago (hoy · Precio del Salón)</h3>
+              <span class="badge badge-station tabular" id="daily-methods-total-badge">Total Salón: $0.00</span>
+            </div>
+            <div class="payment-methods-grid" id="daily-payment-methods-grid">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+
+          <div class="card discount-alert-card" id="daily-discounts-alert" style="display:none;"></div>
+
+          <div class="card table-card">
+            <div class="table-card-header">
+              <h3>Detalle de Ventas del Día</h3>
+              <span class="badge badge-neutral tabular" id="daily-table-badge">0 registros</span>
+            </div>
+            <div class="table-scroll" id="daily-table-container">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             TAB 3: VENTAS POR SEMANA, MES Y AÑO
+             ================================================================ -->
+        <section class="tab-panel scroll-panel" id="tab-periodos">
+          <div class="card section-header-bar">
+            <div class="filter-group">
+              <div class="segmented-control" role="tablist" aria-label="Tipo de periodo">
+                <button type="button" class="segmented-btn active" data-period="week">Semana</button>
+                <button type="button" class="segmented-btn" data-period="month">Mes</button>
+                <button type="button" class="segmented-btn" data-period="year">Año</button>
+              </div>
+
+              <div id="period-picker-wrap">
+                <input type="date" class="form-control" id="period-week-input" style="width: 175px;" title="Selecciona cualquier día de la semana" />
+                <input type="month" class="form-control" id="period-month-input" style="width: 175px; display: none;" />
+                <input type="number" class="form-control" id="period-year-input" min="2020" max="2100" step="1" style="width: 120px; display: none;" />
+              </div>
+            </div>
+            <div class="badge badge-station" id="period-range-label">—</div>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="card kpi-card">
+              <span class="kpi-label">Ventas del Periodo</span>
+              <strong class="kpi-value tabular" id="period-kpi-count">0</strong>
+              <span class="kpi-sub">Tickets registrados</span>
+            </div>
+            <div class="card kpi-card">
+              <span class="kpi-label">Total Venta</span>
+              <strong class="kpi-value accent tabular" id="period-kpi-sale">$0.00</strong>
+              <span class="kpi-sub">Acumulado precio de venta</span>
+            </div>
+            <div class="card kpi-card">
+              <span class="kpi-label">Total Salón</span>
+              <strong class="kpi-value tabular" id="period-kpi-salon">$0.00</strong>
+              <span class="kpi-sub">Acumulado precio del salón</span>
+            </div>
+            <div class="card kpi-card">
+              <span class="kpi-label">Ticket Promedio</span>
+              <strong class="kpi-value tabular" id="period-kpi-avg">$0.00</strong>
+              <span class="kpi-sub">Promedio por venta</span>
+            </div>
+          </div>
+
+          <div class="reports-split">
+            <div class="card chart-card">
+              <div class="chart-card-header">
+                <h3 id="period-chart-title">Comportamiento del Periodo</h3>
+                <span class="badge badge-neutral">Precio de venta</span>
+              </div>
+              <div class="bar-chart" id="period-bar-chart">
+                <!-- Populated dynamically -->
+              </div>
+            </div>
+
+            <div class="card chart-card">
+              <div class="chart-card-header">
+                <h3>Desglose por Estación</h3>
+                <span class="badge badge-neutral" id="period-stations-badge">0 estaciones</span>
+              </div>
+              <div class="breakdown-list" id="period-station-breakdown">
+                <!-- Populated dynamically -->
+              </div>
+            </div>
+          </div>
+
+          <div class="card table-card">
+            <div class="table-card-header">
+              <h3>Historial de Ventas del Periodo</h3>
+              <span class="badge badge-neutral tabular" id="period-table-badge">0 registros</span>
+            </div>
+            <div class="table-scroll" id="period-table-container">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             TAB 4: CONFIGURACIÓN (Estaciones, Servicios y Precios)
+             ================================================================ -->
+        <section class="tab-panel" id="tab-config">
+          <div id="config-no-cash-banner" style="display:none; align-items:center; justify-content:space-between; gap:12px; padding:12px 16px; margin-bottom:16px; border-radius:12px; background:rgba(212,166,74,0.14); border:1px solid rgba(212,166,74,0.45);">
+            <span style="font-size:13px; font-weight:600; color:#5a3e10;">Modo Configuración sin apertura de caja. Cuando termines, presiona «Aperturar Caja» para comenzar a vender.</span>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-config-open-cash-modal">Aperturar Caja</button>
+          </div>
+          <div class="config-layout">
+            <!-- Left Column: Estaciones -->
+            <div class="config-column">
+              <form class="card config-form-card" id="form-add-station">
+                <h3>Estaciones</h3>
+                <div class="form-group">
+                  <label class="form-label" for="station-name-input">Nombre de la estación</label>
+                  <input type="text" class="form-control" id="station-name-input" placeholder="Ej. Cabina 1, Área de Uñas..." required autocomplete="off" />
+                </div>
+                <button type="submit" class="btn btn-primary">Agregar Estación</button>
+              </form>
+
+              <div class="card table-card">
+                <div class="table-card-header">
+                  <h3>Estaciones Registradas</h3>
+                  <span class="badge badge-neutral tabular" id="config-stations-badge">0</span>
+                </div>
+                <div class="station-list" id="config-stations-list">
+                  <!-- Populated dynamically -->
+                </div>
+              </div>
+            </div>
+
+            <!-- Right Column: Servicios y Precios -->
+            <div class="config-column">
+              <form class="card config-form-card" id="form-add-service">
+                <h3>Agregar Servicio y Precios</h3>
+                <div class="inline-form-row">
+                  <div class="form-group">
+                    <label class="form-label" for="service-name-input">Nombre del servicio</label>
+                    <input type="text" class="form-control" id="service-name-input" placeholder="Nombre del servicio" required autocomplete="off" />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="service-station-select">Estación asignada</label>
+                    <select class="form-control" id="service-station-select" required>
+                      <!-- Populated dynamically -->
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="service-sale-price-input">Precio de venta</label>
+                    <input type="number" class="form-control tabular" id="service-sale-price-input" min="0" step="0.01" placeholder="0.00" required />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="service-salon-price-input">Precio del salón</label>
+                    <input type="number" class="form-control tabular" id="service-salon-price-input" min="0" step="0.01" placeholder="0.00" required />
+                  </div>
+                  <button type="submit" class="btn btn-primary" id="btn-submit-service">Agregar</button>
+                </div>
+              </form>
+
+              <div class="card table-card">
+                <div class="table-card-header">
+                  <h3>Catálogo de Servicios y Precios</h3>
+                  <span class="badge badge-neutral tabular" id="config-services-badge">0 servicios</span>
+                </div>
+                <div class="table-scroll" id="config-services-container">
+                  <!-- Populated dynamically -->
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Reusable Modal -->
+  <div class="modal-backdrop" id="app-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modal-title">Detalle</h3>
+        <button type="button" class="btn-secondary btn-sm" id="modal-close-x">Cerrar</button>
+      </div>
+      <div class="modal-body" id="modal-body"></div>
+      <div class="modal-footer" id="modal-footer"></div>
+    </div>
+  </div>
+
+  <!-- Customer Receipt Modal (Ticket Llamativo) -->
+  <div class="modal-backdrop" id="receipt-modal" role="dialog" aria-modal="true" aria-label="Ticket de Compra">
+    <div class="receipt-modal-card">
+      <div class="receipt-scroll-area">
+        <div class="receipt-ticket" id="ticket-capture-area">
+          <!-- Populated dynamically -->
+        </div>
+        <div class="receipt-status-pill" id="receipt-clipboard-status">
+          Preparando captura del ticket...
+        </div>
+        <div class="receipt-calendar-links" id="receipt-calendar-links" style="display:none;"></div>
+      </div>
+      <div class="receipt-modal-actions">
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-receipt-copy">Copiar Imagen</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-receipt-download">Descargar PNG</button>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="btn btn-primary btn-sm" id="btn-receipt-whatsapp">Abrir WhatsApp</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-receipt-close">Cerrar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Aplazo POS Iframe Modal -->
+  <div class="modal-backdrop" id="aplazo-pos-modal" role="dialog" aria-modal="true" aria-label="Vender con Aplazo">
+    <div class="aplazo-modal-card">
+      <div class="aplazo-modal-header">
+        <div class="aplazo-modal-brand">
+          <div class="aplazo-modal-logo-wrap">
+            <img src="https://cdn.aplazo.mx/logos/new-aplazo-logo-colores.svg" alt="Aplazo" class="aplazo-modal-logo" onerror="this.onerror=null; this.src='imagenes/aplazo.png';" />
+          </div>
+          <div>
+            <h3>Vender con Aplazo</h3>
+            <span>Terminal POS de autorización y cobro</span>
+          </div>
+        </div>
+        <div class="aplazo-modal-tools">
+          <div class="aplazo-ticket-total-pill">
+            <span>Ticket Actual:</span>
+            <strong class="tabular" id="aplazo-modal-ticket-total">$0.00</strong>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-aplazo-reload">Recargar</button>
+          <a href="https://posui.aplazo.mx/authorization/login" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm" style="text-decoration:none; display:inline-flex; align-items:center;">Abrir externa ↗</a>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-aplazo-close">Cerrar</button>
+        </div>
+      </div>
+      <div class="aplazo-iframe-stage">
+        <iframe
+          id="aplazo-pos-iframe"
+          title="Portal Aplazo POS"
+          allow="camera; microphone; clipboard-read; clipboard-write; payment"
+          referrerpolicy="no-referrer-when-downgrade"
+        ></iframe>
+      </div>
+      <div class="aplazo-modal-footer">
+        <span class="aplazo-modal-hint">Autoriza el cobro en Aplazo y finaliza el ticket con método de pago <strong>Aplazo</strong>.</span>
+        <button type="button" class="btn btn-primary btn-sm" id="btn-aplazo-use-method">Seleccionar Aplazo en Ticket</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Apertura de Caja Modal (Obligatorio antes de vender, fondo desenfocado) -->
+  <div class="modal-backdrop cash-backdrop" id="cash-open-modal" role="dialog" aria-modal="true" aria-labelledby="cash-open-title">
+    <div class="modal-card cash-modal-card">
+      <div class="cash-modal-hero">
+        <img src="imagenes/logo.png" alt="Plataforma Kubo" class="cash-modal-logo" onerror="this.style.display='none'" />
+        <div>
+          <span class="cash-modal-kicker" style="text-align: center;">Plataforma Kubo · Control de Caja</span>
+        </div>
+      </div>
+
+      <form id="form-cash-open" class="modal-body" novalidate>
+        <div class="confirm-card">
+          <div class="confirm-row">
+            <span>Inició sesión</span>
+            <strong id="cash-open-session-user">—</strong>
+          </div>
+          <div class="confirm-row">
+            <span>Fecha y hora</span>
+            <strong class="tabular" id="cash-open-datetime">—</strong>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="cash-open-amount">Fondo inicial en caja </label>
+          <input type="number" class="form-control tabular" id="cash-open-amount" min="0" step="0.01" placeholder="$0.00" required />
+          <small style="display:block; margin-top:6px; font-size:12px; color:#6b6270; line-height:1.45;">
+            Cuenta todo el efectivo físico en caja. Si al cerrar el turno anterior <strong>no se registró un depósito</strong> en «Registrar Depósito», todo ese dinero sigue en caja y debe contarse en este monto.
+          </small>
+        </div>
+
+        <div class="form-group" style="display: none;">
+          <label class="form-label" for="cash-open-reminder">Recordatorio para cerrar caja antes de irse</label>
+          <select class="form-control" id="cash-open-reminder">
+            <option value="15" selected>Cada 15 minutos (Recomendado)</option>
+            <option value="30">Cada 30 minutos</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="cash-open-notes">Observaciones de apertura </label>
+          <input type="text" class="form-control" id="cash-open-notes" placeholder="Ej. Cambio en monedas..." autocomplete="off" />
+        </div>
+
+        <div class="cash-open-audit-warning" id="cash-open-audit-warning" style="display: none;">
+          <strong>⚠️ Descuadre detectado en apertura</strong>
+          <p>
+            El monto reportado no cuadra con el efectivo esperado del cierre anterior (descontando únicamente los depósitos registrados en «Registrar Depósito»).
+            Si no se registró depósito, todo el efectivo del cierre anterior debe seguir en caja. Por favor vuelve a contar todo el efectivo antes de continuar.
+          </p>
+          <div class="cash-open-audit-actions">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-cash-open-recount">Volver a contar</button>
+            <button type="button" class="btn btn-primary btn-sm cash-audit-force-btn" id="btn-cash-open-audit">Es todo el efectivo · Iniciar Auditoría</button>
+          </div>
+        </div>
+      </form>
+
+      <div class="modal-footer">
+        <a href="menu.html" class="btn btn-secondary" style="text-decoration: none;">Volver al Menú</a>
+        <button type="button" class="btn btn-secondary" id="btn-cash-open-config">Configuración</button>
+        <button type="submit" class="btn btn-primary" id="btn-cash-open-submit" form="form-cash-open">Aperturar Caja y Vender</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cierre de Caja Modal (Captura para grupo + Instrucciones ) -->
+  <div class="modal-backdrop" id="cash-close-modal" role="dialog" aria-modal="true" aria-labelledby="cash-close-title">
+    <div class="modal-card cash-close-modal-card">
+      <div class="modal-header">
+        <h3 id="cash-close-title">Cierre de Caja · Corte del Turno</h3>
+        <button type="button" class="btn-secondary btn-sm" id="btn-cash-close-x">Cerrar</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="cash-close-capture-card" id="cash-close-capture-card">
+          <div class="cash-capture-top">
+            <div class="cash-capture-brand">
+              <img src="imagenes/logo.png" alt="Plataforma Kubo" onerror="this.style.display='none'" />
+              <div>
+                <span>Plataforma Kubo · Corte de Caja</span>
+                <strong>Resumen para Envío al Grupo</strong>
+              </div>
+            </div>
+            <span class="badge badge-station">Corte Oficial</span>
+          </div>
+
+          <div class="cash-capture-meta">
+            <div class="cash-meta-item">
+              <span>Fecha y Hora</span>
+              <strong class="tabular" id="cash-close-datetime">—</strong>
+            </div>
+            <div class="cash-meta-item">
+              <span>Inició sesión en el sistema</span>
+              <strong id="cash-close-session-user">—</strong>
+            </div>
+            <div class="cash-meta-item">
+              <span>Apertura del turno</span>
+              <strong class="tabular" id="cash-close-open-info">—</strong>
+            </div>
+          </div>
+
+          <div class="cash-santander-list">
+            <div class="cash-santander-row">
+              <div class="cash-santander-info">
+                <strong>Efectivo esperado en caja para depositar</strong>
+                <span>Depositar solo billetes a <strong>tarjeta Santander 5579 0870 2191 0739</strong> (el restante queda en caja)</span>
+                <small id="cash-close-drawer-note">Fondo inicial: $0.00 · Esperado en gaveta: $0.00</small>
+                <div class="cash-close-shortage-pill" id="cash-close-shortage-pill" style="display: none;"></div>
+              </div>
+              <div class="cash-santander-amount tabular" id="cash-close-cash-amount">$0.00</div>
+            </div>
+
+            <div class="cash-santander-row">
+              <div class="cash-santander-info">
+                <strong>Transferencias</strong>
+                <span>Deben ser transferidas a la <strong>cuenta Santander</strong></span>
+              </div>
+              <div class="cash-santander-amount tabular" id="cash-close-transfer-amount">$0.00</div>
+            </div>
+
+            <div class="cash-santander-row">
+              <div class="cash-santander-info">
+                <strong>Pagos con Tarjeta</strong>
+                <span>Correspondiente a cobros con terminal / <strong>cuenta Santander</strong></span>
+              </div>
+              <div class="cash-santander-amount tabular" id="cash-close-card-amount">$0.00</div>
+            </div>
+
+            <div class="cash-santander-row muted" id="cash-close-aplazo-row">
+              <div class="cash-santander-info">
+                <strong>Aplazo</strong>
+                <span>Cobros autorizados con Aplazo en el turno</span>
+              </div>
+              <div class="cash-santander-amount tabular" id="cash-close-aplazo-amount">$0.00</div>
+            </div>
+
+            <div class="cash-santander-row muted" id="cash-close-giftcard-row">
+              <div class="cash-santander-info">
+                <strong>Tarjeta Digital de Regalo</strong>
+                <span>Servicios y abonos cubiertos con saldo de tarjetas digitales</span>
+              </div>
+              <div class="cash-santander-amount tabular" id="cash-close-giftcard-amount">$0.00</div>
+            </div>
+          </div>
+
+          <div class="cash-capture-total-bar">
+            <span>Total Cobrado en el Turno</span>
+            <strong class="tabular" id="cash-close-total-amount">$0.00</strong>
+          </div>
+        </div>
+
+        <div class="receipt-status-pill" id="cash-close-copy-status">
+          Presiona "Capturar Resumen" para copiar solo esta tarjeta y pegarla en WhatsApp.
+        </div>
+
+        <div class="cash-close-deposit-callout">
+          <div>
+            <strong>Depósito diario Santander · 5579 0870 2191 0739</strong>
+            <span>Deposita únicamente billetes y registra tu folio + foto del comprobante.</span>
+          </div>
+          <a href="depositos.html" class="btn btn-secondary btn-sm" id="btn-cash-close-go-deposit" style="text-decoration:none; white-space:nowrap;">Ir a Registrar Depósito →</a>
+        </div>
+      </div>
+
+      <div class="modal-footer cash-close-footer">
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="btn btn-primary" id="btn-cash-close-copy">Capturar Resumen</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-cash-close-download">Descargar PNG</button>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="btn btn-secondary" id="btn-cash-close-cancel">Seguir vendiendo</button>
+          <button type="button" class="btn btn-primary" id="btn-cash-close-confirm">Confirmar Cierre</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Recordatorio Constante de Cierre de Caja -->
+  <div class="cash-reminder-banner" id="cash-reminder-banner" role="status" aria-live="polite">
+    <div class="cash-reminder-body">
+      <strong>Recordatorio de Cierre de Caja</strong>
+      <p id="cash-reminder-text">No olvides cerrar caja antes de irte: revisa efectivo, transferencias y tarjeta para Santander y envía tu captura al grupo.</p>
+    </div>
+    <div class="cash-reminder-actions">
+      <button type="button" class="btn btn-primary btn-sm" id="btn-reminder-open-close">Cerrar Caja ahora</button>
+      <button type="button" class="btn btn-secondary btn-sm" id="btn-reminder-dismiss">Entendido</button>
+    </div>
+  </div>
+
+  <!-- Toast Notifications -->
+  <div class="toast-container" id="toast-container" aria-live="polite"></div>
+
+  <script src="../js/logos-data.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="../js/firebase-config.js"></script>
+  <script src="../js/firebase-sync.js"></script>
+  <script src="../js/page-state.js"></script>
+  <script src="../js/monthly-theme.js"></script>
+  <script src="../js/pv.js"></script>
+</body>
+</html>

@@ -12,6 +12,9 @@
 
   const CASH_REGISTER_KEY = 'tb_pv_cash_register';
   const CASH_HISTORY_KEY = 'tb_pv_cash_history';
+  const PROD_CASH_REGISTER_KEY = 'tb_prod_cash_register';
+  const PROD_CASH_HISTORY_KEY = 'tb_prod_cash_history';
+  const PROD_SALES_KEY = 'tb_prod_sales';
   const CASH_LEDGER_KEY = 'tb_cash_ledger';
   const CASH_DEPOSITS_KEY = 'tb_cash_deposits';
   const CASH_AUDITS_KEY = 'tb_cash_audits';
@@ -26,6 +29,8 @@
     { key: 'egresos', label: 'Egresos y Gastos', defaultNonAdmin: true },
     { key: 'resdia', label: 'Resumen del Día', defaultNonAdmin: true },
     { key: 'depositos', label: 'Registrar Depósito', defaultNonAdmin: true },
+    { key: 'prod', label: 'Productos (POS Independiente)', defaultNonAdmin: true },
+    { key: 'tdl', label: 'Tarjeta Digital de Regalo', defaultNonAdmin: true },
     { key: 'cupon', label: 'Generador de Cupones', defaultNonAdmin: true },
     { key: 'auditoria', label: 'Auditoría de Caja', defaultNonAdmin: false },
     { key: 'dashboard', label: 'Dashboard Ejecutivo', defaultNonAdmin: false },
@@ -44,6 +49,8 @@
     'egresos.html': 'egresos',
     'resdia.html': 'resdia',
     'depositos.html': 'depositos',
+    'prod.html': 'prod',
+    'tdl.html': 'tdl',
     'cupon.html': 'cupon',
     'auditoria.html': 'auditoria',
     'dasboard.html': 'dashboard',
@@ -206,6 +213,12 @@
     if (sectionKey === 'depositos' && policy.allowedSections.includes('pv') && !policy.allowedSections.includes('depositos')) {
       return true;
     }
+    if (sectionKey === 'prod' && policy.allowedSections.includes('pv') && !policy.allowedSections.includes('prod')) {
+      return true;
+    }
+    if (sectionKey === 'tdl' && policy.allowedSections.includes('pv') && !policy.allowedSections.includes('tdl')) {
+      return true;
+    }
     return policy.allowedSections.includes(sectionKey);
   }
 
@@ -213,6 +226,20 @@
     const data = safeParse(localStorage.getItem(PERSISTENT_KEY));
     if (!data || !data.username) return null;
     return data;
+  }
+
+  function getDeviceId() {
+    const key = 'tb_device_id';
+    try {
+      let id = localStorage.getItem(key);
+      if (!id) {
+        id = `dev_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+        localStorage.setItem(key, id);
+      }
+      return id;
+    } catch {
+      return `dev_mem_${Date.now().toString(36)}`;
+    }
   }
 
   function triggerForcedLogout(sessionData) {
@@ -230,6 +257,9 @@
       localStorage.removeItem(LAST_ACTIVITY_KEY);
       localStorage.removeItem(IDLE_LOCK_KEY);
       sessionStorage.removeItem(ACTIVE_KEY);
+      if (window.TBFirebaseSync && typeof window.TBFirebaseSync.releaseUserDeviceSession === 'function' && sessionData && sessionData.username) {
+        window.TBFirebaseSync.releaseUserDeviceSession(sessionData.username, getDeviceId(), true);
+      }
     } catch {
       // Ignore storage errors
     }
@@ -241,6 +271,26 @@
 
   function roundMoney(val) {
     return Math.round((Number(val) || 0) * 100) / 100;
+  }
+
+  function getSaleSalonAmount(sale) {
+    if (!sale) return 0;
+    const saleVal = Number(sale.totalSale || 0);
+    const hasSalon = sale.totalSalon !== undefined && sale.totalSalon !== null && Number.isFinite(Number(sale.totalSalon));
+    if (!hasSalon) return roundMoney(Math.max(0, saleVal));
+    const salonVal = Number(sale.totalSalon);
+    return roundMoney(Math.max(0, Math.min(salonVal, saleVal)));
+  }
+
+  function getApartadoPaymentSalonAmount(apt, payment) {
+    if (!payment) return 0;
+    const payAmt = Number(payment.amount || 0);
+    if (!Number.isFinite(payAmt) || payAmt <= 0) return 0;
+    const saleTotal = Number((apt && apt.totalSale) || 0);
+    const hasSalon = apt && apt.totalSalon !== undefined && apt.totalSalon !== null && Number.isFinite(Number(apt.totalSalon));
+    if (!hasSalon || saleTotal <= 0) return roundMoney(payAmt);
+    const ratio = Math.min(1, Math.max(0, Number(apt.totalSalon) / saleTotal));
+    return roundMoney(payAmt * ratio);
   }
 
   function createDefaultLedger() {
@@ -258,12 +308,126 @@
     };
   }
 
-  function readCashLedger() {
+  function readStoredCashLedgerRaw() {
     const raw = safeParse(localStorage.getItem(CASH_LEDGER_KEY));
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
       return createDefaultLedger();
     }
     return { ...createDefaultLedger(), ...raw };
+  }
+
+  function getSortedClosedHistory() {
+    const raw = safeParse(localStorage.getItem(CASH_HISTORY_KEY));
+    if (!Array.isArray(raw)) return [];
+    return raw
+      .filter((h) => h && h.closedAt)
+      .slice()
+      .sort((a, b) => new Date(b.closedAt || 0).getTime() - new Date(a.closedAt || 0).getTime());
+  }
+
+  function getLatestClosedShiftBefore(maxMs = Infinity) {
+    const sorted = getSortedClosedHistory();
+    return sorted.find((h) => {
+      const ms = new Date(h.closedAt || 0).getTime();
+      return Number.isFinite(ms) && ms <= maxMs;
+    }) || null;
+  }
+
+  function computeChainExpectedAfterClose(prevClose, beforeMs = Infinity, inclusiveEnd = false) {
+    if (!prevClose || !prevClose.closedAt) {
+      return { expected: 0, baseExpectedClose: 0, depositsAfter: 0, adjustedAfter: 0 };
+    }
+    const prevSummary = prevClose.summary || {};
+    const baseExpectedClose = roundMoney(
+      prevSummary.drawerCashExpectedTotal !== undefined
+        ? prevSummary.drawerCashExpectedTotal
+        : (prevSummary.drawerCashTotal !== undefined ? prevSummary.drawerCashTotal : 0)
+    );
+    const prevCloseMs = new Date(prevClose.closedAt).getTime();
+    const prevId = String(prevClose.id || '');
+    const deposits = readCashDeposits();
+    const audits = readCashAudits();
+
+    const depositsAfter = roundMoney(
+      deposits
+        .filter((d) => {
+          if (!d) return false;
+          // Depósito registrado mientras el turno estaba abierto ya fue descontado en prevSummary
+          if (!d.appliedToClosedLedger && prevId && String(d.shiftId || '') === prevId) {
+            return false;
+          }
+          const ts = new Date(d.timestamp || 0).getTime();
+          if (!Number.isFinite(ts)) return false;
+          const afterPrev = d.appliedToClosedLedger ? ts >= prevCloseMs : ts > prevCloseMs;
+          const beforeLimit = inclusiveEnd ? ts <= beforeMs : ts < beforeMs;
+          return afterPrev && beforeLimit;
+        })
+        .reduce((sum, d) => sum + Number(d.amount || 0), 0)
+    );
+
+    const adjustedAfter = roundMoney(
+      audits
+        .filter((a) => {
+          if (!a || a.status !== 'resolved' || a.resolutionAction !== 'adjust_expected') return false;
+          const resolvedMs = new Date(a.resolvedAt || a.createdAt || 0).getTime();
+          if (!Number.isFinite(resolvedMs) || resolvedMs <= prevCloseMs) return false;
+          return inclusiveEnd ? resolvedMs <= beforeMs : resolvedMs < beforeMs;
+        })
+        .reduce((sum, a) => {
+          const val = a.shortage !== undefined ? Number(a.shortage) : -Number(a.discrepancy || 0);
+          return sum + (Number.isFinite(val) ? val : 0);
+        }, 0)
+    );
+
+    return {
+      expected: roundMoney(baseExpectedClose - depositsAfter - adjustedAfter),
+      baseExpectedClose,
+      depositsAfter,
+      adjustedAfter,
+    };
+  }
+
+  function reconcileCashLedger(persistIfChanged = false) {
+    const stored = readStoredCashLedgerRaw();
+    const latestClose = getLatestClosedShiftBefore(Infinity);
+    if (!latestClose) {
+      return stored;
+    }
+
+    const chain = computeChainExpectedAfterClose(latestClose, Infinity, true);
+    const prevSummary = latestClose.summary || {};
+    const sameShift = Boolean(stored.initialized && String(stored.lastClosedShiftId || '') === String(latestClose.id || ''));
+
+    const reconciled = {
+      ...stored,
+      initialized: true,
+      expectedDrawerCash: chain.expected,
+      pendingShortage: sameShift
+        ? roundMoney(stored.pendingShortage || 0)
+        : roundMoney(prevSummary.openingShortage || 0),
+      lastCloseDrawerPhysical: roundMoney(
+        prevSummary.drawerCashTotal !== undefined ? prevSummary.drawerCashTotal : chain.baseExpectedClose
+      ),
+      lastCloseExpectedCash: chain.baseExpectedClose,
+      lastClosedShiftId: latestClose.id || stored.lastClosedShiftId,
+      lastClosedDateKey: latestClose.closedDateKey || stored.lastClosedDateKey || getLocalDateKey(new Date()),
+      lastClosedByName: latestClose.closedByName || latestClose.closedByUsername || stored.lastClosedByName || '—',
+      depositsSinceLastClose: chain.depositsAfter,
+    };
+
+    if (
+      persistIfChanged &&
+      (!stored.initialized ||
+        !sameShift ||
+        Math.abs(roundMoney(stored.expectedDrawerCash) - reconciled.expectedDrawerCash) >= 0.01)
+    ) {
+      return writeCashLedger(reconciled);
+    }
+    return reconciled;
+  }
+
+  function readCashLedger() {
+    return reconcileCashLedger(false);
   }
 
   function writeCashLedger(ledgerObj) {
@@ -319,23 +483,31 @@
     const deposits = readCashDeposits();
 
     let efectivo = 0;
+    let salesEfectivo = 0;
+    let apartadosEfectivo = 0;
     let transferencia = 0;
     let tarjeta = 0;
     let aplazo = 0;
+    let tarjetaRegalo = 0;
 
-    const addAmount = (method, amount) => {
+    const addAmount = (method, amount, source = '') => {
       const val = Number(amount || 0);
       if (!Number.isFinite(val) || val <= 0) return;
       if (method === 'Transferencia') transferencia += val;
       else if (method === 'Tarjeta') tarjeta += val;
       else if (method === 'Aplazo') aplazo += val;
-      else efectivo += val;
+      else if (method === 'Tarjeta Digital de Regalo') tarjetaRegalo += val;
+      else {
+        efectivo += val;
+        if (source === 'sale') salesEfectivo += val;
+        else if (source === 'apartado') apartadosEfectivo += val;
+      }
     };
 
     (Array.isArray(sales) ? sales : []).forEach((sale) => {
       const ts = new Date((sale && sale.timestamp) || 0).getTime();
-      if (ts >= openedMs) {
-        addAmount(sale.paymentMethod || 'Efectivo', sale.totalSale);
+      if (ts >= openedMs && !sale.fromApartadoFolio) {
+        addAmount(sale.paymentMethod || 'Efectivo', getSaleSalonAmount(sale), 'sale');
       }
     });
 
@@ -343,7 +515,7 @@
       (Array.isArray(apt && apt.payments) ? apt.payments : []).forEach((p) => {
         const ts = new Date((p && p.timestamp) || 0).getTime();
         if (ts >= openedMs) {
-          addAmount(p.method || 'Efectivo', p.amount);
+          addAmount(p.method || 'Efectivo', getApartadoPaymentSalonAmount(apt, p), 'apartado');
         }
       });
     });
@@ -356,18 +528,45 @@
 
     const depositsShift = roundMoney(
       deposits
-        .filter((d) => !d.appliedToClosedLedger && new Date((d && d.timestamp) || 0).getTime() >= openedMs)
+        .filter((d) => {
+          if (!d || d.appliedToClosedLedger) return false;
+          if (cashReg && cashReg.id && d.shiftId && String(d.shiftId) === String(cashReg.id)) return true;
+          const ts = new Date(d.timestamp || 0).getTime();
+          return Number.isFinite(ts) && ts >= openedMs;
+        })
         .reduce((sum, d) => sum + Number(d.amount || 0), 0)
     );
 
     const opening = roundMoney((cashReg && cashReg.openingAmount) || 0);
     const hasExpected = cashReg && cashReg.expectedOpeningAmount !== undefined && cashReg.expectedOpeningAmount !== null;
-    const expectedOpening = roundMoney(hasExpected ? cashReg.expectedOpeningAmount : opening);
+    let expectedOpening = roundMoney(hasExpected ? cashReg.expectedOpeningAmount : opening);
+    if (openedMs > 0) {
+      const prevClose = getLatestClosedShiftBefore(openedMs);
+      if (prevClose) {
+        const chainOpen = computeChainExpectedAfterClose(prevClose, openedMs, false);
+        if (chainOpen.expected > expectedOpening + 0.01) {
+          expectedOpening = chainOpen.expected;
+        }
+      }
+    }
+    if (cashReg && cashReg.id) {
+      const shiftForgivenShortage = roundMoney(
+        readCashAudits()
+          .filter((a) => a && a.status === 'resolved' && a.resolutionAction === 'adjust_expected' && String(a.shiftId || '') === String(cashReg.id))
+          .reduce((sum, a) => {
+            const val = a.shortage !== undefined ? Number(a.shortage) : -Number(a.discrepancy || 0);
+            return sum + (Number.isFinite(val) ? val : 0);
+          }, 0)
+      );
+      if (Math.abs(shiftForgivenShortage) >= 0.01) {
+        expectedOpening = roundMoney(expectedOpening - shiftForgivenShortage);
+      }
+    }
     const openingDiscrepancy = roundMoney(opening - expectedOpening);
     const openingShortage = roundMoney(expectedOpening - opening);
 
     const efectivoNeto = roundMoney(efectivo - egresosShift);
-    const totalCobrado = roundMoney(efectivo + transferencia + tarjeta + aplazo - egresosShift);
+    const totalCobrado = roundMoney(efectivo + transferencia + tarjeta + aplazo + tarjetaRegalo - egresosShift);
     const drawerCashTotal = roundMoney(opening + efectivoNeto - depositsShift);
     const drawerCashExpectedTotal = roundMoney(expectedOpening + efectivoNeto - depositsShift);
 
@@ -378,11 +577,14 @@
       openingShortage,
       efectivo: efectivoNeto,
       efectivoBruto: roundMoney(efectivo),
+      salesEfectivo: roundMoney(salesEfectivo),
+      apartadosEfectivo: roundMoney(apartadosEfectivo),
       egresosShift,
       depositsShift,
       transferencia: roundMoney(transferencia),
       tarjeta: roundMoney(tarjeta),
       aplazo: roundMoney(aplazo),
+      tarjetaRegalo: roundMoney(tarjetaRegalo),
       totalCobrado,
       drawerCashTotal,
       drawerCashExpectedTotal,
@@ -521,6 +723,9 @@
     const nextHistory = Array.isArray(history) ? [closedRecord, ...history] : [closedRecord];
 
     try {
+      if (window.TBFirebaseSync && typeof window.TBFirebaseSync.markRegisterClosed === 'function') {
+        window.TBFirebaseSync.markRegisterClosed(cashReg.id);
+      }
       localStorage.setItem(CASH_HISTORY_KEY, JSON.stringify(nextHistory));
       localStorage.removeItem(CASH_REGISTER_KEY);
       applyClosedShiftToLedger(closedRecord);
@@ -626,6 +831,8 @@
 
   let expiryTimerId = null;
   let idleTimerId = null;
+  let stopDeviceWatchFn = null;
+  let isManualLogoutInProgress = false;
   let lastActivityWriteMs = 0;
 
   function readLastActivityMs() {
@@ -724,7 +931,7 @@
         </div>
 
         <p style="margin:0 0 18px; font-size:13px; line-height:1.5; color:rgba(248,244,237,0.82);">
-          Por seguridad tras 20 minutos sin actividad en Kubo, ingresa tu contraseña para continuar.
+          Por seguridad tras 20 minutos sin actividad en Kubo, ingresa la contraseña de <strong style="color:#f4d38b;">${escapeHtml(info.name)}</strong> para ingresar o autorizar cambiar de usuario.
         </p>
 
         <div style="text-align:left; margin-bottom:8px;">
@@ -773,6 +980,28 @@
 
     if (switchBtn) {
       switchBtn.addEventListener('click', () => {
+        const pwd = passEl ? passEl.value : '';
+        if (!pwd) {
+          if (errEl) {
+            errEl.textContent = `${info.name} debe ingresar su contraseña para autorizar el cambio de usuario.`;
+          }
+          if (passEl) {
+            passEl.style.borderColor = '#fb7185';
+            passEl.focus();
+          }
+          return;
+        }
+        const check = verifyUserPassword(sess.username, pwd);
+        if (!check.ok) {
+          if (errEl) errEl.textContent = check.reason;
+          if (passEl) {
+            passEl.style.borderColor = '#fb7185';
+            passEl.focus();
+            passEl.select();
+          }
+          return;
+        }
+        clearIdleLock();
         window.TBSessionManager.manualLogout('index.html');
       });
     }
@@ -879,6 +1108,142 @@
     }
   }
 
+  function checkLogoutCashBlockers(targetUser = null) {
+    const active = (targetUser && targetUser.username ? targetUser : null) ||
+      safeParse(sessionStorage.getItem(ACTIVE_KEY)) ||
+      readPersistentSession();
+    const currentUsername = String((active && active.username) || '').trim().toLowerCase();
+
+    const pvReg = safeParse(localStorage.getItem(CASH_REGISTER_KEY));
+    const pvGlobalOpen = Boolean(pvReg && pvReg.openedAt && !pvReg.closedAt);
+    const pvOpenedBy = String((pvReg && pvReg.openedByUsername) || '').trim().toLowerCase();
+    const pvOpen = Boolean(pvGlobalOpen && currentUsername && pvOpenedBy && pvOpenedBy === currentUsername);
+
+    const prodReg = safeParse(localStorage.getItem(PROD_CASH_REGISTER_KEY));
+    const prodRegisterOpen = Boolean(prodReg && prodReg.openedAt && !prodReg.closedAt);
+    const prodOpenedBy = String((prodReg && prodReg.openedByUsername) || '').trim().toLowerCase();
+    const prodOpenedByMe = Boolean(prodRegisterOpen && currentUsername && prodOpenedBy && prodOpenedBy === currentUsername);
+
+    const prodSalesRaw = safeParse(localStorage.getItem(PROD_SALES_KEY));
+    const prodSales = Array.isArray(prodSalesRaw) ? prodSalesRaw : [];
+    const prodHistRaw = safeParse(localStorage.getItem(PROD_CASH_HISTORY_KEY));
+    const prodHist = Array.isArray(prodHistRaw) ? prodHistRaw : [];
+
+    const lastCutMs = prodHist.reduce((mx, h) => {
+      const t = new Date((h && h.closedAt) || 0).getTime();
+      return Number.isFinite(t) ? Math.max(mx, t) : mx;
+    }, 0);
+
+    const unclosedSales = prodSales.filter((s) => {
+      if (!s || s.closedInCutId) return false;
+      if (lastCutMs === 0) return true;
+      const ts = new Date(s.timestamp || 0).getTime();
+      return !Number.isFinite(ts) || ts > lastCutMs;
+    });
+
+    const unclosedSalesCount = unclosedSales.length;
+    const unclosedSalesTotal = roundMoney(unclosedSales.reduce((acc, s) => acc + (Number(s.totalSale) || 0), 0));
+    const hasProdIncomePending = unclosedSalesCount > 0 && unclosedSalesTotal > 0;
+
+    // Solo quien aperturó la caja de productos queda bloqueado hasta cerrarla
+    const prodBlocked = prodOpenedByMe;
+
+    return {
+      blocked: pvOpen || prodBlocked,
+      pvOpen,
+      pvGlobalOpen,
+      pvOpenedByUsername: pvOpenedBy,
+      prodBlocked,
+      prodOpenedByMe,
+      prodOpenedByUsername: prodOpenedBy,
+      hasProdIncomePending,
+      unclosedSalesCount,
+      unclosedSalesTotal,
+      prodRegisterOpen,
+      checkedUsername: currentUsername,
+    };
+  }
+
+  function formatMxCurrency(val) {
+    return `$${(Number(val) || 0).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  }
+
+  function renderLogoutBlockedModal(block) {
+    if (!document.body || !block) return;
+    const old = document.getElementById('tb-logout-blocked-modal');
+    if (old) old.remove();
+
+    const items = [];
+    if (block.pvOpen) {
+      items.push(`
+        <li style="padding:10px 12px; border-radius:10px; background:rgba(185,28,28,0.16); border:1px solid rgba(252,165,165,0.35); text-align:left;">
+          <strong style="color:#fecaca; display:block;">• Caja de Servicios (pv.html) aperturada por ti</strong>
+          <span style="font-size:12px; color:rgba(248,244,237,0.84);">Como tú aperturaste la caja de servicios, realiza su Cierre / Corte antes de cerrar tu sesión.</span>
+        </li>
+      `);
+    }
+    if (block.prodBlocked) {
+      const prodDetail = block.unclosedSalesCount > 0
+        ? `(${formatMxCurrency(block.unclosedSalesTotal)} · ${block.unclosedSalesCount} venta(s) pendientes de corte)`
+        : '(Caja de productos abierta por ti)';
+      items.push(`
+        <li style="padding:10px 12px; border-radius:10px; background:rgba(185,28,28,0.16); border:1px solid rgba(252,165,165,0.35); text-align:left;">
+          <strong style="color:#fecaca; display:block;">• Caja de Productos (prod.html) pendiente de corte ${prodDetail}</strong>
+          <span style="font-size:12px; color:rgba(248,244,237,0.84);">Realiza el Corte de Caja de Productos en prod.html para poder cerrar sesión.</span>
+        </li>
+      `);
+    }
+
+    const modal = document.createElement('div');
+    modal.id = 'tb-logout-blocked-modal';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.style.cssText = [
+      'position:fixed',
+      'inset:0',
+      'z-index:99997',
+      'display:flex',
+      'align-items:center',
+      'justify-content:center',
+      'padding:24px',
+      'background:rgba(14,10,16,0.82)',
+      'backdrop-filter:blur(8px)',
+      'font-family:"Plus Jakarta Sans", "Segoe UI", Arial, sans-serif',
+      'color:#f8f4ed',
+    ].join(';');
+
+    modal.innerHTML = `
+      <div style="width:min(510px, 95vw); background:linear-gradient(155deg, #1c151f 0%, #271b1c 100%); border:1.5px solid rgba(252,165,165,0.52); border-radius:20px; padding:26px 24px; box-shadow:0 26px 65px rgba(0,0,0,0.6);">
+        <div style="display:inline-flex; padding:5px 12px; border-radius:999px; background:rgba(220,38,38,0.22); border:1px solid rgba(252,165,165,0.45); color:#fecaca; font-size:11px; font-weight:800; letter-spacing:0.1em; text-transform:uppercase; margin-bottom:12px;">
+          ⚠️ Cierre de Sesión Bloqueado
+        </div>
+        <h2 style="margin:0 0 8px; font-family:'Cormorant Garamond', Georgia, serif; font-size:28px; color:#ffffff;">
+          Falta realizar tu corte de caja antes de salir
+        </h2>
+        <p style="margin:0 0 14px; font-size:13px; line-height:1.5; color:rgba(248,244,237,0.84);">
+          Únicamente el usuario que aperturó la caja debe cerrar su corte antes de salir (los demás usuarios pueden cerrar sesión normalmente):
+        </p>
+        <ul style="list-style:none; margin:0 0 18px; padding:0; display:flex; flex-direction:column; gap:8px;">
+          ${items.join('')}
+        </ul>
+        <div style="display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap;">
+          ${block.pvOpen ? '<a href="pv.html" style="padding:10px 14px; border-radius:10px; background:rgba(244,211,139,0.16); border:1px solid rgba(244,211,139,0.48); color:#f4d38b; font-size:12.5px; font-weight:700; text-decoration:none;">Ir a Caja pv.html →</a>' : ''}
+          ${block.prodBlocked ? '<a href="prod.html?corte=1" style="padding:10px 14px; border-radius:10px; background:rgba(244,211,139,0.16); border:1px solid rgba(244,211,139,0.48); color:#f4d38b; font-size:12.5px; font-weight:700; text-decoration:none;">Ir a Corte prod.html →</a>' : ''}
+          <button type="button" id="btn-tb-logout-blocked-close" style="padding:10px 16px; border-radius:10px; border:none; background:linear-gradient(135deg, #d4a64a 0%, #b5832b 100%); color:#17131a; font-size:12.5px; font-weight:800; cursor:pointer;">
+            Entendido
+          </button>
+        </div>
+      </div>
+    `;
+
+    document.body.appendChild(modal);
+    const closeBtn = document.getElementById('btn-tb-logout-blocked-close');
+    if (closeBtn) closeBtn.addEventListener('click', () => modal.remove());
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) modal.remove();
+    });
+  }
+
   function checkExpiryNow() {
     checkCashRegisterAutoClose();
 
@@ -965,6 +1330,33 @@
       } else {
         renderForcedLogoutOverlay();
       }
+    } else if (sess) {
+      const bindDeviceWatch = () => {
+        if (isManualLogoutInProgress) return;
+        if (window.TBFirebaseSync && typeof window.TBFirebaseSync.watchUserDeviceSession === 'function') {
+          if (typeof stopDeviceWatchFn === 'function') {
+            stopDeviceWatchFn();
+            stopDeviceWatchFn = null;
+          }
+          stopDeviceWatchFn = window.TBFirebaseSync.watchUserDeviceSession(sess.username, getDeviceId(), () => {
+            if (isManualLogoutInProgress) return;
+            if (expiryTimerId) clearTimeout(expiryTimerId);
+            if (idleTimerId) clearTimeout(idleTimerId);
+            localStorage.removeItem(PERSISTENT_KEY);
+            localStorage.removeItem(NOTICE_KEY);
+            localStorage.removeItem(LAST_ACTIVITY_KEY);
+            localStorage.removeItem(IDLE_LOCK_KEY);
+            clearStoredPolicy();
+            sessionStorage.removeItem(ACTIVE_KEY);
+            window.location.replace('index.html?kicked=1');
+          });
+        }
+      };
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => setTimeout(bindDeviceWatch, 120), { once: true });
+      } else {
+        setTimeout(bindDeviceWatch, 120);
+      }
     }
   })();
 
@@ -1000,11 +1392,208 @@
     }
   });
 
+  const GIFT_CARDS_KEY = 'tb_gift_cards';
+
+  const GIFT_CARD_THEMES = [
+    { amount: 200, name: 'Rosa Cuarzo', tag: 'GLOW', motif: 'petals', start: '#ff75b5', mid: '#d9387a', end: '#7e1042', accent: '#ffe7f2', glow: '#ffb3d6' },
+    { amount: 300, name: 'Champagne Perla', tag: 'PEARL', motif: 'bubbles', start: '#e6be7a', mid: '#b98234', end: '#5c380f', accent: '#fff7e1', glow: '#fde4ad' },
+    { amount: 500, name: 'Esmeralda Velvet', tag: 'BOTÁNICA', motif: 'botanical', start: '#22c58b', mid: '#05875c', end: '#033828', accent: '#d1fae5', glow: '#6ee7b7' },
+    { amount: 800, name: 'Zafiro Aurora', tag: 'AURORA', motif: 'waves', start: '#38bdf8', mid: '#2563eb', end: '#0f1f5c', accent: '#e0f2fe', glow: '#7dd3fc' },
+    { amount: 1000, name: 'Amatista Cristal', tag: 'CRISTAL', motif: 'facets', start: '#c084fc', mid: '#7c3aed', end: '#2e1065', accent: '#f3e8ff', glow: '#d8b4fe' },
+    { amount: 1200, name: 'Coral Atardecer', tag: 'SUNSET', motif: 'sunburst', start: '#ff8a7a', mid: '#e11d48', end: '#78102f', accent: '#ffe4e6', glow: '#fda4af' },
+    { amount: 1400, name: 'Turquesa Marina', tag: 'OCEAN', motif: 'ripples', start: '#2dd4bf', mid: '#0d9488', end: '#063837', accent: '#ccfbf1', glow: '#5eead4' },
+    { amount: 1600, name: 'Rubí Terciopelo', tag: 'ROYAL', motif: 'velvet', start: '#fb7185', mid: '#be123c', end: '#4a0418', accent: '#ffe4e6', glow: '#fda4af' },
+    { amount: 1900, name: 'Galaxia Platino', tag: 'PLATINO', motif: 'constellation', start: '#818cf8', mid: '#3730a3', end: '#110f36', accent: '#e0e7ff', glow: '#c7d2fe' },
+    { amount: 2000, name: 'Negro Diamante Oro', tag: 'BLACK VIP', motif: 'diamond', start: '#3d2c42', mid: '#1a1220', end: '#07050a', accent: '#f8db8b', glow: '#f5c451' },
+  ];
+
+  function normalizeGiftCardCode(raw) {
+    return String(raw || '').replace(/\D/g, '').slice(0, 12);
+  }
+
+  function formatGiftCardCode(raw) {
+    const clean = String(raw || '').replace(/\D/g, '');
+    if (clean.length !== 12) return clean || '———— ———— ————';
+    return `${clean.slice(0, 4)} ${clean.slice(4, 8)} ${clean.slice(8, 12)}`;
+  }
+
+  function formatMaskedGiftCardCode(raw) {
+    const clean = String(raw || '').replace(/\D/g, '');
+    if (clean.length !== 12) return '•••• •••• ••••';
+    return `•••• •••• ${clean.slice(-4)}`;
+  }
+
+  function generateUniqueAccessPin(last4Raw, cardsList) {
+    const last4 = String(last4Raw || '').replace(/\D/g, '').slice(-4);
+    const list = Array.isArray(cardsList) ? cardsList : readGiftCards();
+    const usedPins = new Set(
+      list
+        .map((c) => String((c && c.accessPin) || '').replace(/\D/g, ''))
+        .filter((p) => p.length === 4)
+    );
+    const blockedPairs = new Set(
+      list
+        .map((c) => `${String((c && c.code) || '').replace(/\D/g, '').slice(-4)}:${String((c && c.accessPin) || '').replace(/\D/g, '')}`)
+    );
+
+    const isTrivial = (pin) => /^(\d)\1{3}$/.test(pin) || pin === '1234' || pin === '4321' || pin === '0123';
+
+    for (let attempt = 0; attempt < 1000; attempt += 1) {
+      const pin = String(Math.floor(1000 + Math.random() * 9000));
+      if (pin === last4) continue;
+      if (isTrivial(pin)) continue;
+      if (usedPins.has(pin)) continue;
+      if (blockedPairs.has(`${last4}:${pin}`)) continue;
+      return pin;
+    }
+
+    for (let n = 1000; n <= 9999; n += 1) {
+      const pin = String(n);
+      if (pin !== last4 && !blockedPairs.has(`${last4}:${pin}`) && !usedPins.has(pin)) {
+        return pin;
+      }
+    }
+
+    for (let n = 0; n <= 9999; n += 1) {
+      const pin = String(n).padStart(4, '0');
+      if (pin !== last4 && !blockedPairs.has(`${last4}:${pin}`)) {
+        return pin;
+      }
+    }
+    return last4 === '8492' ? '3719' : '8492';
+  }
+
+  function findGiftCardByLast4AndPin(rawLast4, rawPin, cardsList) {
+    const last4 = String(rawLast4 || '').replace(/\D/g, '');
+    const pin = String(rawPin || '').replace(/\D/g, '');
+    if (last4.length !== 4 || pin.length !== 4 || last4 === pin) return null;
+    const list = Array.isArray(cardsList) ? cardsList : readGiftCards();
+    return list.find((c) => {
+      if (!c) return false;
+      const codeDigits = String(c.code || '').replace(/\D/g, '');
+      const cardLast4 = String(c.last4 || codeDigits.slice(-4)).replace(/\D/g, '');
+      const cardPin = String(c.accessPin || '').replace(/\D/g, '');
+      return cardLast4 === last4 && cardPin === pin;
+    }) || null;
+  }
+
+  function readGiftCards() {
+    const arr = safeParse(localStorage.getItem(GIFT_CARDS_KEY));
+    return Array.isArray(arr) ? arr : [];
+  }
+
+  function saveGiftCards(arr) {
+    try {
+      localStorage.setItem(GIFT_CARDS_KEY, JSON.stringify(Array.isArray(arr) ? arr : []));
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  function findGiftCardByCode(rawCode) {
+    const code = normalizeGiftCardCode(rawCode);
+    if (code.length !== 12) return null;
+    const list = readGiftCards();
+    return list.find((c) => c && normalizeGiftCardCode(c.code) === code) || null;
+  }
+
+  function redeemGiftCard({ code, amount, reference, userObj }) {
+    const cleanCode = normalizeGiftCardCode(code);
+    if (cleanCode.length !== 12) {
+      return { ok: false, error: 'El código de la tarjeta digital debe tener 12 dígitos.' };
+    }
+    const amt = roundMoney(amount);
+    if (!Number.isFinite(amt) || amt <= 0) {
+      return { ok: false, error: 'El monto a descontar debe ser mayor a $0.00.' };
+    }
+
+    const cards = readGiftCards();
+    const idx = cards.findIndex((c) => c && normalizeGiftCardCode(c.code) === cleanCode);
+    if (idx === -1) {
+      return { ok: false, error: 'No existe ninguna Tarjeta Digital de Regalo con ese código de 12 dígitos.' };
+    }
+
+    const target = cards[idx];
+    const currentBal = roundMoney(target.balance);
+    if (currentBal <= 0) {
+      return { ok: false, error: 'Esta Tarjeta Digital ya no tiene saldo disponible ($0.00).' };
+    }
+    if (amt > currentBal + 0.001) {
+      return {
+        ok: false,
+        error: `Saldo insuficiente en la tarjeta (disponible: $${currentBal.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}, requerido: $${amt.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}).`,
+      };
+    }
+
+    const now = new Date();
+    const nextBalance = Math.max(0, roundMoney(currentBal - amt));
+    const move = {
+      id: `gcmv_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+      type: 'redeem',
+      amount: amt,
+      balanceBefore: currentBal,
+      balanceAfter: nextBalance,
+      dateKey: getLocalDateKey(now),
+      timestamp: now.toISOString(),
+      reference: String(reference || 'Consumo en salón').trim(),
+      byUsername: (userObj && userObj.username) || '',
+      byName: (userObj && (userObj.name || userObj.username)) || '',
+    };
+
+    const existingMoves = Array.isArray(target.movements) ? target.movements : [];
+    const updatedCard = {
+      ...target,
+      balance: nextBalance,
+      status: nextBalance <= 0 ? 'depleted' : 'active',
+      lastUsedAt: now.toISOString(),
+      movements: [move, ...existingMoves],
+    };
+
+    cards[idx] = updatedCard;
+    saveGiftCards(cards);
+    return { ok: true, card: updatedCard, deducted: amt, balanceAfter: nextBalance };
+  }
+
+  const GIFT_CARD_ADMIN_TEST_THEME = {
+    amount: 0,
+    name: 'Prueba Admin',
+    tag: 'TEST $0',
+    motif: 'constellation',
+    start: '#475569',
+    mid: '#1e293b',
+    end: '#090d16',
+    accent: '#fde047',
+    glow: '#94a3b8',
+    isAdminTest: true,
+  };
+
+  window.TBGiftCards = {
+    STORAGE_KEY: GIFT_CARDS_KEY,
+    THEMES: GIFT_CARD_THEMES,
+    ADMIN_TEST_THEME: GIFT_CARD_ADMIN_TEST_THEME,
+    normalizeCode: normalizeGiftCardCode,
+    formatCode: formatGiftCardCode,
+    formatMaskedCode: formatMaskedGiftCardCode,
+    generateAccessPin: generateUniqueAccessPin,
+    findByLast4AndPin: findGiftCardByLast4AndPin,
+    readAll: readGiftCards,
+    saveAll: saveGiftCards,
+    findByCode: findGiftCardByCode,
+    redeem: redeemGiftCard,
+    getThemeForAmount(amount) {
+      if (Number(amount) === 0) return GIFT_CARD_ADMIN_TEST_THEME;
+      return GIFT_CARD_THEMES.find((t) => Number(t.amount) === Number(amount)) || GIFT_CARD_THEMES[2];
+    },
+  };
+
   window.TBCashLedger = {
     SANTANDER_CARD,
     SANTANDER_CARD_FORMATTED,
     roundMoney,
+    getSaleSalonAmount,
+    getApartadoPaymentSalonAmount,
     readCashLedger,
+    reconcileCashLedger,
     writeCashLedger,
     readCashDeposits,
     saveCashDeposits,
@@ -1033,6 +1622,7 @@
     },
     startSession(userObj, downloadedPolicy = null) {
       if (!userObj || !userObj.username) return null;
+      isManualLogoutInProgress = false;
       const now = new Date();
       const record = {
         username: userObj.username,
@@ -1045,6 +1635,7 @@
       };
       localStorage.removeItem(NOTICE_KEY);
       localStorage.removeItem(IDLE_LOCK_KEY);
+      localStorage.removeItem('tb_monthly_theme_choice');
       localStorage.setItem(PERSISTENT_KEY, JSON.stringify(record));
       writeLastActivityMs(Date.now());
       syncActiveUserSessionStorage(record);
@@ -1073,17 +1664,59 @@
         allowedSections: updatedObj.allowedSections,
       });
     },
-    manualLogout(redirectTo = 'index.html') {
+    manualLogout(redirectTo = 'index.html', options = {}) {
+      if (!options || options.skipCashCheck !== true) {
+        const block = checkLogoutCashBlockers();
+        if (block.blocked) {
+          renderLogoutBlockedModal(block);
+          return false;
+        }
+      }
+      if (isManualLogoutInProgress) return true;
+      isManualLogoutInProgress = true;
+      if (typeof stopDeviceWatchFn === 'function') {
+        try { stopDeviceWatchFn(); } catch { /* ignore */ }
+        stopDeviceWatchFn = null;
+      }
+      const prevSess = readPersistentSession() || safeParse(sessionStorage.getItem(ACTIVE_KEY));
       if (expiryTimerId) clearTimeout(expiryTimerId);
       if (idleTimerId) clearTimeout(idleTimerId);
       localStorage.removeItem(PERSISTENT_KEY);
       localStorage.removeItem(NOTICE_KEY);
       localStorage.removeItem(LAST_ACTIVITY_KEY);
       localStorage.removeItem(IDLE_LOCK_KEY);
+      localStorage.removeItem('tb_monthly_theme_choice');
       clearStoredPolicy();
       sessionStorage.removeItem(ACTIVE_KEY);
-      window.location.replace(redirectTo);
+
+      const hasCloud = Boolean(
+        window.TBFirebaseSync &&
+        (typeof window.TBFirebaseSync.releaseUserDeviceSession === 'function' ||
+         typeof window.TBFirebaseSync.flushNow === 'function')
+      );
+      if (!hasCloud) {
+        window.location.replace(redirectTo);
+        return true;
+      }
+
+      const tasks = [];
+      if (prevSess && prevSess.username && typeof window.TBFirebaseSync.releaseUserDeviceSession === 'function') {
+        tasks.push(window.TBFirebaseSync.releaseUserDeviceSession(prevSess.username, getDeviceId(), true).catch(() => false));
+      }
+      if (typeof window.TBFirebaseSync.flushNow === 'function') {
+        tasks.push(window.TBFirebaseSync.flushNow().catch(() => false));
+      }
+      return Promise.race([
+        Promise.all(tasks),
+        new Promise((resolve) => setTimeout(resolve, 5000)),
+      ]).then(() => {
+        window.location.replace(redirectTo);
+        return true;
+      });
     },
+    getDeviceId,
+    computeNextElevenPmMs,
+    checkLogoutCashBlockers,
     inactivityLimitMs: INACTIVITY_LIMIT_MS,
     checkInactivityNow,
     getSessionInfo() {

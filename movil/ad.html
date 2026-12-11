@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Plataforma Kubo — Panel de Administración</title>
+  <link rel="icon" type="image/png" href="imagenes/logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../css/pv.css" />
+  <link rel="stylesheet" href="../css/ad.css" />
+  <link rel="stylesheet" href="../css/monthly-theme.css" />
+  <script src="../js/window-guard.js"></script>
+  <script src="../js/session-manager.js"></script>
+  <link rel="stylesheet" href="css/mobile-kubo.css" />
+</head>
+<body>
+  <!-- Luxury Page Loader -->
+  <div class="page-loader" id="page-loader" aria-hidden="true">
+    <div class="loader-ambient"></div>
+    <div class="loader-stage">
+      <div class="loader-crest">
+        <div class="loader-ring loader-ring-outer"></div>
+        <div class="loader-ring loader-ring-inner"></div>
+        <img src="imagenes/kubo.png" alt="Total Beauty" class="loader-logo" />
+      </div>
+      <div class="loader-bar-track">
+        <div class="loader-bar-fill"></div>
+      </div>
+      <p class="loader-caption">Cargando Administración</p>
+    </div>
+  </div>
+
+  <div class="app-shell sidebar-collapsed" id="app-shell">
+    <!-- Sidebar Navigation (Hamburger Drawer) -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand-block">
+        <img src="imagenes/logoh.png" alt="Total Beauty" class="sidebar-brand-logo" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+        <div class="brand-title" style="display:none;">Plataforma Kubo</div>
+      </div>
+
+      <div class="nav-section-label">Administración</div>
+      <nav class="nav-list" aria-label="Navegación de administración">
+        <button class="nav-btn active" data-tab="usuarios" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+            <circle cx="9" cy="7" r="4" />
+            <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+            <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+          </svg>
+          <span>Usuarios</span>
+        </button>
+
+        <button class="nav-btn" data-tab="resumen" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 3v18h18" />
+            <path d="m19 9-5 5-4-4-3 3" />
+          </svg>
+          <span>Control de Caja</span>
+        </button>
+
+        <button class="nav-btn" data-tab="cupones" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z" />
+            <path d="M13 5v2" />
+            <path d="M13 17v2" />
+            <path d="M13 11v2" />
+          </svg>
+          <span>Cupones</span>
+        </button>
+
+        <button class="nav-btn" data-tab="temas" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m12 3 1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3Z" />
+          </svg>
+          <span>Animaciones Mes</span>
+        </button>
+
+        <div class="sidebar-nav-divider"></div>
+
+        <a class="nav-btn nav-link-anchor" href="menu.html">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+            <polyline points="9 22 9 12 15 12 15 22" />
+          </svg>
+          <span>Menú Principal</span>
+        </a>
+
+        <a class="nav-btn nav-link-anchor" href="pv.html">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+            <path d="M3 6h18" />
+            <path d="M16 10a4 4 0 0 1-8 0" />
+          </svg>
+          <span>Ir a Punto de Venta</span>
+        </a>
+
+        <button class="nav-btn" id="btn-ad-logout" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+            <polyline points="16 17 21 12 16 7" />
+            <line x1="21" y1="12" x2="9" y2="12" />
+          </svg>
+          <span>Cerrar Sesión</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="sidebar-stat">
+          <span>Usuarios activos</span>
+          <strong class="tabular" id="ad-sidebar-users-count">0</strong>
+        </div>
+        <div class="sidebar-stat">
+          <span>Ventas registradas</span>
+          <strong class="tabular" id="ad-sidebar-sales-count">0</strong>
+        </div>
+        <div class="sidebar-stat">
+          <span>Cupones emitidos</span>
+          <strong class="tabular" id="ad-sidebar-coupons-count">0</strong>
+        </div>
+      </div>
+    </aside>
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+    <!-- Main Workspace -->
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="hamburger-btn" id="btn-toggle-sidebar" aria-label="Mostrar u ocultar menú" title="Abrir / cerrar menú">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <line x1="3" y1="12" x2="21" y2="12" />
+              <line x1="3" y1="18" x2="21" y2="18" />
+            </svg>
+          </button>
+          <div class="topbar-title-group">
+            <h1 id="topbar-title">Gestión de Usuarios</h1>
+            <p id="topbar-subtitle">Configura el usuario y contraseña de acceso al sistema.</p>
+          </div>
+        </div>
+        <div class="topbar-meta">
+          <a href="menu.html" class="btn btn-secondary btn-sm btn-topbar-menu" style="text-decoration: none;">← Menú</a>
+          <div class="live-clock">
+            <span id="clock-date">—</span>
+            <span>·</span>
+            <strong class="tabular" id="clock-time">00:00:00</strong>
+          </div>
+        </div>
+      </header>
+
+      <main class="workspace-content">
+        <!-- ================================================================
+             TAB 1: USUARIOS (Primera opción por defecto)
+             ================================================================ -->
+        <section class="tab-panel active" id="tab-usuarios">
+          <div class="admin-users-layout">
+            <!-- Left: Crear / Configurar Usuario -->
+            <form class="card admin-form-card" id="form-add-user" novalidate>
+              <div class="ticket-header">
+                <h2>Configurar Usuario</h2>
+                <span class="badge badge-station">Acceso Login</span>
+              </div>
+
+              <div class="admin-form-body">
+                <div class="form-group">
+                  <label class="form-label" for="usr-role">Rol en el salón</label>
+                  <select class="form-control" id="usr-role">
+                    <option value="Administrador">Administrador</option>
+                    <option value="Gerente">Gerente</option>
+                    <option value="Instructora">Instructora</option>
+                    <option value="Recepción / Caja">Recepción / Caja</option>
+                    <option value="Estilista">Estilista</option>
+                  </select>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="usr-name" id="usr-name-label">Nombre (opcional)</label>
+                  <input type="text" class="form-control" id="usr-name" placeholder="Ej. Dayana" autocomplete="off" />
+                </div>
+
+                <div class="admin-role-extra-card" id="usr-role-extra-card" style="display:none;">
+                  <div class="form-group" id="usr-assigned-course-group" style="display:none;">
+                    <label class="form-label" for="usr-assigned-course">Curso asignado para impartir</label>
+                    <div class="course-assign-row">
+                      <select class="form-control" id="usr-assigned-course"></select>
+                      <button type="button" class="btn btn-secondary btn-sm btn-add-course-chip" id="btn-add-usr-course" title="Agregar otro curso a esta instructora">+</button>
+                    </div>
+                    <div class="assigned-courses-chips" id="usr-assigned-courses-chips"></div>
+                  </div>
+
+                  <div class="form-group" id="usr-signature-group">
+                    <div class="admin-sections-header">
+                      <label class="form-label" style="margin:0;">Cuadro para firma (Reconocimientos)</label>
+                      <button type="button" class="btn-edit-ghost" id="btn-clear-usr-signature">Limpiar firma</button>
+                    </div>
+                    <div class="signature-pad-wrap">
+                      <canvas id="usr-signature-pad" class="signature-pad-canvas" width="960" height="345"></canvas>
+                      <span class="signature-pad-guide" id="usr-signature-guide">Traza aquí la firma autógrafa</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div id="usr-kubo-auth-fields" style="display:flex; flex-direction:column; gap:12px;">
+                  <div class="form-group">
+                    <label class="form-label" for="usr-username">Usuario</label>
+                    <input type="text" class="form-control" id="usr-username" placeholder="Nombre de usuario para iniciar sesión" required autocomplete="off" />
+                  </div>
+
+                  <div class="form-group">
+                    <label class="form-label" for="usr-password">Contraseña (por defecto: TotalB26)</label>
+                    <div class="password-input-wrap">
+                      <input type="text" class="form-control" id="usr-password" value="TotalB26" placeholder="Por defecto: TotalB26" required autocomplete="new-password" />
+                      <button type="button" class="password-eye-btn" id="btn-toggle-usr-pass" aria-label="Mostrar u ocultar contraseña">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+                          <circle cx="12" cy="12" r="3" />
+                        </svg>
+                      </button>
+                    </div>
+                    <span style="font-size:11px; color:var(--text-muted);">Si se deja <strong>TotalB26</strong>, el usuario deberá cambiarla al iniciar sesión.</span>
+                  </div>
+
+                  <div class="form-group">
+                    <label class="form-label" for="usr-confirm-password">Confirmar contraseña</label>
+                    <input type="text" class="form-control" id="usr-confirm-password" value="TotalB26" placeholder="Repite la contraseña" required autocomplete="new-password" />
+                  </div>
+
+                  <div class="form-group">
+                    <label class="form-label" for="usr-greeting">Saludo en Menú (a / o)</label>
+                    <select class="form-control" id="usr-greeting">
+                      <option value="a">a — Mostrar "Bienvenida"</option>
+                      <option value="o">o — Mostrar "Bienvenido"</option>
+                    </select>
+                  </div>
+
+                  <div class="form-group">
+                    <label class="admin-check-tile" for="usr-performs-services">
+                      <input type="checkbox" id="usr-performs-services" />
+                      <div>
+                        <strong>Realiza servicios de salón</strong>
+                        <span>Habilita este usuario para asignarle servicios en Punto de Venta (Paso 2) y contar su total mensual en Menú.</span>
+                      </div>
+                    </label>
+                  </div>
+
+                  <div class="form-group">
+                    <div class="admin-sections-header">
+                      <label class="form-label" style="margin:0;">Permisos por Sección (Acceso en la nube)</label>
+                      <div class="admin-sections-actions">
+                        <button type="button" class="btn-edit-ghost" id="btn-usr-sec-all">Todas</button>
+                        <button type="button" class="btn-edit-ghost" id="btn-usr-sec-ops">Operación</button>
+                      </div>
+                    </div>
+                    <div class="admin-sections-grid" id="usr-sections-grid">
+                      <!-- Populated dynamically -->
+                    </div>
+                  </div>
+                </div>
+
+                <div class="admin-info-note" id="usr-form-info-note">
+                  Los usuarios configurados y sus políticas de acceso se guardan en Firebase y se descargan al iniciar sesión.
+                </div>
+              </div>
+
+              <div class="ticket-footer">
+                <button type="submit" class="btn btn-primary" style="width: 100%;">Guardar Usuario</button>
+              </div>
+            </form>
+
+            <!-- Right: Lista de Usuarios -->
+            <div class="card table-card">
+              <div class="table-card-header">
+                <h3>Usuarios Configurados</h3>
+                <div class="filter-group">
+                  <div class="search-box" style="width: 210px;">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <circle cx="11" cy="11" r="8" />
+                      <path d="m21 21-4.3-4.3" />
+                    </svg>
+                    <input type="text" class="form-control" id="usr-search" placeholder="Buscar usuario o rol..." autocomplete="off" />
+                  </div>
+                  <span class="badge badge-neutral tabular" id="users-count-badge">0 usuarios</span>
+                </div>
+              </div>
+              <div class="table-scroll" id="users-table-container">
+                <!-- Populated dynamically -->
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             TAB 2: CONTROL DE CAJA (Resumen en tiempo real de pv.html)
+             ================================================================ -->
+        <section class="tab-panel scroll-panel" id="tab-resumen">
+          <div class="kpi-grid">
+            <div class="card kpi-card">
+              <span class="kpi-label">Ventas Totales</span>
+              <strong class="kpi-value accent tabular" id="ad-kpi-sales">$0.00</strong>
+              <span class="kpi-sub" id="ad-kpi-sales-sub">0 tickets registrados</span>
+            </div>
+            <div class="card kpi-card">
+              <span class="kpi-label">Total del Salón</span>
+              <strong class="kpi-value tabular" id="ad-kpi-salon">$0.00</strong>
+              <span class="kpi-sub">Acumulado a precio salón</span>
+            </div>
+            <div class="card kpi-card">
+              <span class="kpi-label">Apartados Activos</span>
+              <strong class="kpi-value tabular" id="ad-kpi-apartados">0</strong>
+              <span class="kpi-sub" id="ad-kpi-apartados-sub">Por liquidar: $0.00</span>
+            </div>
+            <div class="card kpi-card">
+              <span class="kpi-label">Catálogo</span>
+              <strong class="kpi-value tabular" id="ad-kpi-catalog">0</strong>
+              <span class="kpi-sub" id="ad-kpi-catalog-sub">0 estaciones</span>
+            </div>
+          </div>
+
+          <div class="card table-card">
+            <div class="table-card-header">
+              <h3>Últimas Operaciones Registradas</h3>
+              <span class="badge badge-neutral tabular" id="ad-recent-sales-badge">0 registros</span>
+            </div>
+            <div class="table-scroll" id="ad-recent-sales-container">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             TAB 3: CUPONES GENERADOS (Seguimiento de 10 visitas)
+             ================================================================ -->
+        <section class="tab-panel" id="tab-cupones">
+          <div class="card table-card">
+            <div class="table-card-header">
+              <h3>Cupones por 10 Visitas (Laminado de Cejas)</h3>
+              <span class="badge badge-neutral tabular" id="ad-coupons-badge">0 cupones</span>
+            </div>
+            <div class="table-scroll" id="ad-coupons-container">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             TAB 4: ANIMACIONES MENSUALES (Solo vista previa temporal)
+             ================================================================ -->
+        <section class="tab-panel scroll-panel" id="tab-temas">
+          <div class="card ad-themes-banner" id="ad-theme-status-banner">
+            <div class="ad-themes-banner-copy">
+              <span class="badge badge-station" id="ad-theme-mode-badge">Activación automática día 1</span>
+              <h3 id="ad-theme-current-title">Mes activo automático</h3>
+              <p id="ad-theme-current-desc">Cada mes cambia automáticamente el día 1 a las 00:00 h. Activa cualquier mes abajo para ver su animación solo como vista previa temporal.</p>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-ad-clear-theme-preview" style="display: none;">
+              Volver al mes automático
+            </button>
+          </div>
+
+          <div class="ad-themes-grid" id="ad-themes-grid">
+            <!-- Populated dynamically -->
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Reusable Modal -->
+  <div class="modal-backdrop" id="app-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modal-title">Detalle</h3>
+        <button type="button" class="btn-secondary btn-sm" id="modal-close-x">Cerrar</button>
+      </div>
+      <div class="modal-body" id="modal-body"></div>
+      <div class="modal-footer" id="modal-footer"></div>
+    </div>
+  </div>
+
+  <!-- Toast Notifications -->
+  <div class="toast-container" id="toast-container" aria-live="polite"></div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="../js/firebase-config.js"></script>
+  <script src="../js/firebase-sync.js"></script>
+  <script src="../js/page-state.js"></script>
+  <script src="../js/monthly-theme.js"></script>
+  <script src="../js/ad.js"></script>
+</body>
+</html>

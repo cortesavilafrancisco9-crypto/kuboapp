@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Plataforma Kubo — Checador de Asistencia</title>
+  <link rel="icon" type="image/png" href="imagenes/logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../css/pv.css" />
+  <link rel="stylesheet" href="../css/checador.css" />
+  <link rel="stylesheet" href="../css/monthly-theme.css" />
+  <script src="../js/window-guard.js"></script>
+  <script src="../js/session-manager.js"></script>
+  <link rel="stylesheet" href="css/mobile-kubo.css" />
+</head>
+<body>
+  <!-- Luxury Page Loader -->
+  <div class="page-loader" id="page-loader" aria-hidden="true">
+    <div class="loader-ambient"></div>
+    <div class="loader-stage">
+      <div class="loader-crest">
+        <div class="loader-ring loader-ring-outer"></div>
+        <div class="loader-ring loader-ring-inner"></div>
+        <img src="imagenes/kubo.png" alt="Total Beauty" class="loader-logo" />
+      </div>
+      <div class="loader-bar-track">
+        <div class="loader-bar-fill"></div>
+      </div>
+      <p class="loader-caption">Cargando Checador</p>
+    </div>
+  </div>
+
+  <div class="app-shell sidebar-collapsed" id="app-shell">
+    <!-- Sidebar Navigation (Hamburger Drawer) -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand-block">
+        <img src="imagenes/logoh.png" alt="Total Beauty" class="sidebar-brand-logo" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+        <div class="brand-title" style="display:none;">Plataforma Kubo</div>
+      </div>
+
+      <div class="nav-section-label">Navegación</div>
+      <nav class="nav-list" aria-label="Navegación del checador">
+        <a class="nav-btn" href="menu.html" style="text-decoration: none;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+            <polyline points="9 22 9 12 15 12 15 22" />
+          </svg>
+          <span>Menú Principal</span>
+        </a>
+
+        <a class="nav-btn" href="pv.html" style="text-decoration: none;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+            <path d="M3 6h18" />
+            <path d="M16 10a4 4 0 0 1-8 0" />
+          </svg>
+          <span>Punto de Venta</span>
+        </a>
+
+        <button class="nav-btn" id="btn-chk-logout" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+            <polyline points="16 17 21 12 16 7" />
+            <line x1="21" y1="12" x2="9" y2="12" />
+          </svg>
+          <span>Cerrar Sesión</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="sidebar-stat">
+          <span>Registros totales</span>
+          <strong class="tabular" id="chk-sidebar-logs-count">0</strong>
+        </div>
+      </div>
+    </aside>
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+    <!-- Main Area -->
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="hamburger-btn" id="btn-toggle-sidebar" aria-label="Mostrar u ocultar menú" title="Abrir / cerrar menú">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <line x1="3" y1="12" x2="21" y2="12" />
+              <line x1="3" y1="18" x2="21" y2="18" />
+            </svg>
+          </button>
+          <div class="topbar-title-group">
+            <h1>Checador de Asistencia</h1>
+            <p> </p>
+          </div>
+        </div>
+        <div class="topbar-meta">
+          <a href="menu.html" class="btn btn-secondary btn-sm btn-topbar-menu" style="text-decoration: none;">← Menú</a>
+          <div class="live-clock">
+            <span id="clock-date">—</span>
+            <span>·</span>
+            <strong class="tabular" id="clock-time">00:00:00</strong>
+          </div>
+        </div>
+      </header>
+
+      <main class="workspace-content">
+        <!-- ================================================================
+             GATE: Confirmar Identidad (Solo Usuario y Contraseña)
+             ================================================================ -->
+        <section class="checador-gate-wrap" id="checador-gate">
+          <div class="gate-card">
+            <div class="gate-hero-strip">
+              <img src="imagenes/logo.png" alt="Total Beauty" class="gate-hero-logo" />
+              <div>
+                <h2>Confirmar Identidad</h2>
+                <p>Ingresa tu usuario y contraseña para acceder al checador.</p>
+              </div>
+            </div>
+
+            <form class="gate-form-col" id="form-checador-gate" novalidate>
+              <div class="gate-fields">
+                <div class="form-group">
+                  <label class="form-label" for="gate-username">Usuario</label>
+                  <input type="text" class="form-control" id="gate-username" placeholder="Tu usuario" autocomplete="username" />
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="gate-password">Contraseña</label>
+                  <input type="password" class="form-control" id="gate-password" placeholder="Tu contraseña" autocomplete="current-password" />
+                </div>
+              </div>
+
+              <div style="display:flex; gap:10px; justify-content:flex-end; margin-top: 6px;">
+                <a href="menu.html" class="btn btn-secondary">← Volver al Menú</a>
+                <button type="submit" class="btn btn-primary" id="btn-gate-enter">Validar y Entrar</button>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             WORKSPACE: Checar Entrada / Salida con Foto + Cálculo Lunes–Domingo
+             ================================================================ -->
+        <section class="checador-workspace" id="checador-workspace" style="display:none;">
+          <!-- Left: Registro de Entrada / Salida con Foto -->
+          <aside class="card checador-clock-panel">
+            <div class="worker-identity-bar">
+              <div class="worker-identity-left">
+                <span id="ws-worker-avatar" class="worker-initial-avatar">U</span>
+                <div>
+                  <strong id="ws-worker-name">—</strong>
+                  <span id="ws-worker-role">—</span>
+                </div>
+              </div>
+              <button type="button" class="btn-dark-ghost" id="btn-switch-worker">Cambiar</button>
+            </div>
+
+            <div class="checador-clock-body">
+              <div class="shift-status-card" id="ws-shift-status-card">
+                <strong id="ws-shift-title">Sin entrada activa</strong>
+                <span id="ws-shift-subtitle">Toma tu foto y registra tu entrada.</span>
+              </div>
+
+              <div class="camera-frame">
+                <video id="ws-video" autoplay playsinline muted style="display:none;"></video>
+                <img id="ws-photo-preview" alt="Foto de checada" style="display:none;" />
+                <div class="camera-placeholder" id="ws-camera-placeholder">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" />
+                    <circle cx="12" cy="13" r="3" />
+                  </svg>
+                  <span>Preparando cámara...</span>
+                </div>
+              </div>
+
+              <div class="camera-controls">
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-ws-activate-camera">Activar Cámara</button>
+                <button type="button" class="btn btn-primary btn-sm" id="btn-ws-snap">Tomar Foto de Checada</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-ws-retake" style="display:none;">Repetir Foto</button>
+              </div>
+            </div>
+
+            <div class="ticket-footer">
+              <button type="button" class="btn btn-primary" id="btn-clock-action" style="width: 100%;" disabled>
+                Registrar Entrada con Foto
+              </button>
+            </div>
+          </aside>
+
+          <!-- Right: Cálculo Semanal Lunes a Domingo -->
+          <div class="checador-reports-col">
+            <div class="card section-header-bar">
+              <div class="filter-group">
+                <label class="form-label" for="chk-week-picker">Semana (Lun–Dom):</label>
+                <input type="date" class="form-control" id="chk-week-picker" style="display: none; width: 160px;" />
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-chk-this-week" style="display: none;">Semana Actual</button>
+                <label id="chk-admin-scope-wrap" style="display:none; align-items:center; gap:6px; font-size:11.5px; font-weight:600; cursor:pointer; margin-left:6px;">
+                  <input type="checkbox" id="chk-admin-all-workers" />
+                  <span>Ver registros de todos</span>
+                </label>
+              </div>
+              <div class="badge badge-station" id="chk-week-range-label">—</div>
+            </div>
+
+            <div class="kpi-grid" style="grid-template-columns: repeat(3, 1fr);">
+              <div class="card kpi-card">
+                <span class="kpi-label">Horas Trabajadas (Lun–Dom)</span>
+                <strong class="kpi-value accent tabular" id="chk-kpi-hours">0h 00m</strong>
+                <span class="kpi-sub tabular" id="chk-kpi-decimal">0.00 hrs acumuladas</span>
+              </div>
+              <div class="card kpi-card">
+                <span class="kpi-label">Turnos de la Semana</span>
+                <strong class="kpi-value tabular" id="chk-kpi-shifts">0</strong>
+                <span class="kpi-sub" id="chk-kpi-shifts-sub">0 completados</span>
+              </div>
+              <div class="card kpi-card">
+                <span class="kpi-label">Días con Asistencia</span>
+                <strong class="kpi-value tabular" id="chk-kpi-days">0 / 7</strong>
+                <span class="kpi-sub">Lunes a Domingo</span>
+              </div>
+            </div>
+
+            <div class="week-days-strip" id="chk-week-days-strip">
+              <!-- 7 day boxes Lunes..Domingo -->
+            </div>
+
+            <div class="card table-card">
+              <div class="table-card-header">
+                <h3>Registro de Entradas y Salidas</h3>
+                <span class="badge badge-neutral tabular" id="chk-table-badge">0 checadas</span>
+              </div>
+              <div class="table-scroll" id="chk-table-container">
+                <!-- Populated dynamically -->
+              </div>
+            </div>
+
+            <!-- Exclusivo Administrador: Reporte por trabajador / día de la semana / histórico 15 días -->
+            <div class="chk-admin-report-panel" id="chk-admin-report-panel" style="display: none;">
+              <div class="card table-card">
+                <div class="table-card-header">
+                  <div>
+                    <h3>Horas por Trabajador · Cada Día de la Semana (Lun–Dom)</h3>
+                  </div>
+                  <span class="badge badge-station tabular" id="chk-admin-week-badge">—</span>
+                </div>
+                <div class="table-scroll" id="chk-admin-weekday-matrix">
+                  <!-- Populated dynamically for Administrador -->
+                </div>
+              </div>
+
+              <div class="card table-card chk-quincena-card">
+                <div class="table-card-header" style="flex-wrap: wrap; gap: 10px;">
+                  <div>
+                    <h3>Histórico Quincenal (15 días: 1–15 / 16–Último día)</h3>
+                  </div>
+                  <div class="filter-group" style="flex-wrap: wrap;">
+                    <input type="month" class="form-control" id="chk-admin-quincena-month" style="width: 155px;" />
+                    <div class="segmented-control" role="tablist" aria-label="Periodo quincenal">
+                      <button type="button" class="segmented-btn active" data-chk-quincena="q1" id="btn-chk-q1">1 al 15</button>
+                      <button type="button" class="segmented-btn" data-chk-quincena="q2" id="btn-chk-q2">16 al 31</button>
+                    </div>
+                    <select class="form-control" id="chk-admin-worker-filter" style="width: 190px;">
+                      <option value="all">Todos los trabajadores</option>
+                    </select>
+                    <span class="badge badge-station tabular" id="chk-admin-quincena-range">—</span>
+                  </div>
+                </div>
+
+                <div class="chk-quincena-split">
+                  <div class="chk-quincena-pane">
+                    <div class="chk-subtable-title">Resumen de Horas por Trabajador en la Quincena</div>
+                    <div class="table-scroll" id="chk-admin-quincena-summary">
+                      <!-- Populated dynamically -->
+                    </div>
+                  </div>
+                  <div class="chk-quincena-pane">
+                    <div class="chk-subtable-title">Detalle Diario de la Quincena (con Día de la Semana)</div>
+                    <div class="table-scroll" id="chk-admin-quincena-daily">
+                      <!-- Populated dynamically -->
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Reusable Modal (Ver Foto Ampliada) -->
+  <div class="modal-backdrop" id="app-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modal-title">Foto de Registro</h3>
+        <button type="button" class="btn-secondary btn-sm" id="modal-close-x">Cerrar</button>
+      </div>
+      <div class="modal-body" id="modal-body"></div>
+      <div class="modal-footer" id="modal-footer"></div>
+    </div>
+  </div>
+
+  <!-- Toast Notifications -->
+  <div class="toast-container" id="toast-container" aria-live="polite"></div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="../js/firebase-config.js"></script>
+  <script src="../js/firebase-sync.js"></script>
+  <script src="../js/page-state.js"></script>
+  <script src="../js/monthly-theme.js"></script>
+  <script src="../js/checador.js"></script>
+</body>
+</html>

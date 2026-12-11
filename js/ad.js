@@ -51,6 +51,7 @@
     { key: 'egresos', label: 'Egresos y Gastos', defaultNonAdmin: true },
     { key: 'resdia', label: 'Resumen del Día', defaultNonAdmin: true },
     { key: 'depositos', label: 'Registrar Depósito', defaultNonAdmin: true },
+    { key: 'prod', label: 'Productos (POS Independiente)', defaultNonAdmin: true },
     { key: 'cupon', label: 'Generador de Cupones', defaultNonAdmin: true },
     { key: 'auditoria', label: 'Auditoría de Caja', defaultNonAdmin: false },
     { key: 'dashboard', label: 'Dashboard Ejecutivo', defaultNonAdmin: false },

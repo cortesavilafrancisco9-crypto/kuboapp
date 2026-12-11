@@ -222,11 +222,15 @@
   }
 
   function collectApartadoPaymentsInRange() {
+    const Ledger = window.TBCashLedger;
     const results = [];
     state.data.apartados.forEach((apt) => {
       (apt.payments || []).forEach((p) => {
         if (isDateInRange(p.dateKey)) {
-          results.push({ ...p, client: apt.client, folio: apt.folio });
+          const salonAmount = Ledger && Ledger.getApartadoPaymentSalonAmount
+            ? Ledger.getApartadoPaymentSalonAmount(apt, p)
+            : Number(p.amount || 0);
+          results.push({ ...p, salonAmount, client: apt.client, folio: apt.folio });
         }
       });
     });
@@ -321,13 +325,16 @@
     const filteredAcaPays = collectAcademiaPaymentsInRange();
     const filteredLogs = state.data.logs.filter((l) => isDateInRange(l.dateKey));
 
+    const Ledger = window.TBCashLedger;
+    const getSaleSalon = (r) => (Ledger && Ledger.getSaleSalonAmount ? Ledger.getSaleSalonAmount(r) : Number(r.totalSalon != null ? r.totalSalon : r.totalSale || 0));
+    const directSales = filteredSales.filter((r) => !r.fromApartadoFolio);
     const posTotal = filteredSales.reduce((s, r) => s + Number(r.totalSale || 0), 0);
-    const posSalon = filteredSales.reduce((s, r) => s + Number(r.totalSalon || 0), 0);
-    const aptTotal = filteredAptPays.reduce((s, p) => s + Number(p.amount || 0), 0);
+    const posSalon = directSales.reduce((s, r) => s + getSaleSalon(r), 0);
+    const aptTotal = filteredAptPays.reduce((s, p) => s + Number(p.salonAmount != null ? p.salonAmount : (p.amount || 0)), 0);
     const acaTotal = filteredAcaPays.reduce((s, p) => s + Number(p.amount || 0), 0);
     const filteredEgresos = (state.data.egresos || []).filter((e) => isDateInRange(e.dateKey));
     const egresosTotal = filteredEgresos.reduce((s, e) => s + Number(e.amount || 0), 0);
-    const consolidatedRevenue = posTotal + aptTotal + acaTotal - egresosTotal;
+    const consolidatedRevenue = posSalon + aptTotal + acaTotal - egresosTotal;
 
     const activeApartados = state.data.apartados.filter((a) => a.status !== 'completed');
     const aptPending = activeApartados.reduce((s, a) => s + Number(a.remaining || 0), 0);
@@ -341,10 +348,10 @@
       .reduce((s, l) => s + Number(l.durationMinutes || 0), 0);
 
     document.getElementById('dash-kpi-revenue').textContent = formatMoney(consolidatedRevenue);
-    document.getElementById('dash-kpi-revenue-sub').textContent = `POS ${formatMoney(posTotal)} · Apt ${formatMoney(aptTotal)} · Acad ${formatMoney(acaTotal)} − Egresos ${formatMoney(egresosTotal)}`;
+    document.getElementById('dash-kpi-revenue-sub').textContent = `Salón POS ${formatMoney(posSalon)} · Apt ${formatMoney(aptTotal)} · Acad ${formatMoney(acaTotal)} − Egresos ${formatMoney(egresosTotal)}`;
 
-    document.getElementById('dash-kpi-pos').textContent = formatMoney(posTotal);
-    document.getElementById('dash-kpi-pos-sub').textContent = `${filteredSales.length} tickets · Salón ${formatMoney(posSalon)}`;
+    document.getElementById('dash-kpi-pos').textContent = formatMoney(posSalon);
+    document.getElementById('dash-kpi-pos-sub').textContent = `${filteredSales.length} tickets · Venta total ${formatMoney(posTotal)}`;
 
     document.getElementById('dash-kpi-apartados').textContent = formatMoney(aptTotal);
     document.getElementById('dash-kpi-apartados-sub').textContent = `${activeApartados.length} activos · Saldo ${formatMoney(aptPending)}`;
@@ -361,20 +368,20 @@
     // Line of business bars
     document.getElementById('dash-lines-badge').textContent = state.rangeMode === 'today' ? 'Hoy' : state.rangeMode === 'week' ? 'Semana' : state.rangeMode === 'month' ? 'Mes' : 'Total';
     renderProgressBars('dash-lines-breakdown', [
-      { label: 'Punto de Venta (POS)', amount: posTotal, count: `${filteredSales.length} tickets`, colorClass: '' },
-      { label: 'Apartados y Citas', amount: aptTotal, count: `${filteredAptPays.length} cobros`, colorClass: 'teal' },
+      { label: 'Punto de Venta (Precio Salón)', amount: posSalon, count: `${filteredSales.length} tickets`, colorClass: '' },
+      { label: 'Apartados y Citas (Salón)', amount: aptTotal, count: `${filteredAptPays.length} cobros`, colorClass: 'teal' },
       { label: 'Academia de Belleza', amount: acaTotal, count: `${filteredAcaPays.length} pagos`, colorClass: 'rose' },
     ]);
 
-    // Payment methods across POS + Apartados + Academia
+    // Payment methods across POS (Salon Price) + Apartados (Salon Share) + Academia
     const methodTotals = { Efectivo: { amount: 0, count: 0 }, Tarjeta: { amount: 0, count: 0 }, Transferencia: { amount: 0, count: 0 }, Aplazo: { amount: 0, count: 0 } };
     const addMethod = (method, amt) => {
       const key = methodTotals[method] ? method : 'Efectivo';
       methodTotals[key].amount += Number(amt || 0);
       methodTotals[key].count += 1;
     };
-    filteredSales.forEach((s) => addMethod(s.paymentMethod || 'Efectivo', s.totalSale));
-    filteredAptPays.forEach((p) => addMethod(p.method || 'Efectivo', p.amount));
+    directSales.forEach((s) => addMethod(s.paymentMethod || 'Efectivo', getSaleSalon(s)));
+    filteredAptPays.forEach((p) => addMethod(p.method || 'Efectivo', p.salonAmount != null ? p.salonAmount : p.amount));
     filteredAcaPays.forEach((p) => addMethod(p.method || 'Efectivo', p.amount));
 
     renderProgressBars('dash-methods-breakdown', [

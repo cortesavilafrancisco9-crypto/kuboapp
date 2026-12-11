@@ -107,6 +107,8 @@
 
     const cardMap = [
       { elId: 'card-pv', section: 'pv', label: 'Punto de Venta' },
+      { elId: 'card-productos', section: 'prod', label: 'Productos (POS Independiente)' },
+      { elId: 'card-tdl', section: 'tdl', label: 'Tarjetas Digitales de Regalo' },
       { elId: 'btn-menu-retoques-more', section: 'retoque', label: 'Seguimiento de Retoques', containerId: 'card-retoques' },
       { elId: 'card-checador', section: 'checador', label: 'Checador' },
       { elId: 'card-academia', section: 'academia', label: 'Gestión de Academia' },
@@ -422,8 +424,12 @@
         depBadge.textContent = 'Fondo $0.00';
       }
     }
-    if (depSub && Math.abs(ctx.pendingShortage) >= 0.01) {
-      depSub.textContent = `Santander 5579 0870 2191 0739 · Esperado incluye faltante contemplado de ${formatMenuMoney(ctx.pendingShortage)}.`;
+    if (depSub) {
+      if (Math.abs(ctx.pendingShortage) >= 0.01) {
+        depSub.textContent = `Santander 5579 0870 2191 0739 · Esperado incluye faltante contemplado de ${formatMenuMoney(ctx.pendingShortage)}.`;
+      } else {
+        depSub.textContent = 'Registra depósitos de efectivo a tarjeta Santander y consulta el histórico con comprobante.';
+      }
     }
 
     const audits = Ledger.readCashAudits();
@@ -474,6 +480,61 @@
     }
   }
 
+  function renderGiftCardsMenuBadge() {
+    const badgeEl = document.getElementById('menu-tdl-badge');
+    if (!badgeEl) return;
+    try {
+      const raw = localStorage.getItem('tb_gift_cards');
+      const cards = raw ? JSON.parse(raw) : [];
+      const activeCount = Array.isArray(cards) ? cards.filter((c) => c && Number(c.balance || 0) > 0).length : 0;
+      if (activeCount > 0) {
+        badgeEl.className = 'badge badge-success tabular';
+        badgeEl.textContent = `${activeCount} activa${activeCount === 1 ? '' : 's'}`;
+      } else {
+        badgeEl.className = 'badge badge-station';
+        badgeEl.textContent = 'Regalo Digital';
+      }
+    } catch {
+      badgeEl.textContent = 'Regalo Digital';
+    }
+  }
+
+  function renderProductsMenuWidget() {
+    const badgeEl = document.getElementById('menu-prod-badge');
+    const subEl = document.getElementById('menu-prod-subtitle');
+    if (!badgeEl) return;
+
+    const SM = window.TBSessionManager;
+    const block = SM && typeof SM.checkLogoutCashBlockers === 'function'
+      ? SM.checkLogoutCashBlockers()
+      : null;
+
+    let items = [];
+    try {
+      const raw = localStorage.getItem('tb_prod_items');
+      items = raw ? JSON.parse(raw) : [];
+    } catch {
+      items = [];
+    }
+    const activeItems = Array.isArray(items) ? items.filter((p) => p && p.active !== false) : [];
+    const lowStockCount = activeItems.filter((p) => Number(p.stock) <= Number(p.minStock || 0)).length;
+
+    if (block && block.hasProdIncomePending) {
+      badgeEl.className = 'badge badge-danger tabular';
+      badgeEl.textContent = `Corte pendiente: ${formatMenuMoney(block.unclosedSalesTotal)}`;
+    } else if (lowStockCount > 0) {
+      badgeEl.className = 'badge badge-station tabular';
+      badgeEl.textContent = `${lowStockCount} stock bajo`;
+    } else {
+      badgeEl.className = 'badge badge-success';
+      badgeEl.textContent = `${activeItems.length} productos`;
+    }
+
+    if (subEl && lowStockCount > 0) {
+      subEl.textContent = `POS independiente · ${lowStockCount} producto(s) en stock bajo o agotados.`;
+    }
+  }
+
   document.getElementById('btn-menu-logout').addEventListener('click', () => {
     if (window.TBSessionManager) window.TBSessionManager.manualLogout('index.html');
     else {
@@ -499,9 +560,18 @@
       ev.key === 'tb_cash_deposits' ||
       ev.key === 'tb_cash_audits' ||
       ev.key === 'tb_pv_cash_register' ||
-      ev.key === 'tb_pv_cash_history'
+      ev.key === 'tb_pv_cash_history' ||
+      ev.key === 'tb_pv_sales' ||
+      ev.key === 'tb_pv_apartados' ||
+      ev.key === 'tb_egresos'
     ) {
       renderDepositAndAuditWidgets(false);
+    }
+    if (ev.key === 'tb_gift_cards') {
+      renderGiftCardsMenuBadge();
+    }
+    if (ev.key && ev.key.startsWith('tb_prod_')) {
+      renderProductsMenuWidget();
     }
     if (
       ev.key === 'tb_pv_sales' ||
@@ -513,11 +583,149 @@
     }
   });
 
+  let priceAuthState = { pendingCodes: [], usedNotices: [] };
+  let priceAuthTimerId = null;
+
+  function formatCountdownSeconds(msLeft) {
+    const secs = Math.max(0, Math.ceil(msLeft / 1000));
+    const mm = String(Math.floor(secs / 60)).padStart(2, '0');
+    const ss = String(secs % 60).padStart(2, '0');
+    return `${mm}:${ss}`;
+  }
+
+  function renderPriceAuthBanners() {
+    const container = document.getElementById('menu-price-auth-container');
+    if (!container) return;
+
+    const isPriv = activeUser.role === 'Administrador' || activeUser.role === 'Gerente';
+    if (!isPriv) {
+      container.style.display = 'none';
+      container.innerHTML = '';
+      return;
+    }
+
+    const nowMs = Date.now();
+    const activePending = (priceAuthState.pendingCodes || []).filter((c) => c && c.code && Number(c.expiresAtMs || 0) > nowMs);
+    const activeNotices = (priceAuthState.usedNotices || []).filter((n) => n && n.status === 'used');
+
+    if (activePending.length === 0 && activeNotices.length === 0) {
+      container.style.display = 'none';
+      container.innerHTML = '';
+      return;
+    }
+
+    const pendingHtml = activePending
+      .map((item) => {
+        const leftMs = Number(item.expiresAtMs || 0) - nowMs;
+        return `
+          <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:14px; padding:16px 20px; border-radius:16px; background:linear-gradient(135deg,#1d1624 0%,#2d1e29 100%); border:1.5px solid rgba(244,211,139,0.55); box-shadow:0 12px 28px rgba(18,12,22,0.22); color:#f8f4ed;">
+            <div style="display:flex; flex-direction:column; gap:4px;">
+              <div style="display:inline-flex; align-items:center; gap:8px;">
+                <span style="padding:3px 10px; border-radius:999px; background:rgba(244,211,139,0.18); border:1px solid rgba(244,211,139,0.45); color:#f4d38b; font-size:11px; font-weight:800; letter-spacing:0.06em; text-transform:uppercase;">🔑 Solicitud de Clave · Precio</span>
+                <span class="tabular" data-price-countdown="${escapeHtml(item.id)}" style="font-size:12px; font-weight:700; color:#fde68a;">Vigencia: ${formatCountdownSeconds(leftMs)}</span>
+              </div>
+              <div style="font-size:14.5px; font-weight:700; color:#ffffff;">
+                ${escapeHtml(item.requestedByName || item.requestedByUsername || 'Trabajador')} solicitó modificar precio (${escapeHtml(item.targetLabel || 'Ticket / Apartado')})
+              </div>
+              <div style="font-size:12.5px; color:rgba(248,244,237,0.8);">
+                Comparte esta clave única con el trabajador (caduca automáticamente en cuanto la introduzca o a los 5 minutos).
+              </div>
+            </div>
+            <div style="display:flex; align-items:center; gap:10px;">
+              <div class="tabular" style="padding:10px 18px; border-radius:12px; background:rgba(255,255,255,0.1); border:1.5px dashed #f4d38b; font-size:24px; font-weight:900; letter-spacing:0.18em; color:#f4d38b;">
+                ${escapeHtml(item.code)}
+              </div>
+              <button type="button" class="btn-secondary btn-sm" data-copy-price-code="${escapeHtml(item.code)}" style="padding:10px 14px; border-radius:10px; background:rgba(244,211,139,0.2); border:1px solid rgba(244,211,139,0.5); color:#f4d38b; font-weight:700; cursor:pointer;">
+                Copiar
+              </button>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+
+    const noticesHtml = activeNotices
+      .map((notice) => `
+        <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:14px; padding:14px 20px; border-radius:16px; background:linear-gradient(135deg,#0f2a1d 0%,#153827 100%); border:1.5px solid rgba(134,239,172,0.55); box-shadow:0 10px 24px rgba(10,30,18,0.18); color:#ecfdf5;">
+          <div style="display:flex; flex-direction:column; gap:3px;">
+            <span style="font-size:11.5px; font-weight:800; letter-spacing:0.06em; text-transform:uppercase; color:#86efac;">✓ Clave usada correctamente</span>
+            <strong style="font-size:14.5px; color:#ffffff;">
+              ${escapeHtml(notice.requestedByName || notice.requestedByUsername || 'Trabajador')} utilizó la clave correctamente para modificar precio (${escapeHtml(notice.targetLabel || 'Ticket / Apartado')}).
+            </strong>
+          </div>
+          <button type="button" data-ack-price-notice="${escapeHtml(notice.id)}" style="padding:9px 18px; border-radius:10px; border:none; background:#22c55e; color:#052e16; font-size:13px; font-weight:800; cursor:pointer;">
+            Aceptar
+          </button>
+        </div>
+      `)
+      .join('');
+
+    container.style.display = 'flex';
+    container.innerHTML = pendingHtml + noticesHtml;
+  }
+
+  function initPriceAuthBannerWatcher() {
+    const isPriv = activeUser.role === 'Administrador' || activeUser.role === 'Gerente';
+    const container = document.getElementById('menu-price-auth-container');
+    if (!isPriv || !container) return;
+
+    container.addEventListener('click', async (e) => {
+      const copyBtn = e.target.closest('[data-copy-price-code]');
+      if (copyBtn) {
+        const code = copyBtn.dataset.copyPriceCode || '';
+        try {
+          await navigator.clipboard.writeText(code);
+          showToast(`Clave ${code} copiada al portapapeles.`, 'success');
+        } catch {
+          showToast(`Clave de autorización: ${code}`, 'info');
+        }
+        return;
+      }
+
+      const ackBtn = e.target.closest('[data-ack-price-notice]');
+      if (ackBtn) {
+        const nid = ackBtn.dataset.ackPriceNotice;
+        ackBtn.disabled = true;
+        ackBtn.textContent = 'Cerrando...';
+        priceAuthState.usedNotices = (priceAuthState.usedNotices || []).filter((n) => String(n.id) !== String(nid));
+        renderPriceAuthBanners();
+        if (window.TBFirebaseSync && typeof window.TBFirebaseSync.acknowledgePriceAuthNotice === 'function') {
+          await window.TBFirebaseSync.acknowledgePriceAuthNotice(nid);
+        }
+      }
+    });
+
+    if (window.TBFirebaseSync && typeof window.TBFirebaseSync.watchPriceAuthRequests === 'function') {
+      window.TBFirebaseSync.watchPriceAuthRequests((nextState) => {
+        priceAuthState = nextState || { pendingCodes: [], usedNotices: [] };
+        renderPriceAuthBanners();
+        if (priceAuthTimerId) {
+          clearInterval(priceAuthTimerId);
+          priceAuthTimerId = null;
+        }
+        if ((priceAuthState.pendingCodes || []).length > 0) {
+          priceAuthTimerId = setInterval(() => {
+            const nowMs = Date.now();
+            const stillActive = (priceAuthState.pendingCodes || []).some((c) => Number(c.expiresAtMs || 0) > nowMs);
+            if (!stillActive) {
+              clearInterval(priceAuthTimerId);
+              priceAuthTimerId = null;
+            }
+            renderPriceAuthBanners();
+          }, 1000);
+        }
+      });
+    }
+  }
+
   renderUserContext();
   renderRetoquesPreview();
   renderDailySummaryInMenu();
   renderDepositAndAuditWidgets(true);
+  renderProductsMenuWidget();
+  renderGiftCardsMenuBadge();
   renderMonthlyServiceCounters();
+  initPriceAuthBannerWatcher();
   updateClock();
   setInterval(updateClock, 1000);
   setupPageLoader();

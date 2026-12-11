@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#7d2552" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Agenda TB" />
+  <title>Agenda Total Beauty · Calendario de Citas y Retoques</title>
+  <link rel="icon" type="image/png" href="imagenes/logo.png" />
+  <link rel="apple-touch-icon" href="imagenes/logo.png" />
+  <link rel="manifest" href="manifest-calendario.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/calendario.css" />
+</head>
+<body>
+  <header class="cal-topbar">
+    <div class="cal-topbar-inner">
+      <div class="cal-brand">
+        <img src="imagenes/logo.png" alt="Total Beauty" onerror="this.style.display='none'" />
+        <div>
+          <h1>Agenda Total Beauty</h1>
+          <span id="cal-subtitle">Citas, Apartados y Retoques en Tiempo Real</span>
+        </div>
+      </div>
+
+      <div class="cal-topbar-actions">
+        <span class="cal-sync-pill" id="cal-sync-pill">
+          <span class="cal-sync-dot"></span>
+          <span id="cal-sync-text">En línea</span>
+        </span>
+        <button type="button" class="cal-btn" id="btn-install-pwa">📲 Instalar App</button>
+        <button type="button" class="cal-btn cal-btn-primary" id="btn-top-new-event">+ Nueva Cita</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="cal-install-banner" id="cal-install-banner" hidden>
+    <div class="cal-install-card">
+      <div>
+        <strong style="font-size:14px; display:block;" id="install-banner-title">Instala Agenda Total Beauty en tu iPhone o Android</strong>
+        <span style="font-size:12px; opacity:0.9;" id="install-banner-sub">Úsala como app directa desde tu pantalla de inicio sin abrir el navegador.</span>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button type="button" class="cal-btn" id="btn-banner-install-android" style="background:#ffffff; color:#15803d; border:none;">🤖 Android</button>
+        <button type="button" class="cal-btn" id="btn-banner-install-ios" style="background:#ffffff; color:#7d2552; border:none;">🍎 iPhone</button>
+        <button type="button" class="cal-btn" id="btn-banner-dismiss" style="background:rgba(255,255,255,0.16); color:#fff; border-color:rgba(255,255,255,0.3);">Después</button>
+      </div>
+    </div>
+  </div>
+
+  <main class="cal-main">
+    <!-- Mobile Week Quick Strip -->
+    <section class="cal-mobile-week-wrap" aria-label="Días de la semana">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <strong id="mob-week-month-label" style="font-size:14px; text-transform:capitalize;">—</strong>
+        <div style="display:flex; gap:6px;">
+          <button type="button" class="cal-btn" id="btn-mob-prev-week" style="height:30px; padding:0 10px;">◀</button>
+          <button type="button" class="cal-btn" id="btn-mob-today" style="height:30px; padding:0 10px;">Hoy</button>
+          <button type="button" class="cal-btn" id="btn-mob-next-week" style="height:30px; padding:0 10px;">▶</button>
+        </div>
+      </div>
+      <div class="cal-week-strip" id="cal-week-strip"></div>
+    </section>
+
+    <div class="cal-layout">
+      <!-- LEFT / MONTH PANEL -->
+      <section class="cal-panel cal-month-panel mobile-hidden" id="cal-month-panel">
+        <div class="cal-month-bar">
+          <h2 class="cal-month-title" id="cal-month-title">—</h2>
+          <div style="display:flex; gap:6px;">
+            <button type="button" class="cal-btn" id="btn-prev-month" style="height:34px; padding:0 11px;">◀</button>
+            <button type="button" class="cal-btn" id="btn-month-today" style="height:34px; padding:0 12px;">Hoy</button>
+            <button type="button" class="cal-btn" id="btn-next-month" style="height:34px; padding:0 11px;">▶</button>
+          </div>
+        </div>
+
+        <div class="cal-weekdays">
+          <span>Dom</span><span>Lun</span><span>Mar</span><span>Mié</span><span>Jue</span><span>Vie</span><span>Sáb</span>
+        </div>
+        <div class="cal-month-grid" id="cal-month-grid"></div>
+
+        <div class="cal-legend">
+          <span><i class="cal-dot cal-dot-apt"></i> Citas / Apartados</span>
+          <span><i class="cal-dot cal-dot-ret"></i> Retoques</span>
+          <span><i class="cal-dot cal-dot-evt"></i> Agenda Directa</span>
+        </div>
+      </section>
+
+      <!-- RIGHT / AGENDA & RESCHEDULE PANEL -->
+      <section class="cal-panel cal-agenda-panel" id="cal-agenda-panel">
+        <div class="cal-kpis">
+          <div class="cal-kpi">
+            <span>Citas del Día</span>
+            <strong class="tabular" id="kpi-day-count">0</strong>
+          </div>
+          <div class="cal-kpi">
+            <span>Este Mes</span>
+            <strong class="tabular" id="kpi-month-count">0</strong>
+          </div>
+          <div class="cal-kpi">
+            <span>Reagendadas</span>
+            <strong class="tabular" id="kpi-rescheduled-count">0</strong>
+          </div>
+        </div>
+
+        <div class="cal-toolbar">
+          <div>
+            <h2 id="agenda-day-heading" style="margin:0; font-family:'Cormorant Garamond', Georgia, serif; font-size:26px; line-height:1.1;">—</h2>
+            <span id="agenda-day-sub" style="font-size:12px; color:var(--cal-muted);">Selecciona un día para ver o reagendar citas.</span>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <button type="button" class="cal-chip active" data-scope="day">Día seleccionado</button>
+            <button type="button" class="cal-chip" data-scope="upcoming">Todas próximas</button>
+          </div>
+        </div>
+
+        <div class="cal-search-row">
+          <input type="search" class="cal-input" id="cal-search-input" placeholder="Buscar clienta, teléfono, folio o servicio..." style="flex:1 1 210px;" autocomplete="off" />
+          <select class="cal-input" id="cal-type-filter" style="flex:0 1 180px;">
+            <option value="all">Todas las agendas</option>
+            <option value="apartado">Citas / Apartados</option>
+            <option value="retoque">Retoques</option>
+            <option value="evento">Agenda Directa</option>
+          </select>
+        </div>
+
+        <div class="cal-agenda-list" id="cal-agenda-list"></div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="cal-mobile-bottom-nav" id="cal-mobile-bottom-nav" aria-label="Navegación móvil">
+    <button type="button" class="cal-mob-tab active" data-mob-tab="agenda">
+      <span class="ico">📅</span>
+      <span>Agenda</span>
+    </button>
+    <button type="button" class="cal-mob-tab" data-mob-tab="month">
+      <span class="ico">🗓️</span>
+      <span>Mes</span>
+    </button>
+    <button type="button" class="cal-mob-tab" id="btn-mob-new-event">
+      <span class="ico">➕</span>
+      <span>Nueva Cita</span>
+    </button>
+    <button type="button" class="cal-mob-tab" id="btn-mob-install">
+      <span class="ico">📲</span>
+      <span>Instalar</span>
+    </button>
+  </nav>
+
+  <!-- MODAL: REAGENDAR CITA / RETOQUE / EVENTO -->
+  <div class="cal-modal-backdrop" id="modal-reschedule" role="dialog" aria-modal="true" aria-labelledby="resched-title">
+    <div class="cal-modal-card">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:14px;">
+        <div>
+          <h3 id="resched-title" style="margin:0; font-size:19px;">Reagendar Cita</h3>
+          <p id="resched-subtitle" style="margin:3px 0 0; font-size:12.5px; color:var(--cal-muted);">—</p>
+        </div>
+        <button type="button" class="cal-btn" id="btn-resched-close" style="height:34px; padding:0 12px;">Cerrar</button>
+      </div>
+
+      <form id="form-reschedule" novalidate>
+        <div class="cal-form-row">
+          <div class="cal-form-group">
+            <label for="resched-date">Nueva Fecha</label>
+            <input type="date" class="cal-input tabular" id="resched-date" required />
+          </div>
+          <div class="cal-form-group">
+            <label for="resched-time">Nueva Hora (<span id="resched-time-12h">—</span>)</label>
+            <input type="time" class="cal-input tabular" id="resched-time" required />
+          </div>
+        </div>
+
+        <div class="cal-form-group" id="resched-station-wrap">
+          <label for="resched-station">Estación / Área</label>
+          <select class="cal-input" id="resched-station"></select>
+        </div>
+
+        <div class="cal-form-group" id="resched-scope-wrap" hidden>
+          <label for="resched-scope">Aplicación en Apartado multi-servicio</label>
+          <select class="cal-input" id="resched-scope">
+            <option value="single">Solo este servicio</option>
+            <option value="all">Todos los servicios del apartado</option>
+          </select>
+        </div>
+
+        <div class="cal-form-group">
+          <label for="resched-note">Nota o motivo de reagendamiento (opcional)</label>
+          <input type="text" class="cal-input" id="resched-note" placeholder="Ej. Cambio solicitado por la clienta" autocomplete="off" />
+        </div>
+
+        <div style="display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; margin-top:16px;">
+          <button type="button" class="cal-btn" id="btn-resched-cancel">Cancelar</button>
+          <button type="submit" class="cal-btn cal-btn-primary" id="btn-resched-save">Guardar Nuevo Horario</button>
+        </div>
+      </form>
+
+      <div id="resched-after-box" hidden style="margin-top:14px; padding-top:14px; border-top:1px dashed var(--cal-border);">
+        <p style="margin:0 0 10px; font-size:13px; color:#15803d; font-weight:700;">
+          ✓ Horario actualizado en todo el sistema (PC, iPhone y Android).
+        </p>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <a href="#" target="_blank" rel="noopener" class="cal-btn cal-btn-wa" id="btn-resched-wa" style="flex:1;">
+            💬 Avisar por WhatsApp a la Clienta
+          </a>
+          <button type="button" class="cal-btn" id="btn-resched-done">Listo</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: NUEVA CITA DIRECTA -->
+  <div class="cal-modal-backdrop" id="modal-new-event" role="dialog" aria-modal="true" aria-labelledby="new-evt-title">
+    <div class="cal-modal-card">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:14px;">
+        <div>
+          <h3 id="new-evt-title" style="margin:0; font-size:19px;">Nueva Cita en Agenda</h3>
+          <p style="margin:3px 0 0; font-size:12.5px; color:var(--cal-muted);">Sincronizada en tiempo real con todos los teléfonos y PCs.</p>
+        </div>
+        <button type="button" class="cal-btn" id="btn-new-evt-close" style="height:34px; padding:0 12px;">Cerrar</button>
+      </div>
+
+      <form id="form-new-event" novalidate>
+        <div class="cal-form-group">
+          <label for="evt-client">Nombre de la Clienta *</label>
+          <input type="text" class="cal-input" id="evt-client" placeholder="Ej. Sofía Hernández" required autocomplete="off" />
+        </div>
+        <div class="cal-form-row">
+          <div class="cal-form-group">
+            <label for="evt-phone">Teléfono / WhatsApp</label>
+            <input type="tel" class="cal-input tabular" id="evt-phone" placeholder="10 dígitos" autocomplete="off" />
+          </div>
+          <div class="cal-form-group">
+            <label for="evt-station">Estación / Área</label>
+            <select class="cal-input" id="evt-station"></select>
+          </div>
+        </div>
+        <div class="cal-form-group">
+          <label for="evt-service">Servicio o Asunto *</label>
+          <input type="text" class="cal-input" id="evt-service" placeholder="Ej. Aplicación de uñas / Balayage" required autocomplete="off" />
+        </div>
+        <div class="cal-form-row">
+          <div class="cal-form-group">
+            <label for="evt-date">Fecha *</label>
+            <input type="date" class="cal-input tabular" id="evt-date" required />
+          </div>
+          <div class="cal-form-group">
+            <label for="evt-time">Hora * (<span id="evt-time-12h">10:00 AM</span>)</label>
+            <input type="time" class="cal-input tabular" id="evt-time" value="10:00" required />
+          </div>
+        </div>
+        <div class="cal-form-group">
+          <label for="evt-notes">Notas adicionales (opcional)</label>
+          <input type="text" class="cal-input" id="evt-notes" placeholder="Ej. Confirmada por WhatsApp" autocomplete="off" />
+        </div>
+        <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:14px;">
+          <button type="button" class="cal-btn" id="btn-new-evt-cancel">Cancelar</button>
+          <button type="submit" class="cal-btn cal-btn-primary">Guardar Cita</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: INSTALAR EN IPHONE / ANDROID -->
+  <div class="cal-modal-backdrop" id="modal-install-pwa" role="dialog" aria-modal="true">
+    <div class="cal-modal-card">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:12px;">
+        <div>
+          <h3 style="margin:0; font-size:19px;">Instalar Agenda Total Beauty</h3>
+          <p id="install-device-note" style="margin:3px 0 0; font-size:12.5px; color:var(--cal-muted);">Úsala como aplicación desde la pantalla de inicio de tu celular o PC.</p>
+        </div>
+        <button type="button" class="cal-btn" id="btn-install-modal-close" style="height:34px; padding:0 12px;">Cerrar</button>
+      </div>
+
+      <div id="install-ios-box" style="margin-bottom:14px;">
+        <strong style="display:block; font-size:14px; margin-bottom:8px; color:var(--cal-wine);">🍎 En iPhone / iPad (Safari):</strong>
+        <div class="install-step">
+          <strong class="num">1</strong>
+          <span>Abre este enlace en <strong>Safari</strong> (si lo abriste dentro de WhatsApp, toca el ícono de <strong>Safari / Abrir en navegador</strong> primero).</span>
+        </div>
+        <div class="install-step">
+          <strong class="num">2</strong>
+          <span>Toca el botón <strong>Compartir</strong> (cuadro con flecha hacia arriba <strong>↑</strong>) abajo en Safari.</span>
+        </div>
+        <div class="install-step">
+          <strong class="num">3</strong>
+          <span>Elige <strong>"Agregar a pantalla de inicio"</strong> → toca <strong>Agregar</strong>. ¡Listo!</span>
+        </div>
+      </div>
+
+      <div id="install-android-box">
+        <strong style="display:block; font-size:14px; margin-bottom:8px; color:#15803d;">🤖 En Android (Chrome):</strong>
+        <div class="install-step">
+          <strong class="num" style="background:#15803d;">1</strong>
+          <span>Presiona <strong>"Instalar Aplicación Ahora"</strong> abajo, o abre el menú <strong>⋮</strong> arriba a la derecha en Chrome.</span>
+        </div>
+        <div class="install-step">
+          <strong class="num" style="background:#15803d;">2</strong>
+          <span>Toca <strong>"Instalar aplicación"</strong> o <strong>"Agregar a la pantalla principal"</strong>.</span>
+        </div>
+        <button type="button" class="cal-btn cal-btn-primary" id="btn-modal-trigger-prompt" hidden style="width:100%; height:44px; margin-top:6px;">
+          Instalar Aplicación Ahora
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="cal-toast-wrap" id="cal-toast-wrap" aria-live="polite"></div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="js/firebase-config.js"></script>
+  <script src="js/calendario.js"></script>
+</body>
+</html>

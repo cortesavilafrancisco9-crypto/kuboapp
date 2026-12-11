@@ -278,7 +278,14 @@
                       <option value="Tarjeta">Tarjeta</option>
                       <option value="Transferencia">Transferencia</option>
                       <option value="Aplazo">Aplazo</option>
+                      <option value="Tarjeta Digital de Regalo">Tarjeta Digital de Regalo</option>
                     </select>
+                  </div>
+
+                  <div id="sale-giftcard-box" style="display:none; padding:12px; border-radius:12px; border:1px solid rgba(184,134,75,0.42); background:rgba(244,211,139,0.1); margin-bottom:12px;">
+                    <label class="form-label" for="sale-giftcard-code" style="margin-bottom:6px;">Código Tarjeta Digital de Regalo (12 dígitos)</label>
+                    <input type="text" class="form-control tabular" id="sale-giftcard-code" placeholder="Ej. 4829 1048 5732" maxlength="16" autocomplete="off" style="letter-spacing:0.08em; font-weight:700;" />
+                    <div id="sale-giftcard-status" style="margin-top:6px; font-size:12px; font-weight:600; color:var(--text-secondary);">Ingresa los 12 dígitos de la tarjeta para validar su saldo.</div>
                   </div>
 
                   <div class="aplazo-checkout-quick" id="aplazo-checkout-quick">
@@ -362,7 +369,7 @@
         </section>
 
         <!-- ================================================================
-             TAB 2: APARTADOS Y CITAS (Google Calendar + Abonos + Venta del Día)
+             TAB 2: APARTADOS Y CITAS (Agenda Total Beauty + Abonos + Venta del Día)
              ================================================================ -->
         <section class="tab-panel" id="tab-apartados">
           <div class="apartados-layout">
@@ -430,14 +437,20 @@
                       <option value="Tarjeta">Tarjeta</option>
                       <option value="Transferencia">Transferencia</option>
                       <option value="Aplazo">Aplazo</option>
+                      <option value="Tarjeta Digital de Regalo">Tarjeta Digital de Regalo</option>
                     </select>
                   </div>
-                  </div><br><br>
+                  </div>
+                  <div id="apt-giftcard-box" style="display:none; padding:12px; border-radius:12px; border:1px solid rgba(184,134,75,0.42); background:rgba(244,211,139,0.1); margin-top:8px;">
+                    <label class="form-label" for="apt-giftcard-code" style="margin-bottom:6px;">Código Tarjeta Digital de Regalo (12 dígitos)</label>
+                    <input type="text" class="form-control tabular" id="apt-giftcard-code" placeholder="Ej. 4829 1048 5732" maxlength="16" autocomplete="off" style="letter-spacing:0.08em; font-weight:700;" />
+                    <div id="apt-giftcard-status" style="margin-top:6px; font-size:12px; font-weight:600; color:var(--text-secondary);">Ingresa los 12 dígitos de la tarjeta para validar su saldo.</div>
+                  </div><br>
                 </div>
 
                 <div class="apt-calendar-guests" style="display: none;">
-                  <strong>Invitados automáticos en Google Calendar:</strong>
-                  <span>cortesavilafrancisco9@gmail.com · dayanagarcia8172@gmail.com · totalbeautysalondebelleza@gmail.com</span>
+                  <strong>Sincronizado en Calendario Total Beauty:</strong>
+                  <span>Las citas quedan guardadas automáticamente en la Agenda compartida (calendario.html).</span>
                 </div>
               </div>
 
@@ -533,8 +546,8 @@
 
           <div class="card payment-breakdown-card">
             <div class="payment-breakdown-header">
-              <h3>Corte por Método de Pago (hoy)</h3>
-              <span class="badge badge-station tabular" id="daily-methods-total-badge">Total: $0.00</span>
+              <h3>Corte por Método de Pago (hoy · Precio del Salón)</h3>
+              <span class="badge badge-station tabular" id="daily-methods-total-badge">Total Salón: $0.00</span>
             </div>
             <div class="payment-methods-grid" id="daily-payment-methods-grid">
               <!-- Populated dynamically -->
@@ -635,6 +648,10 @@
              TAB 4: CONFIGURACIÓN (Estaciones, Servicios y Precios)
              ================================================================ -->
         <section class="tab-panel" id="tab-config">
+          <div id="config-no-cash-banner" style="display:none; align-items:center; justify-content:space-between; gap:12px; padding:12px 16px; margin-bottom:16px; border-radius:12px; background:rgba(212,166,74,0.14); border:1px solid rgba(212,166,74,0.45);">
+            <span style="font-size:13px; font-weight:600; color:#5a3e10;">Modo Configuración sin apertura de caja. Cuando termines, presiona «Aperturar Caja» para comenzar a vender.</span>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-config-open-cash-modal">Aperturar Caja</button>
+          </div>
           <div class="config-layout">
             <!-- Left Column: Estaciones -->
             <div class="config-column">
@@ -801,6 +818,9 @@
         <div class="form-group">
           <label class="form-label" for="cash-open-amount">Fondo inicial en caja </label>
           <input type="number" class="form-control tabular" id="cash-open-amount" min="0" step="0.01" placeholder="$0.00" required />
+          <small style="display:block; margin-top:6px; font-size:12px; color:#6b6270; line-height:1.45;">
+            Cuenta todo el efectivo físico en caja. Si al cerrar el turno anterior <strong>no se registró un depósito</strong> en «Registrar Depósito», todo ese dinero sigue en caja y debe contarse en este monto.
+          </small>
         </div>
 
         <div class="form-group" style="display: none;">
@@ -819,8 +839,8 @@
         <div class="cash-open-audit-warning" id="cash-open-audit-warning" style="display: none;">
           <strong>⚠️ Descuadre detectado en apertura</strong>
           <p>
-            El monto reportado no cuadra con el cierre y los depósitos anteriores.
-            Por favor vuelve a contar todo el efectivo en caja antes de continuar.
+            El monto reportado no cuadra con el efectivo esperado del cierre anterior (descontando únicamente los depósitos registrados en «Registrar Depósito»).
+            Si no se registró depósito, todo el efectivo del cierre anterior debe seguir en caja. Por favor vuelve a contar todo el efectivo antes de continuar.
           </p>
           <div class="cash-open-audit-actions">
             <button type="button" class="btn btn-secondary btn-sm" id="btn-cash-open-recount">Volver a contar</button>
@@ -831,6 +851,7 @@
 
       <div class="modal-footer">
         <a href="menu.html" class="btn btn-secondary" style="text-decoration: none;">Volver al Menú</a>
+        <button type="button" class="btn btn-secondary" id="btn-cash-open-config">Configuración</button>
         <button type="submit" class="btn btn-primary" id="btn-cash-open-submit" form="form-cash-open">Aperturar Caja y Vender</button>
       </div>
     </div>
@@ -905,6 +926,14 @@
                 <span>Cobros autorizados con Aplazo en el turno</span>
               </div>
               <div class="cash-santander-amount tabular" id="cash-close-aplazo-amount">$0.00</div>
+            </div>
+
+            <div class="cash-santander-row muted" id="cash-close-giftcard-row">
+              <div class="cash-santander-info">
+                <strong>Tarjeta Digital de Regalo</strong>
+                <span>Servicios y abonos cubiertos con saldo de tarjetas digitales</span>
+              </div>
+              <div class="cash-santander-amount tabular" id="cash-close-giftcard-amount">$0.00</div>
             </div>
           </div>
 
