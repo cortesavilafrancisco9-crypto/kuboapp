@@ -541,14 +541,30 @@ textarea.form-control {
   background: #f0fdf4;
 }
 
+html.mob-sign-open,
+body.mob-sign-open {
+  overflow: hidden !important;
+  height: 100% !important;
+  max-height: 100vh !important;
+  touch-action: none !important;
+  overscroll-behavior: none !important;
+  -webkit-overflow-scrolling: auto !important;
+}
+
 .mob-sign-modal {
   position: fixed;
-  inset: 0;
-  z-index: 99999;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2147483600;
   background: #140f17;
   display: none;
   overflow: hidden;
   touch-action: none;
+  overscroll-behavior: none;
   user-select: none;
   -webkit-user-select: none;
 }
@@ -559,61 +575,65 @@ textarea.form-control {
 
 .mob-sign-stage {
   position: fixed;
-  inset: 0;
-  width: 100vw;
-  height: 100dvh;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
   padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
   background: linear-gradient(160deg, #1b1320 0%, #2a1829 100%);
   box-sizing: border-box;
+  touch-action: none;
 }
 
 .mob-sign-stage.is-portrait-rotated {
-  inset: auto;
   top: 50%;
   left: 50%;
-  width: 100dvh;
+  width: 100vh;
   height: 100vw;
   transform: translate(-50%, -50%) rotate(90deg);
   transform-origin: center center;
-  padding: 12px max(16px, env(safe-area-inset-bottom)) 12px max(16px, env(safe-area-inset-top));
+  padding: 10px max(16px, env(safe-area-inset-bottom)) 10px max(16px, env(safe-area-inset-top));
 }
 
 .mob-sign-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px;
+  flex-wrap: nowrap;
+  gap: 10px;
   color: #ffffff;
   flex: 0 0 auto;
+  min-width: 0;
 }
 
 .mob-sign-heading {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-shrink: 0;
 }
 
 .mob-sign-heading h3 {
   margin: 0;
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 800;
   color: #fff6fa;
+  white-space: nowrap;
 }
 
 .mob-sign-badge {
   display: inline-flex;
   align-items: center;
-  padding: 3px 9px;
+  padding: 3px 8px;
   border-radius: 999px;
   background: rgba(212, 168, 83, 0.22);
   border: 1px solid rgba(212, 168, 83, 0.55);
   color: #f6d58e;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.4px;
@@ -621,8 +641,13 @@ textarea.form-control {
 
 .mob-sign-hint {
   margin: 0;
-  font-size: 12.5px;
-  color: rgba(255, 240, 246, 0.84);
+  font-size: 12px;
+  color: rgba(255, 240, 246, 0.86);
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
 }
 
 .mob-sign-hint.is-error {
@@ -634,17 +659,17 @@ textarea.form-control {
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
-  align-items: center;
+  align-items: stretch;
   justify-content: center;
   width: 100%;
+  touch-action: none;
 }
 
 .mob-sign-card {
   position: relative;
   width: 100%;
   height: 100%;
-  max-height: 360px;
-  max-width: 100%;
+  min-height: 140px;
   background: #ffffff;
   border: 2px dashed #c8a25a;
   border-radius: 16px;
@@ -658,6 +683,9 @@ textarea.form-control {
   width: 100%;
   height: 100%;
   touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
   cursor: crosshair;
 }
 

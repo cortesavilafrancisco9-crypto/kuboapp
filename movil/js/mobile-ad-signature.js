@@ -2,38 +2,108 @@
   'use strict';
 
   const MODAL_ID = 'mob-fullscreen-sign-modal';
-  const CANVAS_WIDTH = 1080;
-  const CANVAS_HEIGHT = 385;
+  const DEFAULT_WIDTH = 1080;
+  const DEFAULT_HEIGHT = 385;
 
   let activeTarget = null;
   let modalEl = null;
   let stageEl = null;
+  let cardEl = null;
   let signCanvas = null;
   let signCtx = null;
   let statusEl = null;
+
   let modalHasInk = false;
   let isDrawing = false;
+  let activeInputSource = ''; // 'touch' | 'pointer'
+  let activeTouchId = null;
   let lastPoint = null;
+  let lastMid = null;
+  let currentLineWidth = 4.2;
   let isPortraitRotated = false;
-  let savedBodyOverflow = '';
+  let savedScrollY = 0;
 
-  function isPortraitViewport() {
-    const w = window.innerWidth || document.documentElement.clientWidth || 390;
-    const h = window.innerHeight || document.documentElement.clientHeight || 844;
-    return h > w;
+  function getViewportSize() {
+    const w = window.innerWidth || (document.documentElement && document.documentElement.clientWidth) || 390;
+    const h = window.innerHeight || (document.documentElement && document.documentElement.clientHeight) || 844;
+    return { w, h };
   }
 
-  function updateModalOrientationLayout() {
-    if (!modalEl || !stageEl) return;
-    isPortraitRotated = isPortraitViewport();
-    stageEl.classList.toggle('is-portrait-rotated', isPortraitRotated);
-    modalEl.dataset.orientation = isPortraitRotated ? 'portrait-rotated-landscape' : 'landscape';
+  function isPortraitViewport() {
+    const { w, h } = getViewportSize();
+    return h > w;
   }
 
   function showModalHint(msg, isError) {
     if (!statusEl) return;
     statusEl.textContent = msg || 'Gira tu teléfono horizontalmente y traza tu firma sobre la línea';
     statusEl.classList.toggle('is-error', Boolean(isError));
+  }
+
+  function syncCanvasResolution(preserveExisting) {
+    if (!signCanvas || !signCtx) return;
+
+    let snapshot = '';
+    if (preserveExisting && modalHasInk) {
+      try {
+        snapshot = signCanvas.toDataURL('image/png');
+      } catch (_) {}
+    }
+
+    let targetW = DEFAULT_WIDTH;
+    let targetH = DEFAULT_HEIGHT;
+
+    try {
+      const box = cardEl || signCanvas;
+      const rect = box.getBoundingClientRect();
+      if (rect && rect.width > 40 && rect.height > 40) {
+        // When rotated +90deg in CSS, visual horizontal width is rect.height and visual height is rect.width.
+        const visW = isPortraitRotated ? rect.height : rect.width;
+        const visH = isPortraitRotated ? rect.width : rect.height;
+        const dpr = Math.min(2.5, Math.max(1.5, window.devicePixelRatio || 2));
+        targetW = Math.max(600, Math.round(visW * dpr));
+        targetH = Math.max(220, Math.round(visH * dpr));
+      }
+    } catch (_) {}
+
+    if (signCanvas.width !== targetW || signCanvas.height !== targetH) {
+      signCanvas.width = targetW;
+      signCanvas.height = targetH;
+      if (snapshot) {
+        const img = new Image();
+        img.onload = () => {
+          if (!signCtx || !signCanvas) return;
+          signCtx.clearRect(0, 0, signCanvas.width, signCanvas.height);
+          const ratio = Math.min(signCanvas.width / img.width, signCanvas.height / img.height);
+          const dw = img.width * ratio;
+          const dh = img.height * ratio;
+          signCtx.drawImage(img, (signCanvas.width - dw) / 2, (signCanvas.height - dh) / 2, dw, dh);
+        };
+        img.src = snapshot;
+      }
+    }
+  }
+
+  function updateModalOrientationLayout(preserveInk = false) {
+    if (!modalEl || !stageEl) return;
+    const { w, h } = getViewportSize();
+    isPortraitRotated = isPortraitViewport();
+
+    modalEl.style.width = `${w}px`;
+    modalEl.style.height = `${h}px`;
+
+    stageEl.classList.toggle('is-portrait-rotated', isPortraitRotated);
+    modalEl.dataset.orientation = isPortraitRotated ? 'portrait-rotated-landscape' : 'landscape';
+
+    if (isPortraitRotated) {
+      stageEl.style.width = `${h}px`;
+      stageEl.style.height = `${w}px`;
+    } else {
+      stageEl.style.width = `${w}px`;
+      stageEl.style.height = `${h}px`;
+    }
+
+    syncCanvasResolution(preserveInk);
   }
 
   function ensureModal() {
@@ -51,15 +121,15 @@
       <div class="mob-sign-stage" id="mob-sign-stage">
         <header class="mob-sign-header">
           <div class="mob-sign-heading">
-            <span class="mob-sign-badge">Modo Horizontal</span>
+            <span class="mob-sign-badge">Horizontal</span>
             <h3 id="mob-sign-modal-title">Firma Autógrafa</h3>
           </div>
-          <p class="mob-sign-hint" id="mob-sign-status-hint">Gira tu teléfono horizontalmente y traza tu firma sobre la línea</p>
+          <p class="mob-sign-hint" id="mob-sign-status-hint">Gira tu teléfono horizontalmente y firma sobre la línea</p>
         </header>
 
         <div class="mob-sign-canvas-area">
-          <div class="mob-sign-card">
-            <canvas id="mob-sign-canvas" width="${CANVAS_WIDTH}" height="${CANVAS_HEIGHT}"></canvas>
+          <div class="mob-sign-card" id="mob-sign-card">
+            <canvas id="mob-sign-canvas" width="${DEFAULT_WIDTH}" height="${DEFAULT_HEIGHT}"></canvas>
             <div class="mob-sign-baseline" aria-hidden="true">
               <span>Firma sobre esta línea</span>
             </div>
@@ -77,6 +147,7 @@
     document.body.appendChild(modalEl);
 
     stageEl = document.getElementById('mob-sign-stage');
+    cardEl = document.getElementById('mob-sign-card');
     signCanvas = document.getElementById('mob-sign-canvas');
     signCtx = signCanvas.getContext('2d');
     statusEl = document.getElementById('mob-sign-status-hint');
@@ -84,40 +155,53 @@
     bindModalDrawingEvents();
     bindModalActionButtons();
 
+    // Prevent any background scroll or pull-to-refresh inside the fullscreen overlay.
+    modalEl.addEventListener(
+      'touchmove',
+      (e) => {
+        if (!modalEl.hidden) {
+          e.preventDefault();
+        }
+      },
+      { passive: false }
+    );
+
     window.addEventListener('resize', () => {
       if (modalEl && !modalEl.hidden) {
-        updateModalOrientationLayout();
+        updateModalOrientationLayout(true);
       }
     });
     window.addEventListener('orientationchange', () => {
       if (modalEl && !modalEl.hidden) {
-        setTimeout(updateModalOrientationLayout, 80);
+        setTimeout(() => updateModalOrientationLayout(true), 120);
       }
     });
 
     return modalEl;
   }
 
-  function getModalPoint(e) {
+  function getModalPointFromCoords(clientX, clientY) {
     const rect = signCanvas.getBoundingClientRect();
     const w = Math.max(1, rect.width);
     const h = Math.max(1, rect.height);
-    const u = (e.clientX - rect.left) / w;
-    const v = (e.clientY - rect.top) / h;
+    const u = Math.max(0, Math.min(1, (clientX - rect.left) / w));
+    const v = Math.max(0, Math.min(1, (clientY - rect.top) / h));
 
-    // When the stage is rotated +90deg in portrait viewport, screen Y maps along canvas X
-    // and inverted screen X maps along canvas Y so strokes follow the finger upright in landscape.
     if (isPortraitRotated) {
       return {
-        x: Math.max(0, Math.min(signCanvas.width, v * signCanvas.width)),
-        y: Math.max(0, Math.min(signCanvas.height, (1 - u) * signCanvas.height)),
+        x: v * signCanvas.width,
+        y: (1 - u) * signCanvas.height,
       };
     }
 
     return {
-      x: Math.max(0, Math.min(signCanvas.width, u * signCanvas.width)),
-      y: Math.max(0, Math.min(signCanvas.height, v * signCanvas.height)),
+      x: u * signCanvas.width,
+      y: v * signCanvas.height,
     };
+  }
+
+  function getBasePenWidth() {
+    return Math.max(3.6, Math.min(7.5, signCanvas.width / 220));
   }
 
   function clearModalCanvas() {
@@ -125,66 +209,163 @@
     signCtx.clearRect(0, 0, signCanvas.width, signCanvas.height);
     modalHasInk = false;
     isDrawing = false;
+    activeInputSource = '';
+    activeTouchId = null;
     lastPoint = null;
+    lastMid = null;
     if (stageEl) stageEl.classList.remove('has-ink');
-    showModalHint('Gira tu teléfono horizontalmente y traza tu firma sobre la línea', false);
+    showModalHint('Gira tu teléfono horizontalmente y firma sobre la línea', false);
+  }
+
+  function beginStrokeAt(p) {
+    const baseW = getBasePenWidth();
+    currentLineWidth = baseW;
+    isDrawing = true;
+    lastPoint = p;
+    lastMid = p;
+    modalHasInk = true;
+
+    signCtx.fillStyle = '#1b141e';
+    signCtx.beginPath();
+    signCtx.arc(p.x, p.y, baseW / 2, 0, Math.PI * 2);
+    signCtx.fill();
+
+    if (stageEl) stageEl.classList.add('has-ink');
+    showModalHint('Traza tu firma y presiona Guardar cuando esté lista', false);
+  }
+
+  function extendStrokeTo(p) {
+    if (!isDrawing || !lastPoint || !lastMid) return;
+    const dx = p.x - lastPoint.x;
+    const dy = p.y - lastPoint.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 1.1) return;
+
+    const baseW = getBasePenWidth();
+    const targetW = Math.max(baseW * 0.72, Math.min(baseW * 1.24, baseW * (1.18 - Math.min(0.45, dist / 65))));
+    currentLineWidth = currentLineWidth * 0.65 + targetW * 0.35;
+
+    const mid = {
+      x: (lastPoint.x + p.x) / 2,
+      y: (lastPoint.y + p.y) / 2,
+    };
+
+    signCtx.strokeStyle = '#1b141e';
+    signCtx.lineCap = 'round';
+    signCtx.lineJoin = 'round';
+    signCtx.lineWidth = currentLineWidth;
+    signCtx.beginPath();
+    signCtx.moveTo(lastMid.x, lastMid.y);
+    signCtx.quadraticCurveTo(lastPoint.x, lastPoint.y, mid.x, mid.y);
+    signCtx.stroke();
+
+    lastMid = mid;
+    lastPoint = p;
+    modalHasInk = true;
+  }
+
+  function finishStroke() {
+    if (!isDrawing) return;
+    if (lastPoint && lastMid) {
+      signCtx.strokeStyle = '#1b141e';
+      signCtx.lineCap = 'round';
+      signCtx.lineJoin = 'round';
+      signCtx.lineWidth = currentLineWidth;
+      signCtx.beginPath();
+      signCtx.moveTo(lastMid.x, lastMid.y);
+      signCtx.lineTo(lastPoint.x, lastPoint.y);
+      signCtx.stroke();
+    }
+    isDrawing = false;
+    activeInputSource = '';
+    activeTouchId = null;
+    lastPoint = null;
+    lastMid = null;
+  }
+
+  function findTouchById(touchList, id) {
+    if (!touchList) return null;
+    for (let i = 0; i < touchList.length; i += 1) {
+      if (touchList[i].identifier === id) return touchList[i];
+    }
+    return null;
   }
 
   function bindModalDrawingEvents() {
     if (!signCanvas || !signCtx) return;
 
+    // 1. Primary native Touch Events with { passive: false } for reliable smooth curves on iPhone & Android.
+    signCanvas.addEventListener(
+      'touchstart',
+      (e) => {
+        if (e.cancelable) e.preventDefault();
+        e.stopPropagation();
+        const touch = e.changedTouches && e.changedTouches[0];
+        if (!touch) return;
+        activeInputSource = 'touch';
+        activeTouchId = touch.identifier;
+        beginStrokeAt(getModalPointFromCoords(touch.clientX, touch.clientY));
+      },
+      { passive: false }
+    );
+
+    signCanvas.addEventListener(
+      'touchmove',
+      (e) => {
+        if (e.cancelable) e.preventDefault();
+        e.stopPropagation();
+        if (!isDrawing || activeInputSource !== 'touch') return;
+        const touch = findTouchById(e.touches, activeTouchId) || (e.changedTouches && e.changedTouches[0]);
+        if (!touch) return;
+        extendStrokeTo(getModalPointFromCoords(touch.clientX, touch.clientY));
+      },
+      { passive: false }
+    );
+
+    const handleTouchEnd = (e) => {
+      if (e.cancelable) e.preventDefault();
+      if (activeInputSource !== 'touch') return;
+      const ended = findTouchById(e.changedTouches, activeTouchId);
+      if (ended) {
+        extendStrokeTo(getModalPointFromCoords(ended.clientX, ended.clientY));
+        finishStroke();
+      } else if (!e.touches || e.touches.length === 0) {
+        finishStroke();
+      }
+    };
+
+    signCanvas.addEventListener('touchend', handleTouchEnd, { passive: false });
+    signCanvas.addEventListener('touchcancel', handleTouchEnd, { passive: false });
+
+    // 2. Pointer Events for stylus, mouse, DevTools mobile emulation, and fallback environments.
     signCanvas.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      if (signCanvas.setPointerCapture) {
+      if (activeInputSource === 'touch' || e.pointerType === 'touch') return;
+      if (e.preventDefault) e.preventDefault();
+      if (signCanvas.setPointerCapture && e.pointerId != null) {
         try { signCanvas.setPointerCapture(e.pointerId); } catch (_) {}
       }
-      isDrawing = true;
-      const p = getModalPoint(e);
-      lastPoint = p;
-      signCtx.beginPath();
-      signCtx.moveTo(p.x, p.y);
-      signCtx.lineCap = 'round';
-      signCtx.lineJoin = 'round';
-      signCtx.strokeStyle = '#1b141e';
-      signCtx.lineWidth = Math.max(3.4, signCanvas.width / 170);
-      signCtx.lineTo(p.x + 0.1, p.y + 0.1);
-      signCtx.stroke();
-      modalHasInk = true;
-      if (stageEl) stageEl.classList.add('has-ink');
-      showModalHint('Traza tu firma y presiona Guardar cuando esté lista', false);
+      activeInputSource = 'pointer';
+      beginStrokeAt(getModalPointFromCoords(e.clientX, e.clientY));
     });
 
     signCanvas.addEventListener('pointermove', (e) => {
-      if (!isDrawing) return;
-      e.preventDefault();
-      const p = getModalPoint(e);
-      if (lastPoint) {
-        const midX = (lastPoint.x + p.x) / 2;
-        const midY = (lastPoint.y + p.y) / 2;
-        signCtx.quadraticCurveTo(lastPoint.x, lastPoint.y, midX, midY);
-        signCtx.stroke();
-        signCtx.beginPath();
-        signCtx.moveTo(midX, midY);
+      if (!isDrawing || activeInputSource !== 'pointer' || e.pointerType === 'touch') return;
+      if (e.preventDefault) e.preventDefault();
+      const samples = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : null;
+      if (samples && samples.length > 0) {
+        samples.forEach((pt) => extendStrokeTo(getModalPointFromCoords(pt.clientX, pt.clientY)));
       } else {
-        signCtx.lineTo(p.x, p.y);
-        signCtx.stroke();
+        extendStrokeTo(getModalPointFromCoords(e.clientX, e.clientY));
       }
-      lastPoint = p;
-      modalHasInk = true;
     });
 
-    const stopStroke = () => {
-      if (!isDrawing) return;
-      if (lastPoint) {
-        signCtx.lineTo(lastPoint.x, lastPoint.y);
-        signCtx.stroke();
-      }
-      isDrawing = false;
-      lastPoint = null;
+    const handlePointerEnd = (e) => {
+      if (activeInputSource !== 'pointer' || (e && e.pointerType === 'touch')) return;
+      finishStroke();
     };
 
-    signCanvas.addEventListener('pointerup', stopStroke);
-    signCanvas.addEventListener('pointercancel', stopStroke);
+    signCanvas.addEventListener('pointerup', handlePointerEnd);
+    signCanvas.addEventListener('pointercancel', handlePointerEnd);
   }
 
   function markTargetCanvasHasInk(targetCanvas) {
@@ -218,7 +399,7 @@
     const targetCanvas = activeTarget.canvas;
     const guideEl = activeTarget.guide;
 
-    // Notify js/ad.js closure controller that a signature was drawn, then paint clean bitmap.
+    // Notify js/ad.js closure controller that a signature was drawn, then paint crisp bitmap.
     markTargetCanvasHasInk(targetCanvas);
 
     const tCtx = targetCanvas.getContext('2d');
@@ -285,11 +466,46 @@
     }
   }
 
+  function setBodyScrollLock(locked) {
+    const root = document.documentElement;
+    if (locked) {
+      savedScrollY = window.scrollY || window.pageYOffset || 0;
+      if (root && root.classList) root.classList.add('mob-sign-open');
+      if (document.body && document.body.classList) document.body.classList.add('mob-sign-open');
+    } else {
+      if (root && root.classList) root.classList.remove('mob-sign-open');
+      if (document.body && document.body.classList) document.body.classList.remove('mob-sign-open');
+      if (savedScrollY && typeof window.scrollTo === 'function') {
+        try { window.scrollTo(0, savedScrollY); } catch (_) {}
+      }
+    }
+  }
+
   function openFullscreenSignModal(target) {
     ensureModal();
     activeTarget = target;
+    modalHasInk = false;
+    isDrawing = false;
+    activeInputSource = '';
+    activeTouchId = null;
+    lastPoint = null;
+    lastMid = null;
+
+    setBodyScrollLock(true);
+    modalEl.hidden = false;
+    modalEl.classList.add('open');
+
+    // Compute exact rotated stage & canvas dimensions after display becomes visible.
+    updateModalOrientationLayout(false);
     clearModalCanvas();
-    updateModalOrientationLayout();
+
+    if (typeof window.requestAnimationFrame === 'function') {
+      window.requestAnimationFrame(() => {
+        if (modalEl && !modalEl.hidden) {
+          updateModalOrientationLayout(true);
+        }
+      });
+    }
 
     // Preload existing signature into fullscreen canvas if user is updating an existing one.
     if (target && target.canvas && targetCurrentlyHasSignature(target)) {
@@ -301,11 +517,6 @@
       if (stageEl) stageEl.classList.add('has-ink');
       showModalHint('Puedes conservar, Reintentar para borrar o Guardar', false);
     }
-
-    savedBodyOverflow = document.body.style.overflow || '';
-    document.body.style.overflow = 'hidden';
-    modalEl.hidden = false;
-    modalEl.classList.add('open');
 
     if (window.screen && window.screen.orientation && typeof window.screen.orientation.lock === 'function') {
       try {
@@ -321,9 +532,12 @@
     if (!modalEl) return;
     modalEl.classList.remove('open');
     modalEl.hidden = true;
-    document.body.style.overflow = savedBodyOverflow;
+    setBodyScrollLock(false);
     isDrawing = false;
+    activeInputSource = '';
+    activeTouchId = null;
     lastPoint = null;
+    lastMid = null;
     activeTarget = null;
 
     if (window.screen && window.screen.orientation && typeof window.screen.orientation.unlock === 'function') {
@@ -365,11 +579,17 @@
     canvas.dataset.mobSignBound = '1';
 
     if (openBtn) {
-      openBtn.addEventListener('click', () => openFullscreenSignModal(target));
+      openBtn.addEventListener('click', (e) => {
+        if (e && e.preventDefault) e.preventDefault();
+        openFullscreenSignModal(target);
+      });
     }
 
     if (wrap) {
-      wrap.addEventListener('click', () => openFullscreenSignModal(target));
+      wrap.addEventListener('click', (e) => {
+        if (e && e.preventDefault) e.preventDefault();
+        openFullscreenSignModal(target);
+      });
     }
 
     if (clearBtn) {
@@ -395,6 +615,15 @@
       openBtnId: 'btn-mob-open-usr-sign',
       groupContainer: document.getElementById('usr-signature-group'),
     });
+
+    if (document.getElementById('modal-edit-signature-pad')) {
+      attachSignatureField({
+        canvasId: 'modal-edit-signature-pad',
+        clearBtnId: 'btn-clear-modal-signature',
+        guideId: 'modal-signature-guide',
+        openBtnId: 'btn-mob-open-modal-sign',
+      });
+    }
 
     const modalBody = document.getElementById('modal-body');
     if (modalBody && typeof MutationObserver === 'function') {
