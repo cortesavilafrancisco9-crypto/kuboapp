@@ -558,10 +558,13 @@
       });
     });
 
-    // 2. Retoques Programados (tb_retoques)
+    // 2. Retoques Programados (tb_retoques) — solo se muestran si en retoque.html marcaron que sí quieren su servicio
     (Array.isArray(state.retoques) ? state.retoques : []).forEach((ret) => {
       if (!ret || !ret.retoqueDateKey) return;
-      if (ret.status === 'blacklist' || ret.status === 'scheduled') return;
+      const retStatus = String(ret.status || 'pending');
+      if (retStatus === 'blacklist' || retStatus === 'blacklisted' || retStatus === 'scheduled') return;
+      const wantsRetoque = Boolean(ret.wantsRetoque === true || retStatus === 'confirmed' || retStatus === 'arrived' || retStatus === 'completed');
+      if (!wantsRetoque) return;
       entries.push({
         uid: `ret:${ret.id}`,
         kind: 'retoque',
@@ -837,11 +840,11 @@
             ${e.moneySummary ? `<div style="font-size:12px; color:#15803d; margin-top:3px;">${escapeHtml(e.moneySummary)}</div>` : ''}
             ${e.note ? `<div style="font-size:12px; color:#7d2552; margin-top:3px;">Nota: ${escapeHtml(e.note)}</div>` : ''}
             ${e.referenceImage
-              ? `<div class="cal-ref-thumb-row" data-ref-qr-uid="${escapeHtml(e.uid)}" title="Ver imagen de referencia o cambiar con QR">
+              ? `<div class="cal-ref-thumb-row" data-ref-qr-uid="${escapeHtml(e.uid)}" title="Ver imagen de referencia">
                    <img src="${escapeHtml(e.referenceImage)}" alt="Imagen de referencia" />
                    <div class="cal-ref-thumb-info">
                      <strong>🖼️ Imagen de Referencia</strong>
-                     <span>Toca para ver detalles completos o actualizar por QR</span>
+                     <span>Toca para ver en grande o en pantalla completa</span>
                    </div>
                  </div>`
               : ''}
@@ -852,11 +855,14 @@
               ? `<button type="button" class="cal-btn cal-btn-entry" data-mark-arrival-uid="${escapeHtml(e.uid)}">✓ Marcar Entrada</button>`
               : `<button type="button" class="cal-btn cal-btn-entry is-disabled" disabled aria-disabled="true" title="No disponible: cita ya asistida o cancelada">${isArrived ? '✓ Entrada Registrada' : '✓ Marcar Entrada'}</button>`}
             ${!isCancelled || e.referenceImage
-              ? `<button type="button" class="cal-btn" data-ref-qr-uid="${escapeHtml(e.uid)}">${e.referenceImage ? '🖼️ Ver Imagen / QR' : '📷 Subir Imagen QR'}</button>`
+              ? `<button type="button" class="cal-btn" data-ref-qr-uid="${escapeHtml(e.uid)}">${e.referenceImage ? '🖼️ Ver Imagen' : '📷 Subir Imagen QR'}</button>`
               : ''}
             ${!isHardLocked
               ? `<button type="button" class="cal-btn cal-btn-primary" data-reschedule-uid="${escapeHtml(e.uid)}">📅 Reagendar</button>`
               : '<button type="button" class="cal-btn cal-btn-primary is-disabled" disabled aria-disabled="true" title="No disponible: cita ya asistida o cancelada">📅 Reagendar</button>'}
+            ${e.kind === 'apartado' && !isCancelled
+              ? `<button type="button" class="cal-btn" data-share-apt-uid="${escapeHtml(e.uid)}" title="Enviar bloque de apartado por WhatsApp">📲 Bloque WA</button>`
+              : ''}
             ${waHref
               ? (!isHardLocked
                   ? `<a href="${escapeHtml(waHref)}" target="_blank" rel="noopener" class="cal-btn cal-btn-wa">💬 WhatsApp</a>`
@@ -907,6 +913,188 @@
     return `${baseUrl}?${qs.toString()}`;
   }
 
+  function buildPublicApartadoShareUrl(entry) {
+    if (!entry) return '';
+    const raw = entry.rawRecord || {};
+    const docId = String(raw._docId || raw.id || entry.sourceId || '');
+    const isHttp = typeof window !== 'undefined' && window.location && (window.location.protocol === 'http:' || window.location.protocol === 'https:');
+    const hostLower = (typeof window !== 'undefined' && window.location && String(window.location.hostname || '').toLowerCase()) || '';
+    const isLocalHost = !hostLower || hostLower === 'localhost' || hostLower === '127.0.0.1' || hostLower === '0.0.0.0';
+
+    let baseUrl = `${KUBO_PUBLIC_BASE_URL}cita.html`;
+    if (isHttp && !isLocalHost) {
+      try {
+        const isMovil = String(window.location.pathname || '').toLowerCase().includes('/movil/');
+        baseUrl = new URL(isMovil ? '../cita.html' : 'cita.html', window.location.href).href.split('?')[0];
+      } catch {
+        baseUrl = `${KUBO_PUBLIC_BASE_URL}cita.html`;
+      }
+    }
+    const qs = new URLSearchParams({ d: docId });
+    if (entry.folioLabel) qs.set('f', entry.folioLabel);
+    return `${baseUrl}?${qs.toString()}`;
+  }
+
+  function buildApartadoShareText(entry, shareUrl) {
+    const raw = (entry && entry.rawRecord) || {};
+    const folioLabel = entry.folioLabel || 'Apartado';
+    const client = (raw.client || entry.client || 'Clienta').trim();
+    const digits = String(raw.phone || entry.phone || '').replace(/\D/g, '');
+    const last4 = digits.length >= 4 ? `•••• ${digits.slice(-4)}` : '••••';
+    const rawItems = Array.isArray(raw.items) && raw.items.length > 0
+      ? raw.items
+      : [{ name: entry.serviceTitle, date: entry.date, time: entry.time }];
+    const itemsLines = rawItems
+      .slice()
+      .sort((a, b) => `${a.date || ''} ${a.time || ''}`.localeCompare(`${b.date || ''} ${b.time || ''}`))
+      .map((it) => `• *${it.name}* — ${formatDateDMYFromKey(it.date)} a las ${formatTime12hStr(it.time)}`)
+      .join('\n');
+
+    return [
+      `✨ *Total Beauty · ${folioLabel}* ✨`,
+      `👤 *Clienta:* ${client}`,
+      `📱 *Tel:* ${last4}`,
+      `💅 *Servicios agendados:*`,
+      itemsLines,
+      ``,
+      `🔗 *Abre este enlace para ver el detalle, la imagen de referencia y agregar la cita a tu Google Calendar:*`,
+      shareUrl,
+    ].join('\n');
+  }
+
+  function ensureShareAptModalDom() {
+    let modal = document.getElementById('modal-share-apt');
+    if (modal || typeof document === 'undefined' || !document.body) return modal;
+    modal = document.createElement('div');
+    modal.id = 'modal-share-apt';
+    modal.className = 'cal-modal-backdrop';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.innerHTML = `
+      <div class="cal-modal-card">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:12px;">
+          <div>
+            <h3 id="share-apt-title" style="margin:0; font-size:19px;">Enviar Bloque de Apartado por WhatsApp</h3>
+            <p id="share-apt-subtitle" style="margin:3px 0 0; font-size:12.5px; color:var(--cal-muted);">Sin costos · Con imagen de referencia y Google Calendar</p>
+          </div>
+          <button type="button" class="cal-btn" id="btn-share-apt-close" style="height:34px; padding:0 12px;">Cerrar</button>
+        </div>
+        <textarea id="share-apt-message-box" class="cal-input" rows="8" readonly style="width:100%; font-size:12.5px; line-height:1.45; margin-bottom:12px; resize:vertical;"></textarea>
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <a href="#" target="_blank" rel="noopener" class="cal-btn cal-btn-wa" id="btn-share-apt-any" style="width:100%;">
+            💬 Enviar por WhatsApp (Elegir contacto o grupo)
+          </a>
+          <a href="#" target="_blank" rel="noopener" class="cal-btn cal-btn-primary" id="btn-share-apt-client" style="width:100%;">
+            📱 Enviar directo a la Clienta
+          </a>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="cal-btn" id="btn-share-apt-copy" style="flex:1;">📋 Copiar Link y Bloque</button>
+            <a href="#" target="_blank" rel="noopener" class="cal-btn" id="btn-share-apt-preview" style="flex:1;">👁️ Abrir Vista</a>
+          </div>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+
+    document.getElementById('btn-share-apt-close').addEventListener('click', () => {
+      modal.classList.remove('open');
+    });
+    document.getElementById('btn-share-apt-copy').addEventListener('click', async () => {
+      const msgEl = document.getElementById('share-apt-message-box');
+      const txt = msgEl ? msgEl.value : '';
+      if (!txt) return;
+      try {
+        await navigator.clipboard.writeText(txt);
+        showToast('Bloque y enlace de apartado copiados al portapapeles.');
+      } catch {
+        showToast('Selecciona y copia el mensaje.');
+      }
+    });
+    return modal;
+  }
+
+  function openShareApartadoModal(uid) {
+    const entry = buildUnifiedEntries().find((e) => e.uid === uid && e.kind === 'apartado');
+    if (!entry) return;
+    const modal = ensureShareAptModalDom();
+    if (!modal) return;
+
+    const shareUrl = buildPublicApartadoShareUrl(entry);
+    const shareText = buildApartadoShareText(entry, shareUrl);
+    const waDigits = normalizeWhatsappNumber(entry.phone);
+
+    const titleEl = document.getElementById('share-apt-title');
+    const subEl = document.getElementById('share-apt-subtitle');
+    const boxEl = document.getElementById('share-apt-message-box');
+    const anyBtn = document.getElementById('btn-share-apt-any');
+    const clientBtn = document.getElementById('btn-share-apt-client');
+    const previewBtn = document.getElementById('btn-share-apt-preview');
+
+    if (titleEl) titleEl.textContent = `Bloque ${entry.folioLabel} · ${entry.client}`;
+    if (subEl) subEl.textContent = 'Muestra fecha, hora, nombre, últimos 4 dígitos del teléfono, servicio (sin costo), 🖼️ Ver Imagen y Google Calendar.';
+    if (boxEl) boxEl.value = shareText;
+    if (anyBtn) anyBtn.href = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
+    if (clientBtn) {
+      if (waDigits) {
+        clientBtn.hidden = false;
+        clientBtn.style.display = 'inline-flex';
+        clientBtn.href = `https://wa.me/${waDigits}?text=${encodeURIComponent(shareText)}`;
+      } else {
+        clientBtn.hidden = true;
+        clientBtn.style.display = 'none';
+      }
+    }
+    if (previewBtn) previewBtn.href = shareUrl;
+    modal.classList.add('open');
+  }
+
+  const DELETE_CONFIRM_WORDS = ['SALON', 'BELLEZA', 'AGENDA', 'COLOR', 'ESTILO', 'CITA', 'BRILLO', 'DISEÑO', 'KUBO', 'LIMPIO'];
+
+  function pickRandomDeleteWord() {
+    return DELETE_CONFIRM_WORDS[Math.floor(Math.random() * DELETE_CONFIRM_WORDS.length)] || 'AGENDA';
+  }
+
+  function ensureRefFullscreenDom() {
+    let fsEl = document.getElementById('modal-ref-fullscreen');
+    if (fsEl || typeof document === 'undefined' || !document.body) return fsEl;
+    fsEl = document.createElement('div');
+    fsEl.id = 'modal-ref-fullscreen';
+    fsEl.className = 'cal-ref-fullscreen-backdrop';
+    fsEl.setAttribute('role', 'dialog');
+    fsEl.setAttribute('aria-modal', 'true');
+    fsEl.innerHTML = `
+      <img id="ref-fullscreen-img" src="" alt="Imagen de referencia en pantalla completa" />
+      <button type="button" class="cal-btn" id="btn-ref-fullscreen-close" style="background:#ffffff; color:#1f1422; padding:0 20px; height:42px; font-weight:800;">
+        ✕ Cerrar Pantalla Completa
+      </button>
+    `;
+    document.body.appendChild(fsEl);
+
+    const closeFs = () => {
+      fsEl.classList.remove('open');
+      if (document.fullscreenElement && typeof document.exitFullscreen === 'function') {
+        document.exitFullscreen().catch(() => {});
+      }
+    };
+    document.getElementById('btn-ref-fullscreen-close').addEventListener('click', closeFs);
+    fsEl.addEventListener('click', (e) => {
+      if (e.target === fsEl) closeFs();
+    });
+    return fsEl;
+  }
+
+  function openRefImageFullscreen(imgSrc) {
+    if (!imgSrc) return;
+    const fsEl = ensureRefFullscreenDom();
+    if (!fsEl) return;
+    const imgEl = document.getElementById('ref-fullscreen-img');
+    if (imgEl) imgEl.src = imgSrc;
+    fsEl.classList.add('open');
+    if (typeof fsEl.requestFullscreen === 'function') {
+      fsEl.requestFullscreen().catch(() => {});
+    }
+  }
+
   function ensureRefImageModalDom() {
     let modal = document.getElementById('modal-ref-image');
     if (modal || typeof document === 'undefined' || !document.body) return modal;
@@ -927,8 +1115,20 @@
         <div class="cal-ref-preview-box" id="ref-modal-preview-wrap">
           <span>Aún no se ha subido ninguna imagen de referencia para este servicio.</span>
         </div>
-        <div id="ref-modal-img-actions" hidden style="display:flex; gap:8px; justify-content:flex-end; margin-bottom:12px;">
-          <button type="button" class="cal-btn cal-btn-danger-outline" id="btn-ref-remove">🗑️ Quitar Imagen</button>
+        <div id="ref-modal-img-actions" hidden style="display:flex; gap:8px; justify-content:flex-end; margin-bottom:4px;">
+          <button type="button" class="cal-btn cal-btn-danger-outline" id="btn-ref-remove">🗑️ Borrar Imagen</button>
+        </div>
+        <div class="cal-ref-delete-box" id="ref-delete-confirm-box" hidden>
+          <strong style="font-size:13.5px; display:block;">Confirmar eliminación de imagen</strong>
+          <div style="font-size:12.5px; margin-top:4px;">
+            Escribe exactamente esta palabra para habilitar el botón de eliminar:
+          </div>
+          <div class="cal-ref-word-pill" id="ref-delete-random-word">—</div>
+          <input type="text" class="cal-input" id="ref-delete-confirm-input" placeholder="Escribe la palabra aquí..." autocomplete="off" style="margin-bottom:10px; text-transform:uppercase; font-weight:700;" />
+          <div style="display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap;">
+            <button type="button" class="cal-btn" id="btn-ref-delete-cancel">Cancelar</button>
+            <button type="button" class="cal-btn" id="btn-ref-delete-confirm" disabled style="background:#dc2626; color:#ffffff; border-color:#dc2626;">Eliminar</button>
+          </div>
         </div>
         <div class="cal-ref-qr-panel" id="ref-modal-qr-panel">
           <div style="font-size:13px; font-weight:800; color:var(--cal-wine);">📱 Escanea con tu teléfono para subir foto o tomar fotografía</div>
@@ -946,7 +1146,16 @@
 
     document.getElementById('btn-ref-close').addEventListener('click', () => {
       state.activeRefUid = '';
+      state.refDeleteExpectedWord = '';
+      const delBox = document.getElementById('ref-delete-confirm-box');
+      if (delBox) delBox.hidden = true;
       modal.classList.remove('open');
+    });
+    document.getElementById('ref-modal-preview-wrap').addEventListener('click', () => {
+      const entry = buildUnifiedEntries().find((e) => e.uid === state.activeRefUid);
+      if (entry && entry.referenceImage) {
+        openRefImageFullscreen(entry.referenceImage);
+      }
     });
     document.getElementById('btn-ref-copy-url').addEventListener('click', async () => {
       const urlText = (document.getElementById('ref-modal-qr-url') && document.getElementById('ref-modal-qr-url').textContent) || '';
@@ -958,7 +1167,47 @@
         showToast(urlText);
       }
     });
-    document.getElementById('btn-ref-remove').addEventListener('click', removeActiveRefImage);
+    document.getElementById('btn-ref-remove').addEventListener('click', () => {
+      const word = pickRandomDeleteWord();
+      state.refDeleteExpectedWord = word;
+      const wordEl = document.getElementById('ref-delete-random-word');
+      const inputEl = document.getElementById('ref-delete-confirm-input');
+      const confirmBtn = document.getElementById('btn-ref-delete-confirm');
+      const boxEl = document.getElementById('ref-delete-confirm-box');
+      const actionsEl = document.getElementById('ref-modal-img-actions');
+      if (wordEl) wordEl.textContent = word;
+      if (inputEl) inputEl.value = '';
+      if (confirmBtn) confirmBtn.disabled = true;
+      if (boxEl) boxEl.hidden = false;
+      if (actionsEl) actionsEl.hidden = true;
+      if (inputEl && typeof inputEl.focus === 'function') setTimeout(() => inputEl.focus(), 30);
+    });
+    document.getElementById('ref-delete-confirm-input').addEventListener('input', (e) => {
+      const typed = String((e && e.target && e.target.value) || '').trim().toUpperCase();
+      const expected = String(state.refDeleteExpectedWord || '').trim().toUpperCase();
+      const confirmBtn = document.getElementById('btn-ref-delete-confirm');
+      if (confirmBtn) {
+        confirmBtn.disabled = !expected || typed !== expected;
+      }
+    });
+    document.getElementById('btn-ref-delete-cancel').addEventListener('click', () => {
+      state.refDeleteExpectedWord = '';
+      const boxEl = document.getElementById('ref-delete-confirm-box');
+      const inputEl = document.getElementById('ref-delete-confirm-input');
+      const confirmBtn = document.getElementById('btn-ref-delete-confirm');
+      const actionsEl = document.getElementById('ref-modal-img-actions');
+      if (inputEl) inputEl.value = '';
+      if (confirmBtn) confirmBtn.disabled = true;
+      if (boxEl) boxEl.hidden = true;
+      if (actionsEl) actionsEl.hidden = false;
+    });
+    document.getElementById('btn-ref-delete-confirm').addEventListener('click', () => {
+      const inputEl = document.getElementById('ref-delete-confirm-input');
+      const typed = String((inputEl && inputEl.value) || '').trim().toUpperCase();
+      const expected = String(state.refDeleteExpectedWord || '').trim().toUpperCase();
+      if (!expected || typed !== expected) return;
+      removeActiveRefImage();
+    });
     return modal;
   }
 
@@ -970,27 +1219,44 @@
     const subEl = document.getElementById('ref-modal-subtitle');
     const previewEl = document.getElementById('ref-modal-preview-wrap');
     const imgActionsEl = document.getElementById('ref-modal-img-actions');
+    const delBoxEl = document.getElementById('ref-delete-confirm-box');
+    const qrPanelEl = document.getElementById('ref-modal-qr-panel');
     const qrSvgEl = document.getElementById('ref-modal-qr-svg');
     const qrUrlEl = document.getElementById('ref-modal-qr-url');
     const openLinkEl = document.getElementById('btn-ref-open-link');
 
+    const hasImage = Boolean(entry.referenceImage);
     if (titleEl) titleEl.textContent = `Referencia · ${entry.serviceTitle}`;
     if (subEl) subEl.textContent = `${entry.client} · ${entry.folioLabel} · ${formatDateDMYFromKey(entry.date)} ${formatTime12hStr(entry.time)}`;
     if (previewEl) {
-      previewEl.innerHTML = entry.referenceImage
-        ? `<img src="${escapeHtml(entry.referenceImage)}" alt="Imagen de referencia del servicio" />`
+      if (previewEl.classList) previewEl.classList.toggle('has-image', hasImage);
+      previewEl.innerHTML = hasImage
+        ? `<img id="ref-modal-img" src="${escapeHtml(entry.referenceImage)}" alt="Imagen de referencia del servicio" /><div class="cal-ref-fs-hint">⛶ Toca la imagen para ver en pantalla completa</div>`
         : '<span style="font-size:13px; color:var(--cal-muted);">Aún no se ha subido imagen de referencia. Escanea el código QR abajo con tu teléfono.</span>';
     }
-    if (imgActionsEl) imgActionsEl.hidden = !entry.referenceImage;
+    if (imgActionsEl) {
+      imgActionsEl.hidden = !hasImage;
+      imgActionsEl.style.display = hasImage ? 'flex' : 'none';
+    }
+    if (delBoxEl) delBoxEl.hidden = true;
+    state.refDeleteExpectedWord = '';
 
-    const uploadUrl = buildReferenceUploadUrl(entry);
-    if (qrUrlEl) qrUrlEl.textContent = uploadUrl;
-    if (openLinkEl) openLinkEl.href = uploadUrl;
-    if (qrSvgEl) {
-      if (window.TBQr && typeof window.TBQr.toSvg === 'function') {
-        qrSvgEl.innerHTML = window.TBQr.toSvg(uploadUrl, { size: 210 });
-      } else {
-        qrSvgEl.innerHTML = '<span style="font-size:12px;">QR disponible al cargar script QR.</span>';
+    // Once an image is assigned, ONLY allow viewing it (no QR to upload another)
+    if (qrPanelEl) {
+      qrPanelEl.hidden = hasImage;
+      qrPanelEl.style.display = hasImage ? 'none' : 'flex';
+    }
+
+    if (!hasImage) {
+      const uploadUrl = buildReferenceUploadUrl(entry);
+      if (qrUrlEl) qrUrlEl.textContent = uploadUrl;
+      if (openLinkEl) openLinkEl.href = uploadUrl;
+      if (qrSvgEl) {
+        if (window.TBQr && typeof window.TBQr.toSvg === 'function') {
+          qrSvgEl.innerHTML = window.TBQr.toSvg(uploadUrl, { size: 210 });
+        } else {
+          qrSvgEl.innerHTML = '<span style="font-size:12px;">QR disponible al cargar script QR.</span>';
+        }
       }
     }
   }
@@ -2264,6 +2530,12 @@
 
     // Agenda list actions (Marcar Entrada, Imagen Ref QR, Reschedule, Cancel, Toggle event complete, Delete direct event)
     onEl('cal-agenda-list', 'click', async (e) => {
+      const shareAptBtn = e.target.closest('[data-share-apt-uid]');
+      if (shareAptBtn) {
+        openShareApartadoModal(shareAptBtn.dataset.shareAptUid);
+        return;
+      }
+
       const refBtn = e.target.closest('[data-ref-qr-uid]');
       if (refBtn) {
         openRefImageModal(refBtn.dataset.refQrUid);

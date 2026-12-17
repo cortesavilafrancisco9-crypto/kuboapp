@@ -396,6 +396,9 @@
       Number(r.whatsappSentCount || 0) > 0
         ? `<span class="badge badge-success" title="Enviado ${r.whatsappSentCount} vez/veces">✓ WhatsApp (${r.whatsappSentCount})</span>`
         : '';
+    const wantsBadge = r.wantsRetoque
+      ? '<span class="badge badge-success">✓ Sí quiere retoque (Calendario)</span>'
+      : '';
 
     const folioLabel = r.folio ? `Folio #${String(r.folio).padStart(4, '0')}` : 'Venta';
 
@@ -408,6 +411,7 @@
               <strong class="ret-client-name">${escapeHtml(r.clientName || 'Clienta')}</strong>
               <div class="ret-card-badges">
                 ${urgencyBadge}
+                ${wantsBadge}
                 ${waBadge}
               </div>
             </div>
@@ -424,6 +428,9 @@
           <button type="button" class="btn-ret-wa" data-action="wa" data-id="${escapeHtml(r.id)}">
             ${WA_ICON_SVG}
             <span>Enviar WhatsApp</span>
+          </button>
+          <button type="button" class="btn-ret-scheduled" style="${r.wantsRetoque ? 'background:#0f766e; color:#fff; border-color:#0f766e;' : 'background:#ecfdf5; color:#0f766e; border-color:rgba(15,118,110,0.4);'}" data-action="confirm-wants" data-id="${escapeHtml(r.id)}">
+            ${r.wantsRetoque ? '✓ Sí quiere (En Calendario)' : '✓ Sí quiere retoque'}
           </button>
           <button type="button" class="btn-ret-scheduled" data-action="agendar" data-id="${escapeHtml(r.id)}">
             📅 Agendar
@@ -1052,10 +1059,35 @@
     });
   }
 
+  function handleToggleWantsRetoque(id) {
+    const rec = state.retoques.find((r) => r.id === id);
+    if (!rec) return;
+    const nextVal = !Boolean(rec.wantsRetoque);
+    rec.wantsRetoque = nextVal;
+    if (nextVal) {
+      rec.confirmedAt = new Date().toISOString();
+      rec.confirmedBy = activeUser.name || activeUser.username;
+    } else {
+      rec.confirmedAt = null;
+      rec.confirmedBy = '';
+    }
+    saveRetoques();
+    renderAll();
+    showToast(
+      nextVal
+        ? `✓ ${rec.clientName} marcada: sí quiere retoque. Ya se muestra en Calendario.`
+        : `${rec.clientName} desmarcada del calendario.`,
+      nextVal ? 'success' : 'info'
+    );
+  }
+
   function handleReopen(id) {
     const rec = state.retoques.find((r) => r.id === id);
     if (!rec) return;
     rec.status = 'pending';
+    rec.wantsRetoque = false;
+    rec.confirmedAt = null;
+    rec.confirmedBy = '';
     rec.scheduledAt = null;
     rec.scheduledBy = '';
     rec.blacklistedAt = null;
@@ -1131,6 +1163,7 @@
       const { action, id } = actionBtn.dataset;
       if (action === 'wa') return handleSendWhatsapp(id);
       if (action === 'wa-apt') return handleSendApartadoWhatsapp(id);
+      if (action === 'confirm-wants') return handleToggleWantsRetoque(id);
       if (action === 'agendar') return openApartadoModalForRetoque(id);
       if (action === 'blacklist') return handleMarkBlacklist(id);
       if (action === 'reopen') return handleReopen(id);

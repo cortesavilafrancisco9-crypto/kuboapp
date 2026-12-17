@@ -2567,6 +2567,7 @@
 
     const linksHtml = [
       `<a class="btn btn-secondary btn-sm" href="${escapeHtml(buildInternalCalendarUrl(apartado))}">📅 Ver o Reagendar en Agenda Total Beauty</a>`,
+      `<a class="btn btn-secondary btn-sm" href="https://wa.me/?text=${encodeURIComponent(buildApartadoBlockMessage(apartado))}" target="_blank" rel="noopener">📲 Enviar Bloque Apartado WA</a>`,
       ...(uniqueSlots.size > 1
         ? sorted.map(
             (item) =>
@@ -2965,7 +2966,15 @@
             <span>Teléfono</span>
             <strong class="tabular">${escapeHtml(apartado.phone)}</strong>
           </div>
-          <div class="receipt-client-field" style="grid-column: 1 / -1;">
+          ${
+            apartado.specialistName
+              ? `<div class="receipt-client-field">
+            <span>Especialista</span>
+            <strong>${escapeHtml(apartado.specialistName)}</strong>
+          </div>`
+              : ''
+          }
+          <div class="receipt-client-field" ${apartado.specialistName ? '' : 'style="grid-column: 1 / -1;"'}>
             <span>Estado de Cita</span>
             <strong style="color: var(--success);">Confirmada y Agendada</strong>
           </div>
@@ -3109,6 +3118,9 @@
     ctx.fillText('CLIENTA', padX + 14, y + 22);
     ctx.fillText('TELÉFONO', padX + contentW / 2 + 6, y + 22);
     ctx.fillText('ESTADO DE CITA', padX + 14, y + 66);
+    if (apartado.specialistName) {
+      ctx.fillText('ESPECIALISTA', padX + contentW / 2 + 6, y + 66);
+    }
 
     ctx.fillStyle = '#1a161d';
     ctx.font = '600 13px "Plus Jakarta Sans", "Segoe UI", sans-serif';
@@ -3116,6 +3128,10 @@
     ctx.fillText(String(apartado.phone || '').slice(0, 20), padX + contentW / 2 + 6, y + 40);
     ctx.fillStyle = '#247a53';
     ctx.fillText('Confirmada y Agendada', padX + 14, y + 84);
+    if (apartado.specialistName) {
+      ctx.fillStyle = '#1a161d';
+      ctx.fillText(String(apartado.specialistName).slice(0, 20), padX + contentW / 2 + 6, y + 84);
+    }
 
     y += clientBoxH + 18;
     itemLayouts.forEach(({ item, titleLines, rowHeight }, index) => {
@@ -3270,9 +3286,44 @@
     if (totalEl) totalEl.textContent = formatMoney(box.totalInApartadosBox);
   }
 
+  function renderApartadosSpecialistSelect() {
+    const selectEl = document.getElementById('apt-specialist-select');
+    if (!selectEl) return;
+
+    const performers = getSalonServicePerformers()
+      .slice()
+      .sort((a, b) => String(a.name || a.username || '').localeCompare(String(b.name || b.username || ''), 'es', { sensitivity: 'base' }));
+    const prevValue = String(selectEl.value || '').trim();
+
+    if (performers.length === 0) {
+      selectEl.innerHTML = '<option value="">— Sin especialistas configuradas (configúralas en Administración) —</option>';
+      selectEl.value = '';
+      selectEl.disabled = true;
+      return;
+    }
+
+    selectEl.disabled = false;
+    selectEl.innerHTML = [
+      '<option value="">— Seleccionar especialista —</option>',
+      ...performers.map((u) => {
+        const label = escapeHtml(u.name || u.username);
+        return `<option value="${escapeHtml(u.id)}">${label}</option>`;
+      }),
+    ].join('');
+
+    if (prevValue && performers.some((u) => String(u.id) === prevValue)) {
+      selectEl.value = prevValue;
+    } else if (performers.length === 1) {
+      selectEl.value = String(performers[0].id);
+    } else {
+      selectEl.value = '';
+    }
+  }
+
   function renderApartadosView() {
     renderApartadosCashBoxBanner();
     renderApartadosServiceSelect();
+    renderApartadosSpecialistSelect();
     renderApartadoDraftList();
     updateApartadoDraftTotals();
     renderApartadosTable();
@@ -3466,12 +3517,19 @@
 
     const clientInput = document.getElementById('apt-client');
     const phoneInput = document.getElementById('apt-phone');
+    const specialistSelect = document.getElementById('apt-specialist-select');
     const depositInput = document.getElementById('apt-deposit-input');
     const methodSelect = document.getElementById('apt-deposit-method');
 
     const clientName = clientInput.value.trim();
     const rawPhone = phoneInput.value.trim();
     const normalizedPhone = normalizeWhatsappNumber(rawPhone);
+    const performers = getSalonServicePerformers();
+    const selectedSpecialistId = specialistSelect ? String(specialistSelect.value || '').trim() : '';
+    const selectedSpecialist = performers.find(
+      (u) => String(u.id) === selectedSpecialistId || String(u.username || '') === selectedSpecialistId
+    ) || null;
+    const specialistName = selectedSpecialist ? String(selectedSpecialist.name || selectedSpecialist.username || '').trim() : '';
 
     if (!clientName) {
       showToast('Ingresa el nombre de la clienta (solo el nombre).', 'error');
@@ -3488,6 +3546,12 @@
     const invalidSchedule = state.apartadoDraftItems.some((i) => !i.date || !i.time);
     if (invalidSchedule) {
       showToast('Todos los servicios deben tener día y hora asignados.', 'error');
+      return;
+    }
+
+    if (performers.length > 0 && !selectedSpecialist) {
+      showToast('Selecciona a qué especialista será asignado el apartado.', 'error');
+      if (specialistSelect) specialistSelect.focus();
       return;
     }
 
@@ -3539,7 +3603,15 @@
       createdDateKey: dateKey,
       client: clientName,
       phone: rawPhone,
-      items: state.apartadoDraftItems.map((i) => ({ ...i })),
+      specialistUserId: selectedSpecialist ? selectedSpecialist.id : '',
+      specialistUsername: selectedSpecialist ? selectedSpecialist.username : '',
+      specialistName,
+      items: state.apartadoDraftItems.map((i) => ({
+        ...i,
+        performedByUserId: (selectedSpecialist && selectedSpecialist.id) || i.performedByUserId || '',
+        performedByUsername: (selectedSpecialist && selectedSpecialist.username) || i.performedByUsername || '',
+        performedByName: specialistName || i.performedByName || '',
+      })),
       totalSale,
       totalSalon,
       deposit: depositVal,
@@ -3565,6 +3637,7 @@
     state.apartadoDraftItems = [];
     clientInput.value = '';
     phoneInput.value = '';
+    if (specialistSelect && performers.length > 1) specialistSelect.value = '';
     depositInput.value = '';
     const aptGcInput = document.getElementById('apt-giftcard-code');
     if (aptGcInput) aptGcInput.value = '';
@@ -3600,6 +3673,109 @@
     if (!waWin) {
       showToast('Si el navegador bloqueó la pestaña de WhatsApp, usa el botón "Abrir WhatsApp" en el ticket.', 'info');
     }
+  }
+
+  const KUBO_PUBLIC_HOST_ROOT = 'https://cortesavilafrancisco9-crypto.github.io/kuboapp/';
+
+  function buildPublicApartadoUrl(apartado) {
+    if (!apartado) return '';
+    const docId = String(apartado._docId || apartado.id || '');
+    const folioLabel = formatApartadoFolio(apartado.folio);
+    const isHttp = typeof window !== 'undefined' && window.location && (window.location.protocol === 'http:' || window.location.protocol === 'https:');
+    const hostLower = (typeof window !== 'undefined' && window.location && String(window.location.hostname || '').toLowerCase()) || '';
+    const isLocalHost = !hostLower || hostLower === 'localhost' || hostLower === '127.0.0.1' || hostLower === '0.0.0.0';
+    let baseUrl = `${KUBO_PUBLIC_HOST_ROOT}cita.html`;
+    if (isHttp && !isLocalHost) {
+      try {
+        const isMovil = String(window.location.pathname || '').toLowerCase().includes('/movil/');
+        baseUrl = new URL(isMovil ? '../cita.html' : 'cita.html', window.location.href).href.split('?')[0];
+      } catch {
+        baseUrl = `${KUBO_PUBLIC_HOST_ROOT}cita.html`;
+      }
+    }
+    const qs = new URLSearchParams({ d: docId, f: folioLabel });
+    return `${baseUrl}?${qs.toString()}`;
+  }
+
+  function formatDateDMYKey(dateKey) {
+    const clean = String(dateKey || '').slice(0, 10);
+    const p = clean.split('-');
+    return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : clean;
+  }
+
+  function formatTime12hAmPm(t) {
+    const parts = String(t || '10:00').split(':');
+    const hh = parseInt(parts[0], 10);
+    const mm = parts[1] || '00';
+    if (!Number.isFinite(hh)) return String(t || '—');
+    const ampm = hh >= 12 ? 'PM' : 'AM';
+    const h12 = hh % 12 === 0 ? 12 : hh % 12;
+    return `${String(h12).padStart(2, '0')}:${String(mm).padStart(2, '0')} ${ampm}`;
+  }
+
+  function buildApartadoBlockMessage(apartado) {
+    const shareUrl = buildPublicApartadoUrl(apartado);
+    const folioLabel = formatApartadoFolio(apartado.folio);
+    const digits = String(apartado.phone || '').replace(/\D/g, '');
+    const last4 = digits.length >= 4 ? `•••• ${digits.slice(-4)}` : '••••';
+    const lines = (Array.isArray(apartado.items) ? apartado.items : [])
+      .slice()
+      .sort((a, b) => `${a.date || ''} ${a.time || ''}`.localeCompare(`${b.date || ''} ${b.time || ''}`))
+      .map((it) => `• *${it.name}* — ${formatDateDMYKey(it.date)} a las ${formatTime12hAmPm(it.time)}`)
+      .join('\n');
+
+    return [
+      `✨ *Total Beauty · ${folioLabel}* ✨`,
+      `👤 *Clienta:* ${apartado.client || 'Clienta'}`,
+      `📱 *Tel:* ${last4}`,
+      `💅 *Servicios agendados:*`,
+      lines,
+      ``,
+      `🔗 *Abre este enlace para ver el detalle, la imagen de referencia y agregar la cita a tu Google Calendar:*`,
+      shareUrl,
+    ].join('\n');
+  }
+
+  function openShareApartadoBlockModal(apartadoId) {
+    const apt = state.apartados.find((a) => String(a.id) === String(apartadoId));
+    if (!apt) return;
+    const shareUrl = buildPublicApartadoUrl(apt);
+    const msg = buildApartadoBlockMessage(apt);
+    const folioLabel = formatApartadoFolio(apt.folio);
+    const waDigits = normalizeWhatsappNumber(apt.phone);
+
+    openModal({
+      title: `Enviar Bloque ${folioLabel} por WhatsApp`,
+      bodyHtml: `
+        <p style="margin:0 0 10px; font-size:13px; color:var(--text-muted); line-height:1.45;">
+          Quien abra este enlace podrá ver fecha y hora, nombre, últimos 4 dígitos del teléfono, servicios <strong>sin mostrar costo</strong>, botón <strong>🖼️ Ver Imagen</strong> y <strong>Agregar a Google Calendar</strong>.
+        </p>
+        <textarea id="modal-share-apt-text" class="form-control" rows="8" readonly style="font-size:12.5px; line-height:1.45; margin-bottom:12px;">${escapeHtml(msg)}</textarea>
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <a href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener" class="btn btn-primary" style="text-decoration:none; text-align:center;">
+            💬 Enviar por WhatsApp (Elegir contacto o grupo)
+          </a>
+          ${waDigits ? `<a href="https://wa.me/${escapeHtml(waDigits)}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener" class="btn btn-secondary" style="text-decoration:none; text-align:center;">📱 Enviar directo a ${escapeHtml(apt.client)}</a>` : ''}
+          <a href="${escapeHtml(shareUrl)}" target="_blank" rel="noopener" class="btn btn-secondary" style="text-decoration:none; text-align:center;">👁️ Abrir Vista Pública</a>
+        </div>
+      `,
+      buttons: [
+        { label: 'Cerrar', className: 'btn btn-secondary' },
+        {
+          label: 'Copiar Bloque y Link',
+          className: 'btn btn-primary',
+          closeOnClick: false,
+          onClick: async () => {
+            try {
+              await navigator.clipboard.writeText(msg);
+              showToast(`Bloque ${folioLabel} copiado al portapapeles.`, 'success');
+            } catch {
+              showToast('Copia el texto del recuadro.', 'info');
+            }
+          },
+        },
+      ],
+    });
   }
 
   function renderApartadosTable() {
@@ -3673,6 +3849,7 @@
                   <td>
                     <div><strong>${escapeHtml(apt.client)}</strong></div>
                     <div class="tabular" style="font-size:11px; color:var(--text-secondary);">${escapeHtml(apt.phone)}</div>
+                    ${apt.specialistName ? `<div style="font-size:11px; color:var(--accent-primary-hover); font-weight:600; margin-top:2px;">👩‍🎨 ${escapeHtml(apt.specialistName)}</div>` : ''}
                   </td>
                   <td>${servicesList}</td>
                   <td class="text-right tabular">${formatMoney(apt.totalSale)}</td>
@@ -3691,6 +3868,7 @@
                         : ''
                     }
                     <button type="button" class="btn-edit-ghost" data-ticket-apt="${escapeHtml(apt.id)}">Ticket</button>
+                    <button type="button" class="btn-edit-ghost" data-share-apt="${escapeHtml(apt.id)}">Bloque WA</button>
                     <a class="btn-edit-ghost" href="${escapeHtml(buildInternalCalendarUrl(apt))}" style="text-decoration:none;">Agenda</a>
                     ${
                       canEditRegisteredApartados() && apt.status !== 'completed'
@@ -3721,6 +3899,24 @@
 
     const minAllowed = Math.max(0, Number(apt.paidTotal || 0));
     const currentSalon = Number(apt.totalSalon != null ? apt.totalSalon : apt.totalSale || 0);
+    const performers = getSalonServicePerformers()
+      .slice()
+      .sort((a, b) => String(a.name || a.username || '').localeCompare(String(b.name || b.username || ''), 'es', { sensitivity: 'base' }));
+    const currentSpecId = String(apt.specialistUserId || '');
+    const specialistSelectHtml = performers.length > 0
+      ? `
+        <div class="form-group">
+          <label class="form-label" for="edit-apt-specialist">Especialista asignada</label>
+          <select class="form-control" id="edit-apt-specialist">
+            <option value="">— Sin asignar —</option>
+            ${performers.map((u) => {
+              const sel = String(u.id) === currentSpecId || (apt.specialistName && String(u.name || u.username) === String(apt.specialistName)) ? 'selected' : '';
+              return `<option value="${escapeHtml(u.id)}" ${sel}>${escapeHtml(u.name || u.username)}</option>`;
+            }).join('')}
+          </select>
+        </div>
+      `
+      : '';
     const itemsHtml = (apt.items || [])
       .map(
         (item, idx) => `
@@ -3754,6 +3950,7 @@
             <input type="text" class="form-control tabular" id="edit-apt-phone" value="${escapeHtml(apt.phone || '')}" autocomplete="off" />
           </div>
         </div>
+        ${specialistSelectHtml}
         <div class="ticket-meta-grid">
           <div class="form-group">
             <label class="form-label" for="edit-apt-total-sale">Total del apartado ($)</label>
@@ -3827,6 +4024,19 @@
 
             apt.client = clientVal;
             apt.phone = phoneVal;
+            const editSpecEl = document.getElementById('edit-apt-specialist');
+            if (editSpecEl) {
+              const specId = String(editSpecEl.value || '').trim();
+              const specUser = performers.find((u) => String(u.id) === specId) || null;
+              apt.specialistUserId = specUser ? specUser.id : '';
+              apt.specialistUsername = specUser ? specUser.username : '';
+              apt.specialistName = specUser ? String(specUser.name || specUser.username || '').trim() : '';
+              updatedItems.forEach((it) => {
+                it.performedByUserId = apt.specialistUserId;
+                it.performedByUsername = apt.specialistUsername;
+                it.performedByName = apt.specialistName;
+              });
+            }
             apt.items = updatedItems;
             apt.originalTotalSale = baseSale;
             apt.originalTotalSalon = baseSalon;
@@ -4069,6 +4279,9 @@
                 salePrice: Number(i.salePrice),
                 salonPrice: Number(i.salonPrice),
                 qty: 1,
+                performedByUserId: i.performedByUserId || apt.specialistUserId || '',
+                performedByUsername: i.performedByUsername || apt.specialistUsername || '',
+                performedByName: i.performedByName || apt.specialistName || '',
               })),
               totalSale: apt.totalSale,
               totalSalon: apt.totalSalon != null ? apt.totalSalon : apt.totalSale,
@@ -4648,6 +4861,7 @@
                   <td>
                     <div><strong>${escapeHtml(apt.client)}</strong></div>
                     ${apt.phone ? `<div class="tabular" style="font-size:11px; color:var(--text-secondary);">${escapeHtml(apt.phone)}</div>` : ''}
+                    ${apt.specialistName ? `<div style="font-size:11px; color:var(--accent-primary-hover); font-weight:600;">👩‍🎨 ${escapeHtml(apt.specialistName)}</div>` : ''}
                   </td>
                   <td>
                     <span class="badge badge-neutral">${escapeHtml(r.moveLabels.join(' + '))}</span>
@@ -4675,6 +4889,7 @@
                         : ''
                     }
                     <button type="button" class="btn-edit-ghost" data-ticket-apt="${escapeHtml(apt.id)}">Ticket</button>
+                    <button type="button" class="btn-edit-ghost" data-share-apt="${escapeHtml(apt.id)}">Bloque WA</button>
                     <a class="btn-edit-ghost" href="${escapeHtml(buildInternalCalendarUrl(apt))}" style="text-decoration:none;">Agenda</a>
                   </td>
                 </tr>
@@ -6045,6 +6260,9 @@
       const manageBtn = e.target.closest('[data-manage-apt]');
       if (manageBtn) return openApartadoManageModal(manageBtn.dataset.manageApt);
 
+      const shareBtn = e.target.closest('[data-share-apt]');
+      if (shareBtn) return openShareApartadoBlockModal(shareBtn.dataset.shareApt);
+
       const ticketBtn = e.target.closest('[data-ticket-apt]');
       if (ticketBtn) {
         const apt = state.apartados.find((a) => a.id === ticketBtn.dataset.ticketApt);
@@ -6128,7 +6346,10 @@
         const manageBtn = e.target.closest('[data-manage-apt]');
         if (manageBtn) return openApartadoManageModal(manageBtn.dataset.manageApt);
 
-        const ticketBtn = e.target.closest('[data-ticket-apt]');
+        const shareBtn = e.target.closest('[data-share-apt]');
+      if (shareBtn) return openShareApartadoBlockModal(shareBtn.dataset.shareApt);
+
+      const ticketBtn = e.target.closest('[data-ticket-apt]');
         if (ticketBtn) {
           const apt = state.apartados.find((a) => a.id === ticketBtn.dataset.ticketApt);
           if (!apt) return;

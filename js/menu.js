@@ -361,8 +361,9 @@
     if (displayList.length === 0) {
       listEl.innerHTML = allPending.length > 0
         ? `
-          <div class="retoques-empty-box">
-            Sin retoques vencidos ni en los próximos 4 días. Tienes <strong>${allPending.length}</strong> clienta(s) programada(s) para después; toca <strong>Ver más</strong> para consultarlas.
+          <div class="retoques-empty-box" style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
+            <span>Sin retoques vencidos ni en los próximos 4 días. Tienes <strong>${allPending.length}</strong> clienta(s) programada(s) para después; toca <strong>Ver más</strong> para consultarlas.</span>
+            <a href="retoque.html" class="btn btn-primary btn-sm" id="btn-menu-retoques-more" style="text-decoration:none;">Ver más</a>
           </div>
         `
         : `
@@ -373,7 +374,7 @@
       return;
     }
 
-    listEl.innerHTML = displayList
+    const cardsHtml = displayList
       .map((r) => {
         const diff = diffDaysBetweenKeys(todayKey, r.retoqueDateKey);
         let itemClass = 'retoque-mini-item';
@@ -408,6 +409,16 @@
         `;
       })
       .join('');
+
+    const footerMoreHtml = allPending.length > 0
+      ? `
+        <div style="grid-column: 1 / -1; display:flex; justify-content:flex-end; margin-top:4px;">
+          <a href="retoque.html" class="btn btn-secondary btn-sm" id="btn-menu-retoques-more" style="text-decoration:none;">Ver más</a>
+        </div>
+      `
+      : '';
+
+    listEl.innerHTML = cardsHtml + footerMoreHtml;
   }
 
   function renderDailySummaryInMenu() {

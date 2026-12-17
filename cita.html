@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#7d2552" />
+  <title>Detalles de Apartado · Total Beauty</title>
+  <link rel="icon" type="image/png" href="imagenes/logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --wine: #7d2552;
+      --wine-dark: #5b183b;
+      --gold: #b8864b;
+      --text: #221628;
+      --muted: #6c5a72;
+      --border: #ecdde5;
+      --card: #ffffff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+      background: linear-gradient(155deg, #fff7fa 0%, #f9eef4 55%, #f3edf8 100%);
+      color: var(--text);
+      padding: 18px 14px 36px;
+      display: grid;
+      place-items: start center;
+    }
+    .ct-shell {
+      width: 100%;
+      max-width: 520px;
+      background: var(--card);
+      border: 1.5px solid var(--border);
+      border-radius: 24px;
+      overflow: hidden;
+      box-shadow: 0 22px 54px rgba(85, 22, 54, 0.14);
+    }
+    .ct-hero {
+      background: linear-gradient(135deg, #1b141f 0%, #37182d 55%, #5b183b 100%);
+      color: #ffffff;
+      padding: 22px 20px 18px;
+      text-align: center;
+      border-bottom: 3px solid var(--gold);
+    }
+    .ct-hero img {
+      width: 56px;
+      height: 56px;
+      border-radius: 16px;
+      object-fit: cover;
+      border: 1.5px solid rgba(255, 255, 255, 0.35);
+      margin-bottom: 8px;
+    }
+    .ct-kicker {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #e9c48c;
+      margin-bottom: 3px;
+    }
+    .ct-hero h1 {
+      margin: 0;
+      font-family: "Cormorant Garamond", Georgia, serif;
+      font-size: 28px;
+      line-height: 1.1;
+    }
+    .ct-folio-pill {
+      display: inline-block;
+      margin-top: 8px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(233, 196, 140, 0.45);
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      color: #fde8c8;
+    }
+    .ct-body {
+      padding: 18px 18px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .ct-client-card {
+      background: #fbf7fa;
+      border: 1px solid #eedee7;
+      border-radius: 16px;
+      padding: 13px 15px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .ct-field span {
+      display: block;
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+    .ct-field strong {
+      display: block;
+      margin-top: 2px;
+      font-size: 14.5px;
+      color: var(--text);
+    }
+    .ct-service-card {
+      border: 1.5px solid #ead8e2;
+      border-radius: 18px;
+      padding: 14px;
+      background: #ffffff;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .ct-service-title {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--wine-dark);
+      margin: 0;
+    }
+    .ct-service-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #3d2e42;
+    }
+    .ct-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #f8eef4;
+      color: var(--wine-dark);
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .ct-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 2px;
+    }
+    .ct-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      min-height: 42px;
+      padding: 8px 14px;
+      border-radius: 12px;
+      border: 1.5px solid var(--border);
+      background: #ffffff;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      flex: 1 1 170px;
+    }
+    .ct-btn-gcal {
+      background: linear-gradient(135deg, var(--wine), var(--wine-dark));
+      color: #ffffff;
+      border-color: transparent;
+      box-shadow: 0 8px 18px rgba(125, 37, 82, 0.24);
+    }
+    .ct-btn-img {
+      background: #fdf4f8;
+      border-color: rgba(125, 37, 82, 0.35);
+      color: var(--wine-dark);
+    }
+    .ct-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .ct-notice {
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: #fffbeb;
+      border: 1.5px solid #f59e0b;
+      color: #78350f;
+      font-size: 12.5px;
+      font-weight: 600;
+      line-height: 1.45;
+      text-align: center;
+    }
+    .ct-fs-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      background: rgba(10, 6, 14, 0.94);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      gap: 14px;
+    }
+    .ct-fs-backdrop.open {
+      display: flex;
+    }
+    .ct-fs-backdrop img {
+      max-width: 96vw;
+      max-height: 84vh;
+      object-fit: contain;
+      border-radius: 14px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65);
+    }
+    @media (max-width: 440px) {
+      .ct-client-card {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="ct-shell">
+    <header class="ct-hero">
+      <img src="imagenes/logo.png" alt="Total Beauty" onerror="this.style.display='none'" />
+      <div class="ct-kicker">Total Beauty Salón</div>
+      <h1>Detalles de tu Cita</h1>
+      <div class="ct-folio-pill" id="ct-folio-pill">Cargando apartado...</div>
+    </header>
+
+    <div class="ct-body" id="ct-body">
+      <div style="text-align:center; padding:24px 12px; color:var(--muted); font-size:13.5px;">
+        Consultando información de tu apartado...
+      </div>
+    </div>
+  </main>
+
+  <div class="ct-fs-backdrop" id="ct-ref-fullscreen" role="dialog" aria-modal="true">
+    <img id="ct-ref-fullscreen-img" src="" alt="Imagen de referencia" />
+    <button type="button" class="ct-btn" id="btn-ct-fs-close" style="flex:0 0 auto; padding:0 22px;">✕ Cerrar Imagen</button>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="js/firebase-config.js"></script>
+  <script>
+    (() => {
+      'use strict';
+
+      const params = new URLSearchParams(window.location.search);
+      const docId = String(params.get('d') || '').trim();
+      const folioParam = String(params.get('f') || '').trim();
+
+      const folioPillEl = document.getElementById('ct-folio-pill');
+      const bodyEl = document.getElementById('ct-body');
+      const fsModal = document.getElementById('ct-ref-fullscreen');
+      const fsImg = document.getElementById('ct-ref-fullscreen-img');
+
+      function escapeHtml(s) {
+        return String(s == null ? '' : s)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function formatDateDMY(dateKey) {
+        const clean = String(dateKey || '').slice(0, 10);
+        const parts = clean.split('-');
+        if (parts.length !== 3) return clean || '—';
+        return `${parts[2]}/${parts[1]}/${parts[0]}`;
+      }
+
+      function formatTime12h(timeStr) {
+        const parts = String(timeStr || '10:00').split(':');
+        const hh = parseInt(parts[0], 10);
+        const mm = parts[1] || '00';
+        if (!Number.isFinite(hh)) return String(timeStr || '—');
+        const ampm = hh >= 12 ? 'PM' : 'AM';
+        const h12 = hh % 12 === 0 ? 12 : hh % 12;
+        return `${String(h12).padStart(2, '0')}:${String(mm).padStart(2, '0')} ${ampm}`;
+      }
+
+      function maskLast4Phone(phone) {
+        const digits = String(phone || '').replace(/\D/g, '');
+        if (digits.length < 4) return '••••';
+        return `•••• ${digits.slice(-4)}`;
+      }
+
+      function buildGoogleCalendarUrl(apt, item, folioLabel) {
+        const cleanDate = String((item && item.date) || apt.appointmentDate || '').slice(0, 10).replace(/-/g, '');
+        const rawTime = String((item && item.time) || apt.appointmentTime || '10:00').slice(0, 5);
+        const [hhStr, mmStr] = rawTime.split(':');
+        const hh = Math.max(0, Math.min(23, parseInt(hhStr || '10', 10) || 10));
+        const mm = Math.max(0, Math.min(59, parseInt(mmStr || '00', 10) || 0));
+        const endHh = (hh + 1) % 24;
+        const pad2 = (n) => String(n).padStart(2, '0');
+        const startStamp = `${cleanDate}T${pad2(hh)}${pad2(mm)}00`;
+        const endStamp = `${cleanDate}T${pad2(endHh)}${pad2(mm)}00`;
+
+        const title = `Cita Total Beauty · ${(item && item.name) || 'Servicio'} (${folioLabel})`;
+        const details = [
+          `Servicio: ${(item && item.name) || 'Servicio'}`,
+          item && item.stationName ? `Área: ${item.stationName}` : '',
+          `Clienta: ${apt.client || 'Clienta'}`,
+          `Folio: ${folioLabel}`,
+          'Importante: Al llegar al salón, pide en recepción marcar tu llegada para validar tu cita.',
+        ].filter(Boolean).join('\n');
+
+        const qs = new URLSearchParams({
+          action: 'TEMPLATE',
+          text: title,
+          dates: `${startStamp}/${endStamp}`,
+          details,
+          location: 'Total Beauty Salón',
+          ctz: 'America/Mexico_City',
+        });
+        return `https://calendar.google.com/calendar/render?${qs.toString()}`;
+      }
+
+      function openFullscreenImage(src) {
+        if (!src || !fsModal || !fsImg) return;
+        fsImg.src = src;
+        fsModal.classList.add('open');
+      }
+
+      let currentRenderedItems = [];
+      let currentRenderedApt = null;
+
+      function renderApartadoPublicView(apt) {
+        currentRenderedApt = apt || null;
+        if (!apt) {
+          currentRenderedItems = [];
+          if (folioPillEl) folioPillEl.textContent = folioParam || 'Apartado';
+          bodyEl.innerHTML = `
+            <div style="text-align:center; padding:20px 10px; color:#991b1b; font-weight:700; font-size:14px;">
+              No se encontró información disponible para este apartado o ya fue completado/cancelado.
+            </div>
+          `;
+          return;
+        }
+
+        const folioLabel = apt.folio != null
+          ? `APT-${String(apt.folio).padStart(4, '0')}`
+          : (folioParam || 'Apartado');
+        if (folioPillEl) folioPillEl.textContent = folioLabel;
+
+        const items = (Array.isArray(apt.items) && apt.items.length > 0
+          ? apt.items
+          : [{ name: 'Cita Apartado', stationName: 'Salón', date: apt.appointmentDate || '', time: apt.appointmentTime || '10:00', referenceImage: apt.referenceImage || '' }]
+        ).slice().sort((a, b) => `${a.date || ''} ${a.time || ''}`.localeCompare(`${b.date || ''} ${b.time || ''}`));
+        currentRenderedItems = items;
+
+        const statusText = apt.status === 'arrived' || apt.arrived
+          ? '✓ En salón (Asistencia marcada)'
+          : (apt.rescheduled ? 'Reagendada' : 'Confirmada y Agendada');
+
+        const servicesHtml = items.map((item, idx) => {
+          const refImg = String((item && item.referenceImage) || apt.referenceImage || '');
+          const gcalHref = buildGoogleCalendarUrl(apt, item, folioLabel);
+          return `
+            <article class="ct-service-card">
+              <h2 class="ct-service-title">${escapeHtml((item && item.name) || 'Servicio')}</h2>
+              <div class="ct-service-meta">
+                <span class="ct-badge">📅 ${escapeHtml(formatDateDMY(item && item.date))}</span>
+                <span class="ct-badge">🕒 ${escapeHtml(formatTime12h(item && item.time))}</span>
+                ${item && item.stationName ? `<span class="ct-badge">📍 ${escapeHtml(item.stationName)}</span>` : ''}
+              </div>
+              <div class="ct-actions">
+                ${
+                  refImg
+                    ? `<button type="button" class="ct-btn ct-btn-img" data-ct-view-img="${idx}">🖼️ Ver Imagen</button>`
+                    : `<button type="button" class="ct-btn ct-btn-img" disabled title="Sin imagen de referencia">🖼️ Ver Imagen (Sin foto)</button>`
+                }
+                <a class="ct-btn ct-btn-gcal" href="${escapeHtml(gcalHref)}" target="_blank" rel="noopener">
+                  📅 Agregar a mi Calendario
+                </a>
+              </div>
+            </article>
+          `;
+        }).join('');
+
+        bodyEl.innerHTML = `
+          <section class="ct-client-card">
+            <div class="ct-field">
+              <span>Clienta</span>
+              <strong>${escapeHtml(apt.client || 'Clienta')}</strong>
+            </div>
+            <div class="ct-field">
+              <span>Terminación Teléfono</span>
+              <strong>${escapeHtml(maskLast4Phone(apt.phone))}</strong>
+            </div>
+            ${
+              apt.specialistName || (items[0] && items[0].performedByName)
+                ? `<div class="ct-field">
+              <span>Especialista Asignada</span>
+              <strong>${escapeHtml(apt.specialistName || items[0].performedByName)}</strong>
+            </div>`
+                : ''
+            }
+            <div class="ct-field" ${apt.specialistName || (items[0] && items[0].performedByName) ? '' : 'style="grid-column: 1 / -1;"'}>
+              <span>Estado de Cita</span>
+              <strong style="color:#15803d;">${escapeHtml(statusText)}</strong>
+            </div>
+          </section>
+
+          ${servicesHtml}
+
+          <div class="ct-notice">
+            📌 Recuerda que al llegar al salón debes pedir en recepción marcar tu llegada para validar tu horario de servicio.
+          </div>
+        `;
+      }
+
+      if (bodyEl) {
+        bodyEl.addEventListener('click', (e) => {
+          const btn = e && e.target && typeof e.target.closest === 'function' ? e.target.closest('[data-ct-view-img]') : null;
+          if (!btn || !currentRenderedApt) return;
+          const i = parseInt(btn.getAttribute('data-ct-view-img') || '0', 10) || 0;
+          const targetItem = currentRenderedItems[i];
+          const src = (targetItem && targetItem.referenceImage) || currentRenderedApt.referenceImage || '';
+          openFullscreenImage(src);
+        });
+      }
+
+      async function loadPublicApartado() {
+        if (!docId && !folioParam) {
+          renderApartadoPublicView(null);
+          return;
+        }
+        let found = null;
+        if (typeof firebase !== 'undefined' && window.TB_FIREBASE_CONFIG) {
+          try {
+            if (!firebase.apps.length) firebase.initializeApp(window.TB_FIREBASE_CONFIG);
+            const db = firebase.firestore();
+            const colRef = db.collection('kubo_collections').doc('tb_pv_apartados').collection('items');
+            if (docId) {
+              let snap;
+              try {
+                snap = await colRef.doc(docId).get({ source: 'server' });
+              } catch {
+                snap = await colRef.doc(docId).get();
+              }
+              if (snap && snap.exists) {
+                const raw = snap.data() || {};
+                found = raw.payload && typeof raw.payload === 'object' ? raw.payload : raw;
+              }
+            }
+            if (!found) {
+              const allSnap = await colRef.get();
+              const folioNum = folioParam ? parseInt(folioParam.replace(/\D/g, ''), 10) : NaN;
+              (allSnap.docs || []).some((d) => {
+                const raw = d.data() || {};
+                const rec = raw.payload && typeof raw.payload === 'object' ? raw.payload : raw;
+                const matchId = docId && String((rec && rec.id) || d.id) === docId;
+                const matchFolio = Number.isFinite(folioNum) && Number(rec && rec.folio) === folioNum;
+                if (matchId || matchFolio) {
+                  found = rec;
+                  return true;
+                }
+                return false;
+              });
+            }
+          } catch {
+            // Fallback to localStorage below
+          }
+        }
+        if (!found) {
+          try {
+            const arr = JSON.parse(localStorage.getItem('tb_pv_apartados') || '[]');
+            const folioNum = folioParam ? parseInt(folioParam.replace(/\D/g, ''), 10) : NaN;
+            if (Array.isArray(arr)) {
+              found = arr.find((x) => x && ((docId && (String(x.id) === docId || String(x._docId) === docId)) || (Number.isFinite(folioNum) && Number(x.folio) === folioNum))) || null;
+            }
+          } catch {
+            found = null;
+          }
+        }
+        renderApartadoPublicView(found);
+      }
+
+      if (fsModal) {
+        fsModal.addEventListener('click', (e) => {
+          if (e.target === fsModal) fsModal.classList.remove('open');
+        });
+      }
+      const closeFsBtn = document.getElementById('btn-ct-fs-close');
+      if (closeFsBtn) {
+        closeFsBtn.addEventListener('click', () => fsModal && fsModal.classList.remove('open'));
+      }
+
+      window.TBCitaPublic = { renderApartadoPublicView, buildGoogleCalendarUrl, maskLast4Phone };
+      loadPublicApartado();
+    })();
+  </script>
+</body>
+</html>
