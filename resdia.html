@@ -41,40 +41,6 @@
 
       <div class="nav-section-label">Operación del Día</div>
       <nav class="nav-list" aria-label="Navegación de resumen del día">
-        <a class="nav-btn nav-link-anchor" href="menu.html">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-            <polyline points="9 22 9 12 15 12 15 22" />
-          </svg>
-          <span>Menú Principal</span>
-        </a>
-
-        <a class="nav-btn nav-link-anchor" href="pv.html">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
-            <path d="M3 6h18" />
-            <path d="M16 10a4 4 0 0 1-8 0" />
-          </svg>
-          <span>Punto de Venta</span>
-        </a>
-
-        <a class="nav-btn nav-link-anchor" href="egresos.html">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 2v20" />
-            <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
-          </svg>
-          <span>Egresos</span>
-        </a>
-
-        <a class="nav-btn nav-link-anchor" href="dasboard.html">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <rect width="7" height="9" x="3" y="3" rx="1" />
-            <rect width="7" height="5" x="14" y="3" rx="1" />
-            <rect width="7" height="9" x="14" y="12" rx="1" />
-            <rect width="7" height="5" x="3" y="16" rx="1" />
-          </svg>
-          <span>Dashboard</span>
-        </a>
 
         <button class="nav-btn nav-btn-logout" id="btn-resdia-logout" type="button">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -120,8 +86,8 @@
           </div>
         </div>
         <div class="topbar-meta">
-          <button type="button" class="btn btn-primary btn-sm" id="btn-resdia-capture">Capturar y Enviar al Grupo</button>
-          <button type="button" class="btn btn-secondary btn-sm" id="btn-resdia-download">Descargar PNG</button>
+          <button style="display: none;" type="button" class="btn btn-primary btn-sm" id="btn-resdia-capture">Capturar y Enviar al Grupo</button>
+          <button style="display: none;" type="button" class="btn btn-secondary btn-sm" id="btn-resdia-download">Descargar PNG</button>
           <a href="menu.html" class="btn btn-secondary btn-sm" style="text-decoration: none;">← Menú</a>
           <div class="live-clock">
             <span id="clock-date">—</span>
@@ -146,6 +112,25 @@
               </div>
             </div>
             <span class="badge badge-station tabular" id="resdia-date-badge">—</span>
+          </div>
+
+          <!-- Resumen de las 3 Cajas Separadas -->
+          <div class="resdia-kpi-row" id="resdia-three-boxes" style="margin-bottom:14px;">
+            <div class="resdia-kpi-box">
+              <span>Caja 1 · Ventas del Día (Semana)</span>
+              <strong class="tabular" id="resdia-box-sales-week">$0.00</strong>
+              <small id="resdia-box-sales-week-sub">Directas + Apartados completados</small>
+            </div>
+            <div class="resdia-kpi-box">
+              <span>Caja 2 · Caja de Apartados</span>
+              <strong class="tabular" id="resdia-box-apartados">$0.00</strong>
+              <small id="resdia-box-apartados-sub">Temporal + Cancelados</small>
+            </div>
+            <div class="resdia-kpi-box net">
+              <span>Caja 3 · Caja de Productos</span>
+              <strong class="tabular" id="resdia-box-productos">$0.00</strong>
+              <small id="resdia-box-productos-sub">Saldo independiente actual</small>
+            </div>
           </div>
 
           <!-- Top Resumen Completo del Día Card (Used for Auto Capture) -->
@@ -183,35 +168,45 @@
             </div>
 
             <div class="resdia-methods-strip">
-              <div class="resdia-method-pill">
+              <div class="resdia-method-pill" data-method-filter-pill="Efectivo" title="Clic para filtrar por Efectivo">
                 <span>Efectivo</span>
                 <strong class="tabular" id="resdia-method-cash">$0.00</strong>
               </div>
-              <div class="resdia-method-pill">
+              <div class="resdia-method-pill" data-method-filter-pill="Transferencia" title="Clic para filtrar por Transferencias">
                 <span>Transferencias</span>
                 <strong class="tabular" id="resdia-method-transfer">$0.00</strong>
               </div>
-              <div class="resdia-method-pill">
+              <div class="resdia-method-pill" data-method-filter-pill="Tarjeta" title="Clic para filtrar por Tarjeta">
                 <span>Tarjeta</span>
                 <strong class="tabular" id="resdia-method-card">$0.00</strong>
               </div>
-              <div class="resdia-method-pill">
+              <div class="resdia-method-pill" data-method-filter-pill="Aplazo" title="Clic para filtrar por Aplazo">
                 <span>Aplazo</span>
                 <strong class="tabular" id="resdia-method-aplazo">$0.00</strong>
               </div>
-              <div class="resdia-method-pill">
+              <div class="resdia-method-pill" data-method-filter-pill="Tarjeta Digital de Regalo" title="Clic para filtrar por Tarjeta Digital">
                 <span>Tarjeta Digital</span>
                 <strong class="tabular" id="resdia-method-giftcard">$0.00</strong>
               </div>
             </div>
           </div>
 
-          <!-- Abajo: Movimientos del Día (Ingresos y Egresos) + Resumen Final -->
+          <!-- Abajo: Movimientos del Día (Ingresos y Egresos) + Filtro por Método + Resumen Final -->
           <div class="card table-card">
             <div class="table-card-header">
-              <h3>Movimientos del Día (Ingresos y Egresos)</h3>
+              <h3>Movimientos Recibidos en el Día (Ingresos y Egresos)</h3>
               <span class="badge badge-neutral tabular" id="resdia-movements-badge">0 movimientos</span>
             </div>
+            <div class="resdia-method-filter-bar" id="resdia-method-filters" role="group" aria-label="Filtrar por método de pago">
+              <span class="resdia-filter-label">Tipo de pago:</span>
+              <button type="button" class="pill-btn active" data-method-filter="all">Todos</button>
+              <button type="button" class="pill-btn" data-method-filter="Efectivo">Efectivo</button>
+              <button type="button" class="pill-btn" data-method-filter="Tarjeta">Tarjeta</button>
+              <button type="button" class="pill-btn" data-method-filter="Transferencia">Transferencia</button>
+              <button type="button" class="pill-btn" data-method-filter="Aplazo">Aplazo</button>
+              <button type="button" class="pill-btn" data-method-filter="Tarjeta Digital de Regalo">Tarjeta Digital</button>
+            </div>
+            <div class="resdia-filter-summary" id="resdia-filtered-summary" style="display:none;"></div>
             <div class="table-scroll" id="resdia-movements-container">
               <!-- Populated dynamically -->
             </div>
@@ -224,6 +219,23 @@
                 <span>Restante Completo del Día:</span>
                 <strong class="tabular" id="resdia-foot-net">$0.00</strong>
               </div>
+            </div>
+          </div>
+
+          <!-- Apartados Cobrados en el Día y Seguimiento -->
+          <div class="card table-card" style="margin-top: 16px;">
+            <div class="table-card-header">
+              <div>
+                <h3>Apartados Cobrados en el Día y Seguimiento</h3>
+                <span style="font-size:12px; color:var(--text-secondary);">Muestra únicamente lo recibido en esta fecha para el salón, sin sumar pagos de otros días.</span>
+              </div>
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <span class="badge badge-station tabular" id="resdia-apartados-total">Cobrado hoy: $0.00</span>
+                <span class="badge badge-neutral tabular" id="resdia-apartados-badge">0 apartados</span>
+              </div>
+            </div>
+            <div class="table-scroll" id="resdia-apartados-container">
+              <!-- Populated dynamically -->
             </div>
           </div>
         </section>

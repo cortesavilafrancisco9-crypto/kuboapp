@@ -7,15 +7,15 @@
   <link rel="icon" type="image/png" href="imagenes/logo.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/pv.css" />
   <link rel="stylesheet" href="css/menu.css" />
+  <link rel="stylesheet" href="css/calendario.css" />
   <link rel="stylesheet" href="css/monthly-theme.css" />
   <script src="js/window-guard.js"></script>
   <script src="js/session-manager.js"></script>
 </head>
 <body>
-  <!-- Luxury Page Loader -->
   <div class="page-loader" id="page-loader" aria-hidden="true">
     <div class="loader-ambient"></div>
     <div class="loader-stage">
@@ -37,6 +37,7 @@
         <img src="imagenes/logoh.png" alt="Total Beauty" />
       </div>
       <div class="menu-user-bar">
+        <span class="menu-deposit-folio-pill tabular" id="menu-deposit-folio-pill" title="Folio esperado en caja para depositar">Folio:0-TBSA</span>
         <div class="menu-user-pill">
           <span class="menu-user-avatar" id="menu-user-avatar">U</span>
           <div class="menu-user-text">
@@ -49,13 +50,14 @@
     </header>
 
     <main class="menu-container">
+      <!-- 1. Banner del Saludo -->
       <section class="menu-hero">
         <div class="menu-hero-left">
           <img src="imagenes/kubo.png" alt="Total Beauty" class="menu-hero-logo" />
           <div>
-            <div class="menu-hero-kicker">Plataforma Kubo</div>
+            <div class="menu-hero-kicker">✦ Plataforma Kubo</div>
             <h1 id="menu-greeting">Bienvenida</h1>
-            <p>Selecciona el módulo al que deseas ingresar.</p>
+            <p>Tu espacio de trabajo · listo para brindar una experiencia increíble hoy.</p>
           </div>
         </div>
         <div class="menu-clock-box">
@@ -67,343 +69,357 @@
       <div class="menu-session-notice" role="status" style="display: none;">
         <div class="menu-session-notice-left">
           <span class="menu-session-badge">🔒 Cierre automático 11:00 p.m.</span>
-          <span>Tu sesión se mantiene iniciada hasta las <strong>11:00 p.m.</strong> Debes cerrar siempre tu sesión manualmente al finalizar tu turno; si queda abierta, se cerrará automáticamente y verás una alerta al día siguiente.</span>
+          <span>Tu sesión se mantiene iniciada hasta las <strong>11:00 p.m.</strong></span>
         </div>
         <strong class="menu-session-expiry tabular" id="menu-session-expiry">Activa hasta 11:00 p.m.</strong>
       </div>
 
-      <section id="menu-price-auth-container" aria-live="polite" style="display:none; margin-bottom:18px; flex-direction:column; gap:10px;"></section>
+      <!-- Alertas de claves de cambio de precio (solo Admin/Gerente) -->
+      <section id="menu-price-auth-container" aria-live="polite" style="display:none; margin-bottom:10px; flex-direction:column; gap:10px;"></section>
 
-      <section class="menu-cards-grid" aria-label="Módulos del sistema">
-        <section class="module-card retoques-menu-card" id="card-retoques" aria-label="Clientas próximas a retoque">
-          <div class="retoques-card-header">
-            <div class="retoques-card-title-group">
-              <div class="module-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <rect width="18" height="18" x="3" y="4" rx="2" ry="2" />
-                  <line x1="16" y1="2" x2="16" y2="6" />
-                  <line x1="8" y1="2" x2="8" y2="6" />
-                  <line x1="3" y1="10" x2="21" y2="10" />
-                  <path d="m9 16 2 2 4-4" />
-                </svg>
+      <!-- Aviso semanal de Caja de Apartados (cancelaciones para gastos de Productos, solo Admin/Gerente) -->
+      <section id="menu-weekly-apt-transfer-alert" aria-live="polite" style="display:none; margin-bottom:10px; flex-direction:column; gap:10px;"></section>
+
+      <!-- 2. Banner Clientas que les toca retoque -->
+      <section class="module-card retoques-menu-card" id="card-retoques" aria-label="Clientas próximas a retoque">
+        <div class="retoques-card-header">
+          <div class="retoques-card-title-group">
+            <div class="module-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect width="18" height="18" x="3" y="4" rx="2" ry="2" />
+                <line x1="16" y1="2" x2="16" y2="6" />
+                <line x1="8" y1="2" x2="8" y2="6" />
+                <line x1="3" y1="10" x2="21" y2="10" />
+                <path d="m9 16 2 2 4-4" />
+              </svg>
+            </div>
+            <div>
+              <div class="retoques-title-row">
+                <h2>Clientas que les toca retoque</h2>
+                <span class="badge badge-neutral tabular" id="menu-retoques-count-badge">0 pendientes</span>
               </div>
-              <div>
-                <div class="retoques-title-row">
-                  <h2>Clientas que les toca retoque</h2>
-                  <span class="badge badge-neutral tabular" id="menu-retoques-count-badge">0 pendientes</span>
+              <p>Prioridad de contacto para esta semana y retoques vencidos.</p>
+            </div>
+          </div>
+          <span class="badge badge-station">Seguimiento Semanal</span>
+        </div>
+
+        <div class="retoques-preview-grid" id="menu-retoques-list"></div>
+      </section>
+
+      <!-- 3. Banner Servicios del Mes (Progreso mensual del equipo de estilistas) -->
+      <section class="module-card service-counter-card" id="card-service-counter" aria-label="Servicios del Mes · Progreso mensual del equipo de estilistas">
+        <div class="retoques-card-header">
+          <div class="retoques-card-title-group">
+            <div class="module-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 20h9" />
+                <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+              </svg>
+            </div>
+            <div>
+              <div class="retoques-title-row">
+                <h2>Servicios del Mes</h2>
+                <span class="badge badge-station tabular" id="menu-svc-period-badge">Seguimiento</span>
+              </div>
+              <p>Progreso mensual del equipo</p>
+            </div>
+          </div>
+          <span class="badge badge-success tabular" id="menu-svc-total-badge">0 servicios</span>
+        </div>
+
+        <div class="service-counter-list" id="menu-svc-counter-list"></div>
+      </section>
+
+      <!-- 4. Calendario Incrustado (Citas Próximas y Agenda) -->
+      <section class="card menu-calendar-embed" id="menu-calendar-embed" aria-label="Calendario de Citas Próximas" style="padding: 18px 20px;">
+        <div class="retoques-card-header" style="margin-bottom: 4px;">
+          <div>
+            <h2 style="font-family: var(--font-display); font-size: 24px; margin: 0;">Agenda y Citas Próximas</h2>
+
+          </div>
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <span class="badge badge-station">Agenda Total Beauty</span>
+            <button style="display: none;" type="button" class="btn btn-primary btn-sm" id="btn-top-new-event">+ Nueva Cita</button>
+          </div>
+        </div>
+
+        <div class="cal-main">
+          <section class="cal-mobile-week-wrap" aria-label="Días de la semana">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+              <strong id="mob-week-month-label" style="font-size:14px; text-transform:capitalize;">—</strong>
+              <div style="display:flex; gap:6px;">
+                <button type="button" class="cal-btn" id="btn-mob-prev-week" style="height:30px; padding:0 10px;">◀</button>
+                <button type="button" class="cal-btn" id="btn-mob-today" style="height:30px; padding:0 10px;">Hoy</button>
+                <button type="button" class="cal-btn" id="btn-mob-next-week" style="height:30px; padding:0 10px;">▶</button>
+              </div>
+            </div>
+            <div class="cal-week-strip" id="cal-week-strip"></div>
+          </section>
+
+          <div class="cal-layout">
+            <section class="cal-panel cal-month-panel" id="cal-month-panel">
+              <div class="cal-month-bar">
+                <h4 class="cal-month-title" id="cal-month-title">—</h4>
+                <div style="display:flex; gap:6px;">
+                  <button type="button" class="cal-btn" id="btn-prev-month" style="height:34px; padding:0 11px;">◀</button>
+                  <button type="button" class="cal-btn" id="btn-month-today" style="height:34px; padding:0 12px;">Hoy</button>
+                  <button type="button" class="cal-btn" id="btn-next-month" style="height:34px; padding:0 11px;">▶</button>
                 </div>
-                <p>Prioridad de contacto para esta semana y retoques vencidos.</p>
               </div>
-            </div>
-            <a href="retoque.html" class="btn-retoques-ver-mas" id="btn-menu-retoques-more">
-              <span>Ver más</span>
-              <span>→</span>
-            </a>
-          </div>
-
-          <div class="retoques-preview-grid" id="menu-retoques-list">
-            <!-- Populated dynamically -->
-          </div>
-        </section>
-
-        <a href="pv.html" class="module-card" id="card-pv">
-          <div>
-            <div class="module-card-top">
-              <div class="module-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
-                  <path d="M3 6h18" />
-                  <path d="M16 10a4 4 0 0 1-8 0" />
-                </svg>
+              <div class="cal-weekdays">
+                <span>Dom</span><span>Lun</span><span>Mar</span><span>Mié</span><span>Jue</span><span>Vie</span><span>Sáb</span>
               </div>
-              <span class="badge badge-success">Uso Diario</span>
-            </div>
-            <h2>Punto de Venta</h2>
-            <p>Cobra servicios, registra apartados, consulta ventas.</p>
-          </div>
-          <div class="module-card-footer">
-            <span>Abrir Punto de Venta</span>
-            <span>→</span>
-          </div>
-        </a>
-
-        <a href="prod.html" class="module-card" id="card-productos">
-          <div>
-            <div class="module-card-top">
-              <div class="module-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
-                  <path d="m3.3 7 8.7 5 8.7-5" />
-                  <path d="M12 22V12" />
-                </svg>
+              <div class="cal-month-grid" id="cal-month-grid"></div>
+              <div class="cal-legend">
+                <span><i class="cal-dot cal-dot-apt"></i> Citas / Apartados</span>
+                <span><i class="cal-dot cal-dot-ret"></i> Retoques</span>
+                <span><i class="cal-dot cal-dot-evt"></i> Agenda Directa</span>
               </div>
-              <span class="badge badge-neutral tabular" id="menu-prod-badge">Caja Aislada</span>
-            </div>
-            <h2>Productos</h2>
-            <p id="menu-prod-subtitle">POS independiente de servicios, control de stock, ingresos, stock bajo y salidas de dinero.</p>
-          </div>
-          <div class="module-card-footer">
-            <span>Abrir Productos</span>
-            <span>→</span>
-          </div>
-        </a>
+            </section>
 
-        <a href="tdl.html" class="module-card" id="card-tdl">
-          <div>
-            <div class="module-card-top">
-              <div class="module-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <rect x="2" y="5" width="20" height="14" rx="2" />
-                  <path d="M2 10h20" />
-                  <path d="M7 15h4" />
-                  <circle cx="17" cy="15" r="1.5" />
-                </svg>
+            <section class="cal-panel cal-agenda-panel" id="cal-agenda-panel">
+              <div class="cal-kpis">
+                <div class="cal-kpi">
+                  <span>Citas del Día</span>
+                  <strong class="tabular" id="kpi-day-count">0</strong>
+                </div>
+                <div class="cal-kpi">
+                  <span>Este Mes</span>
+                  <strong class="tabular" id="kpi-month-count">0</strong>
+                </div>
+                <div class="cal-kpi">
+                  <span>Reagendadas</span>
+                  <strong class="tabular" id="kpi-rescheduled-count">0</strong>
+                </div>
               </div>
-              <span class="badge badge-station tabular" id="menu-tdl-badge">Regalo Digital</span>
-            </div>
-            <h2>Tarjetas Digitales de Regalo</h2>
-            <p>Vende tarjetas Total Beauty de $200 a $2,000 con código de 12 dígitos, envío por WhatsApp y consulta de saldo.</p>
-          </div>
-          <div class="module-card-footer">
-            <span>Abrir Tarjetas de Regalo</span>
-            <span>→</span>
-          </div>
-        </a>
 
-        <a href="calendario.html" class="module-card" id="card-calendario">
-          <div>
-            <div class="module-card-top">
-              <div class="module-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-                  <line x1="16" y1="2" x2="16" y2="6" />
-                  <line x1="8" y1="2" x2="8" y2="6" />
-                  <line x1="3" y1="10" x2="21" y2="10" />
-                </svg>
+              <div class="cal-toolbar">
+                <div>
+                  <h2 id="agenda-day-heading" style="margin:0; font-family:'Cormorant Garamond', Georgia, serif; font-size:24px; line-height:1.1;">Próximas Citas</h2>
+                  <span id="agenda-day-sub" style="font-size:12px; color:var(--cal-muted);">—</span>
+                </div>
+                <div style="display:flex; gap:6px;">
+                  <button type="button" class="cal-chip" data-scope="upcoming">Todas próximas</button>
+                  <button type="button" class="cal-chip active" data-scope="day">Día seleccionado</button>
+                </div>
               </div>
-              <span class="badge badge-neutral tabular" id="menu-cal-badge">Agenda Compartida</span>
-            </div>
-            <h2>Calendario y Agendas</h2>
-            <p>Consulta todas las citas, retoques y apartados desde PC, iPhone o Android y reagenda al instante.</p>
-          </div>
-          <div class="module-card-footer">
-            <span>Abrir Calendario</span>
-            <span>→</span>
-          </div>
-        </a>
 
-        <a href="checador.html" class="module-card" id="card-checador">
-          <div>
-            <div class="module-card-top">
-              <div class="module-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <circle cx="12" cy="12" r="10" />
-                  <polyline points="12 6 12 12 16 14" />
-                </svg>
+              <div class="cal-search-row">
+                <input type="search" class="cal-input" id="cal-search-input" placeholder="Buscar clienta, teléfono, folio o servicio..." style="flex:1 1 210px;" autocomplete="off" />
+                <select class="cal-input" id="cal-type-filter" style="flex:0 1 180px;">
+                  <option value="all">Todas las agendas</option>
+                  <option value="apartado" selected>Citas / Apartados</option>
+                  <option value="retoque">Retoques</option>
+                  <option value="evento">Agenda Directa</option>
+                </select>
               </div>
-              <span class="badge badge-success">Uso Diario</span>
-            </div>
-            <h2>Checador</h2>
-            <p>Registra entrada y salida, calcula tus horas trabajadas de lunes a domingo.</p>
-          </div>
-          <div class="module-card-footer">
-            <span>Abrir Checador</span>
-            <span>→</span>
-          </div>
-        </a>
 
-        <a href="academia.html" class="module-card" id="card-academia">
-          <div>
-            <div class="module-card-top">
-              <div class="module-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
-                  <path d="M6 12v5c3 3 9 3 12 0v-5" />
-                </svg>
-              </div>
-              <span class="badge badge-success">Disponible</span>
-            </div>
-            <h2>Gestion de Academia</h2>
-            <p>Seguimiento de leads, conversión a alumnas, matrículas, credenciales y cursos.</p>
+              <div class="cal-agenda-list" id="cal-agenda-list"></div>
+            </section>
           </div>
-          <div class="module-card-footer">
-            <span>Abrir Academia</span>
-            <span>→</span>
-          </div>
-        </a>
-
-        <a href="egresos.html" class="module-card" id="card-egresos">
-          <div>
-            <div class="module-card-top">
-              <div class="module-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M12 2v20" />
-                  <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
-                </svg>
-              </div>
-              <span class="badge badge-success">Uso Diario</span>
-            </div>
-            <h2>Egresos</h2>
-            <p>Registra gastos del día confirmando con contraseña, revisa el resumen y consulta histórico por fechas.</p>
-          </div>
-          <div class="module-card-footer">
-            <span>Abrir Egresos</span>
-            <span>→</span>
-          </div>
-        </a>
-
-        <!-- Tarjeta Resumen del Día (manda a resdia.html) al lado de Egresos -->
-        <a href="resdia.html" class="module-card" id="card-resdia">
-          <div>
-            <div class="module-card-top">
-              <div class="module-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M3 3v18h18" />
-                  <path d="m19 9-5 5-4-4-3 3" />
-                </svg>
-              </div>
-              <span class="badge badge-station">Uso Diario</span>
-            </div>
-            <h2>Resumen del Día</h2>
-            <p>Consulta el balance completo del día, todos los movimientos de ingresos y egresos, y envía el resumen al grupo.</p>
-          </div>
-          <div class="module-card-footer">
-            <span>Abrir Resumen del Día</span>
-            <span>→</span>
-          </div>
-        </a>
-
-
-
-        <section class="module-card service-counter-card" id="card-service-counter" aria-label="Contador mensual de servicios">
-          <div class="service-counter-head">
-            <div class="module-card-top">
-              <div class="module-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M12 20h9" />
-                  <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
-                </svg>
-              </div>
-              <span class="badge badge-station tabular" id="menu-svc-period-badge">Seguimiento</span>
-            </div>
-           
-          </div>
-
-          <div class="service-counter-list" id="menu-svc-counter-list">
-            <!-- Populated dynamically -->
-          </div>
-
-          <div class="module-card-footer">
-            <span>Total realizado en el mes</span>
-            <strong class="tabular" id="menu-svc-total-badge">0 servicios</strong>
-          </div>
-        </section>
-  
-                <a href="dasboard.html" class="module-card" id="card-dashboard">
-          <div>
-            <div class="module-card-top">
-              <div class="module-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <rect width="7" height="9" x="3" y="3" rx="1" />
-                  <rect width="7" height="5" x="14" y="3" rx="1" />
-                  <rect width="7" height="9" x="14" y="12" rx="1" />
-                  <rect width="7" height="5" x="3" y="16" rx="1" />
-                </svg>
-              </div>
-              <span class="badge badge-station">Ejecutivo</span>
-            </div>
-            <h2>Dashboard</h2>
-            <p>Panel ejecutivo de ingresos, ventas, apartados, academia, asistencia y movimientos.</p>
-          </div>
-          <div class="module-card-footer">
-            <span>Abrir Dashboard</span>
-            <span>→</span>
-          </div>
-        </a>
-        <a href="depositos.html" class="module-card" id="card-depositos">
-          <div>
-            <div class="module-card-top">
-              <div class="module-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <rect x="2" y="5" width="20" height="14" rx="2" />
-                  <line x1="2" y1="10" x2="22" y2="10" />
-                </svg>
-              </div>
-              <span class="badge badge-neutral tabular" id="menu-deposit-status-badge">Santander 0739</span>
-            </div>
-            <h2>Registrar Depósito</h2>
-            <p id="menu-deposit-subtitle">Deposita solo billetes a Santander 5579 0870 2191 0739; el restante queda como fondo de cambio.</p>
-          </div>
-          <div class="module-card-footer">
-            <span>Registrar Depósito</span>
-            <span>→</span>
-          </div>
-        </a>
-
-        <a href="auditoria.html" class="module-card" id="card-auditoria">
-          <div>
-            <div class="module-card-top">
-              <div class="module-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-                  <path d="M12 8v4" />
-                  <path d="M12 16h.01" />
-                </svg>
-              </div>
-              <span class="badge badge-neutral tabular" id="menu-audit-badge">Sin pendientes</span>
-            </div>
-            <h2>Auditoría de Caja</h2>
-            <p>Revisión de descuadres en apertura de caja vs cortes, depósitos, ventas y egresos (Admin / Gerente).</p>
-          </div>
-          <div class="module-card-footer">
-            <span>Abrir Auditoría</span>
-            <span>→</span>
-          </div>
-        </a>
-
-        <a href="ad.html" class="module-card" id="card-admin">
-          <div>
-            <div class="module-card-top">
-              <div class="module-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-                  <circle cx="9" cy="7" r="4" />
-                  <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-                  <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-                </svg>
-              </div>
-              <span class="badge badge-station" >Ejecutivo</span>
-            </div><label for="" id="badge-admin-access" style="display: none;"></label>
-            
-            <h2 >Administración</h2>
-            <p>Configuracion general del sistema</p>
-          </div>
-          <div class="module-card-footer">
-            <span id="footer-admin-label">Abrir Administración</span>
-            <span>→</span>
-          </div>
-        </a>
-
-        <a href="manual.html" class="module-card" id="card-manual">
-          <div>
-            <div class="module-card-top">
-              <div class="module-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
-                </svg>
-              </div>
-              <span class="badge badge-success">Guía Completa</span>
-            </div>
-            <h2>Manual de Usuario</h2>
-            <p>Consulta la guía completa paso a paso de todas las secciones dentro de la misma plataforma.</p>
-          </div>
-          <div class="module-card-footer">
-            <span>Abrir Manual</span>
-            <span>→</span>
-          </div>
-        </a>
+        </div>
       </section>
     </main>
+  </div>
+
+  <!-- MODAL: REAGENDAR CITA (PENALIZACIÓN 12%) -->
+  <div class="cal-modal-backdrop" id="modal-reschedule" role="dialog" aria-modal="true" aria-labelledby="resched-title">
+    <div class="cal-modal-card">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:14px;">
+        <div>
+          <h3 id="resched-title" style="margin:0; font-size:19px;">Reagendar Cita</h3>
+          <p id="resched-subtitle" style="margin:3px 0 0; font-size:12.5px; color:var(--cal-muted);">—</p>
+        </div>
+        <button type="button" class="cal-btn" id="btn-resched-close" style="height:34px; padding:0 12px;">Cerrar</button>
+      </div>
+      <form id="form-reschedule" novalidate>
+        <div class="cal-form-row">
+          <div class="cal-form-group">
+            <label for="resched-date">Nueva Fecha</label>
+            <input type="date" class="cal-input tabular" id="resched-date" required />
+          </div>
+          <div class="cal-form-group">
+            <label for="resched-time">Nueva Hora (<span id="resched-time-12h">—</span>)</label>
+            <input type="time" class="cal-input tabular" id="resched-time" required />
+          </div>
+        </div>
+        <div class="cal-form-group" id="resched-station-wrap">
+          <label for="resched-station">Estación / Área</label>
+          <select class="cal-input" id="resched-station"></select>
+        </div>
+        <div class="cal-form-group" id="resched-scope-wrap" hidden>
+          <label for="resched-scope">Aplicación en Apartado multi-servicio</label>
+          <select class="cal-input" id="resched-scope">
+            <option value="single">Solo este servicio</option>
+            <option value="all">Todos los servicios del apartado</option>
+          </select>
+        </div>
+        <div class="cal-form-group">
+          <label for="resched-note">Nota o motivo (opcional)</label>
+          <input type="text" class="cal-input" id="resched-note" placeholder="Ej. Cambio solicitado por la clienta" autocomplete="off" />
+        </div>
+        <div class="cal-penalty-box" id="resched-penalty-box">
+          <strong id="resched-penalty-title">Penalización por Reagenda</strong>
+          <div id="resched-penalty-summary" style="font-size:12px; color:var(--cal-muted); margin-bottom:8px;">
+            Costo total: $0.00 · Penalización mínima: $0.00
+          </div>
+          <div class="cal-form-row" style="margin-bottom:0;">
+            <div class="cal-form-group" style="margin-bottom:0;">
+              <label for="resched-penalty-amount">Monto cobrado por Reagenda ($ MXN) *</label>
+              <input type="number" class="cal-input tabular" id="resched-penalty-amount" min="0" step="0.01" required />
+            </div>
+            <div class="cal-form-group" style="margin-bottom:0;">
+              <label for="resched-penalty-method">Método de pago</label>
+              <select class="cal-input" id="resched-penalty-method">
+                <option value="Efectivo">Efectivo</option>
+                <option value="Tarjeta">Tarjeta</option>
+                <option value="Transferencia">Transferencia</option>
+                <option value="Aplazo">Aplazo</option>
+              </select>
+            </div>
+          </div>
+          <small id="resched-penalty-note" style="display:block; margin-top:6px; font-size:11.5px; color:#991b1b;">
+            Cuando aplique cargo (> $0.00), se registrará automáticamente como Venta del Día con concepto «Reagenda».
+          </small>
+        </div>
+        <div style="display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; margin-top:16px;">
+          <button type="button" class="cal-btn" id="btn-resched-cancel">Cerrar</button>
+          <button type="submit" class="cal-btn cal-btn-primary" id="btn-resched-save">Confirmar Reagenda</button>
+        </div>
+      </form>
+      <div id="resched-after-box" hidden style="margin-top:14px; padding-top:14px; border-top:1px dashed var(--cal-border);">
+        <p style="margin:0 0 10px; font-size:13px; color:#15803d; font-weight:700;">✓ Horario actualizado en todo el sistema.</p>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <a href="#" target="_blank" rel="noopener" class="cal-btn cal-btn-wa" id="btn-resched-wa" style="flex:1;">💬 Avisar por WhatsApp</a>
+          <button type="button" class="cal-btn" id="btn-resched-done">Listo</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CANCELAR CITA DEFINITIVAMENTE -->
+  <div class="cal-modal-backdrop" id="modal-cancel-cita" role="dialog" aria-modal="true" aria-labelledby="cancel-cita-title">
+    <div class="cal-modal-card">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:10px;">
+        <div>
+          <h3 id="cancel-cita-title" style="margin:0; font-size:19px; color:#dc2626;">Cancelar Cita / No Acudió</h3>
+          <p id="cancel-cita-subtitle" style="margin:3px 0 0; font-size:12.5px; color:var(--cal-muted);">—</p>
+        </div>
+        <button type="button" class="cal-btn" id="btn-cancel-cita-close" style="height:34px; padding:0 12px;">Cerrar</button>
+      </div>
+      <div class="cal-form-group">
+        <label for="cancel-cita-reason">Motivo de cancelación / retención</label>
+        <select class="cal-input" id="cancel-cita-reason">
+          <option value="cancel_same_day">Cancelación el mismo día (Retención 100% del apartado)</option>
+          <option value="no_show">No acudió al servicio (Retención 100% del apartado)</option>
+          <option value="cancel_other">Cancelación definitiva de cita (Retención 100%)</option>
+        </select>
+      </div>
+      <div style="padding:12px 14px; border-radius:14px; background:#fef2f2; border:1.5px solid rgba(220,38,38,0.34); color:#991b1b; font-size:13px; line-height:1.45; margin-bottom:14px;">
+        <strong>⚠️ Atención: Retención del 100% del apartado</strong>
+        <p style="margin:4px 0 0;" id="cancel-cita-warning">Cancelar el mismo día o no acudir al servicio genera retención del 100% del apartado en Caja de Apartados. No habrá forma de regresar este apartado.</p>
+      </div>
+      <div style="display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap;">
+        <button type="button" class="cal-btn" id="btn-cancel-cita-keep">No, mantener cita</button>
+        <button type="button" class="cal-btn cal-btn-danger-outline" id="btn-cancel-cita-confirm" style="background:#dc2626; color:#ffffff; border-color:#dc2626;">
+          Sí, Cancelar (Retener 100%)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: MARCAR ENTRADA EN RECEPCIÓN -->
+  <div class="cal-modal-backdrop" id="modal-mark-arrival" role="dialog" aria-modal="true" aria-labelledby="arrival-modal-title">
+    <div class="cal-modal-card">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:12px;">
+        <div>
+          <h3 id="arrival-modal-title" style="margin:0; font-size:19px; color:#0f766e;">✓ Marcar Entrada en Recepción</h3>
+          <p id="arrival-modal-subtitle" style="margin:3px 0 0; font-size:12.5px; color:var(--cal-muted);">—</p>
+        </div>
+        <button type="button" class="cal-btn" id="btn-arrival-close" style="height:34px; padding:0 12px;">Cerrar</button>
+      </div>
+      <div class="cal-arrival-metrics">
+        <div class="cal-arrival-metric"><span>Cita Programada</span><strong class="tabular" id="arrival-sched-time">—</strong></div>
+        <div class="cal-arrival-metric"><span>Hora de Llegada</span><strong class="tabular" id="arrival-now-time">—</strong></div>
+        <div class="cal-arrival-metric"><span>Tiempo de Retraso</span><strong class="tabular" id="arrival-delay-label">0 min</strong></div>
+      </div>
+      <div class="cal-arrival-banner ok" id="arrival-rule-banner">—</div>
+      <div class="cal-penalty-box" id="arrival-penalty-fields" hidden>
+        <strong>Cobro por Retraso (15% del total del servicio)</strong>
+        <div class="cal-form-row" style="margin-top:8px; margin-bottom:0;">
+          <div class="cal-form-group" style="margin-bottom:0;">
+            <label for="arrival-penalty-amount">Monto penalización ($ MXN) *</label>
+            <input type="number" class="cal-input tabular" id="arrival-penalty-amount" min="0" step="0.01" />
+          </div>
+          <div class="cal-form-group" style="margin-bottom:0;">
+            <label for="arrival-penalty-method">Método de pago</label>
+            <select class="cal-input" id="arrival-penalty-method">
+              <option value="Efectivo">Efectivo</option>
+              <option value="Tarjeta">Tarjeta</option>
+              <option value="Transferencia">Transferencia</option>
+              <option value="Aplazo">Aplazo</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div style="display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; margin-top:14px;">
+        <button type="button" class="cal-btn" id="btn-arrival-cancel">Cerrar</button>
+        <button type="button" class="cal-btn cal-btn-primary" id="btn-arrival-reschedule" hidden>📅 Reagendar con 17% de Penalización</button>
+        <button type="button" class="cal-btn cal-btn-entry" id="btn-arrival-confirm">✓ Confirmar Entrada</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: NUEVA CITA DIRECTA -->
+  <div class="cal-modal-backdrop" id="modal-new-event" role="dialog" aria-modal="true" aria-labelledby="new-evt-title">
+    <div class="cal-modal-card">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:14px;">
+        <div>
+          <h3 id="new-evt-title" style="margin:0; font-size:19px;">Nueva Cita en Agenda</h3>
+          <p style="margin:3px 0 0; font-size:12.5px; color:var(--cal-muted);">Sincronizada en tiempo real con todo el sistema.</p>
+        </div>
+        <button type="button" class="cal-btn" id="btn-new-evt-close" style="height:34px; padding:0 12px;">Cerrar</button>
+      </div>
+      <form id="form-new-event" novalidate>
+        <div class="cal-form-group">
+          <label for="evt-client">Nombre de la Clienta *</label>
+          <input type="text" class="cal-input" id="evt-client" placeholder="Ej. Sofía Hernández" required autocomplete="off" />
+        </div>
+        <div class="cal-form-row">
+          <div class="cal-form-group">
+            <label for="evt-phone">Teléfono / WhatsApp</label>
+            <input type="tel" class="cal-input tabular" id="evt-phone" placeholder="10 dígitos" autocomplete="off" />
+          </div>
+          <div class="cal-form-group">
+            <label for="evt-station">Estación / Área</label>
+            <select class="cal-input" id="evt-station"></select>
+          </div>
+        </div>
+        <div class="cal-form-group">
+          <label for="evt-service">Servicio o Asunto *</label>
+          <input type="text" class="cal-input" id="evt-service" placeholder="Ej. Aplicación de uñas / Balayage" required autocomplete="off" />
+        </div>
+        <div class="cal-form-row">
+          <div class="cal-form-group">
+            <label for="evt-date">Fecha *</label>
+            <input type="date" class="cal-input tabular" id="evt-date" required />
+          </div>
+          <div class="cal-form-group">
+            <label for="evt-time">Hora * (<span id="evt-time-12h">10:00 AM</span>)</label>
+            <input type="time" class="cal-input tabular" id="evt-time" value="10:00" required />
+          </div>
+        </div>
+        <div class="cal-form-group">
+          <label for="evt-notes">Notas adicionales (opcional)</label>
+          <input type="text" class="cal-input" id="evt-notes" placeholder="Ej. Confirmada por WhatsApp" autocomplete="off" />
+        </div>
+        <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:14px;">
+          <button type="button" class="cal-btn" id="btn-new-evt-cancel">Cancelar</button>
+          <button type="submit" class="cal-btn cal-btn-primary">Guardar Cita</button>
+        </div>
+      </form>
+    </div>
   </div>
 
   <!-- Alerta de Auditoría Pendiente para Administrador y Gerente -->
@@ -420,8 +436,10 @@
     </div>
   </div>
 
+  <div class="cal-toast-wrap" id="cal-toast-wrap" aria-live="polite"></div>
   <div class="toast-container" id="toast-container" aria-live="polite"></div>
 
+  <script>window.__TB_CAL_EMBEDDED = true;</script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="js/firebase-config.js"></script>
@@ -429,5 +447,7 @@
   <script src="js/page-state.js"></script>
   <script src="js/monthly-theme.js"></script>
   <script src="js/menu.js"></script>
+  <script src="js/qr-generator.js"></script>
+  <script src="js/calendario.js"></script>
 </body>
 </html>

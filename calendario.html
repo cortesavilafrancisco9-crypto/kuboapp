@@ -194,9 +194,34 @@
           <input type="text" class="cal-input" id="resched-note" placeholder="Ej. Cambio solicitado por la clienta" autocomplete="off" />
         </div>
 
+        <div class="cal-penalty-box" id="resched-penalty-box">
+          <strong id="resched-penalty-title">Penalización por Reagenda</strong>
+          <div id="resched-penalty-summary" style="font-size:12px; color:var(--cal-muted); margin-bottom:8px;">
+            Costo total: $0.00 · Penalización mínima: $0.00
+          </div>
+          <div class="cal-form-row" style="margin-bottom:0;">
+            <div class="cal-form-group" style="margin-bottom:0;">
+              <label for="resched-penalty-amount">Monto cobrado por Reagenda ($ MXN) *</label>
+              <input type="number" class="cal-input tabular" id="resched-penalty-amount" min="0" step="0.01" required />
+            </div>
+            <div class="cal-form-group" style="margin-bottom:0;">
+              <label for="resched-penalty-method">Método de pago</label>
+              <select class="cal-input" id="resched-penalty-method">
+                <option value="Efectivo">Efectivo</option>
+                <option value="Tarjeta">Tarjeta</option>
+                <option value="Transferencia">Transferencia</option>
+                <option value="Aplazo">Aplazo</option>
+              </select>
+            </div>
+          </div>
+          <small id="resched-penalty-note" style="display:block; margin-top:6px; font-size:11.5px; color:#991b1b;">
+            Cuando aplique cargo (> $0.00), se registrará automáticamente como Venta del Día con concepto «Reagenda».
+          </small>
+        </div>
+
         <div style="display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; margin-top:16px;">
-          <button type="button" class="cal-btn" id="btn-resched-cancel">Cancelar</button>
-          <button type="submit" class="cal-btn cal-btn-primary" id="btn-resched-save">Guardar Nuevo Horario</button>
+          <button type="button" class="cal-btn" id="btn-resched-cancel">Cerrar</button>
+          <button type="submit" class="cal-btn cal-btn-primary" id="btn-resched-save">Confirmar Reagenda</button>
         </div>
       </form>
 
@@ -214,39 +239,142 @@
     </div>
   </div>
 
-  <!-- MODAL: NUEVA CITA DIRECTA -->
+  <!-- MODAL: CANCELAR CITA / APARTADO DEFINITIVAMENTE -->
+  <div class="cal-modal-backdrop" id="modal-cancel-cita" role="dialog" aria-modal="true" aria-labelledby="cancel-cita-title">
+    <div class="cal-modal-card">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:10px;">
+        <div>
+          <h3 id="cancel-cita-title" style="margin:0; font-size:19px; color:#dc2626;">Cancelar Cita / No Acudió</h3>
+          <p id="cancel-cita-subtitle" style="margin:3px 0 0; font-size:12.5px; color:var(--cal-muted);">—</p>
+        </div>
+        <button type="button" class="cal-btn" id="btn-cancel-cita-close" style="height:34px; padding:0 12px;">Cerrar</button>
+      </div>
+
+      <div class="cal-form-group">
+        <label for="cancel-cita-reason">Motivo de cancelación / retención</label>
+        <select class="cal-input" id="cancel-cita-reason">
+          <option value="cancel_same_day">Cancelación el mismo día (Retención 100% del apartado)</option>
+          <option value="no_show">No acudió al servicio (Retención 100% del apartado)</option>
+          <option value="cancel_other">Cancelación definitiva de cita (Retención 100%)</option>
+        </select>
+      </div>
+
+      <div style="padding:12px 14px; border-radius:14px; background:#fef2f2; border:1.5px solid rgba(220,38,38,0.34); color:#991b1b; font-size:13px; line-height:1.45; margin-bottom:14px;">
+        <strong>⚠️ Atención: Retención del 100% del apartado</strong>
+        <p style="margin:4px 0 0;" id="cancel-cita-warning">
+          Cancelar el mismo día o no acudir al servicio genera retención del 100% del apartado en Caja de Apartados. No habrá forma de regresar este apartado ni recuperar sus horarios.
+        </p>
+      </div>
+
+      <div style="display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap;">
+        <button type="button" class="cal-btn" id="btn-cancel-cita-keep">No, mantener cita</button>
+        <button type="button" class="cal-btn cal-btn-danger-outline" id="btn-cancel-cita-confirm" style="background:#dc2626; color:#ffffff; border-color:#dc2626;">
+          Sí, Cancelar (Retener 100%)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: MARCAR ENTRADA EN RECEPCIÓN -->
+  <div class="cal-modal-backdrop" id="modal-mark-arrival" role="dialog" aria-modal="true" aria-labelledby="arrival-modal-title">
+    <div class="cal-modal-card">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:12px;">
+        <div>
+          <h3 id="arrival-modal-title" style="margin:0; font-size:19px; color:#0f766e;">✓ Marcar Entrada en Recepción</h3>
+          <p id="arrival-modal-subtitle" style="margin:3px 0 0; font-size:12.5px; color:var(--cal-muted);">—</p>
+        </div>
+        <button type="button" class="cal-btn" id="btn-arrival-close" style="height:34px; padding:0 12px;">Cerrar</button>
+      </div>
+
+      <div class="cal-arrival-metrics">
+        <div class="cal-arrival-metric">
+          <span>Cita Programada</span>
+          <strong class="tabular" id="arrival-sched-time">—</strong>
+        </div>
+        <div class="cal-arrival-metric">
+          <span>Hora de Llegada</span>
+          <strong class="tabular" id="arrival-now-time">—</strong>
+        </div>
+        <div class="cal-arrival-metric">
+          <span>Tiempo de Retraso</span>
+          <strong class="tabular" id="arrival-delay-label">0 min</strong>
+        </div>
+      </div>
+
+      <div class="cal-arrival-banner ok" id="arrival-rule-banner">
+        —
+      </div>
+
+      <div class="cal-penalty-box" id="arrival-penalty-fields" hidden>
+        <strong>Cobro por Retraso (15% del total del servicio)</strong>
+        <div class="cal-form-row" style="margin-top:8px; margin-bottom:0;">
+          <div class="cal-form-group" style="margin-bottom:0;">
+            <label for="arrival-penalty-amount">Monto penalización ($ MXN) *</label>
+            <input type="number" class="cal-input tabular" id="arrival-penalty-amount" min="0" step="0.01" />
+          </div>
+          <div class="cal-form-group" style="margin-bottom:0;">
+            <label for="arrival-penalty-method">Método de pago</label>
+            <select class="cal-input" id="arrival-penalty-method">
+              <option value="Efectivo">Efectivo</option>
+              <option value="Tarjeta">Tarjeta</option>
+              <option value="Transferencia">Transferencia</option>
+              <option value="Aplazo">Aplazo</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; margin-top:14px;">
+        <button type="button" class="cal-btn" id="btn-arrival-cancel">Cerrar</button>
+        <button type="button" class="cal-btn cal-btn-primary" id="btn-arrival-reschedule" hidden>📅 Reagendar con 17% de Penalización</button>
+        <button type="button" class="cal-btn cal-btn-entry" id="btn-arrival-confirm">✓ Confirmar Entrada</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: AGENDAR CITA (MISMO SISTEMA QUE APARTADOS Y CITAS) -->
   <div class="cal-modal-backdrop" id="modal-new-event" role="dialog" aria-modal="true" aria-labelledby="new-evt-title">
     <div class="cal-modal-card">
       <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:14px;">
         <div>
-          <h3 id="new-evt-title" style="margin:0; font-size:19px;">Nueva Cita en Agenda</h3>
-          <p style="margin:3px 0 0; font-size:12.5px; color:var(--cal-muted);">Sincronizada en tiempo real con todos los teléfonos y PCs.</p>
+          <h3 id="new-evt-title" style="margin:0; font-size:19px;">Nueva Cita · Apartado</h3>
+          <p style="margin:3px 0 0; font-size:12.5px; color:var(--cal-muted);">Mismo registro que Apartados y Citas · Sincronizada en tiempo real.</p>
         </div>
         <button type="button" class="cal-btn" id="btn-new-evt-close" style="height:34px; padding:0 12px;">Cerrar</button>
       </div>
 
       <form id="form-new-event" novalidate>
-        <div class="cal-form-group">
-          <label for="evt-client">Nombre de la Clienta *</label>
-          <input type="text" class="cal-input" id="evt-client" placeholder="Ej. Sofía Hernández" required autocomplete="off" />
-        </div>
         <div class="cal-form-row">
           <div class="cal-form-group">
-            <label for="evt-phone">Teléfono / WhatsApp</label>
-            <input type="tel" class="cal-input tabular" id="evt-phone" placeholder="10 dígitos" autocomplete="off" />
+            <label for="evt-client">Nombre de la Clienta *</label>
+            <input type="text" class="cal-input" id="evt-client" placeholder="Ej. Sofía Hernández" required autocomplete="off" />
           </div>
           <div class="cal-form-group">
-            <label for="evt-station">Estación / Área</label>
-            <select class="cal-input" id="evt-station"></select>
+            <label for="evt-phone">Número Telefónico / WhatsApp *</label>
+            <input type="tel" class="cal-input tabular" id="evt-phone" placeholder="10 dígitos (Ej. 5512345678)" required autocomplete="off" />
           </div>
         </div>
+
         <div class="cal-form-group">
-          <label for="evt-service">Servicio o Asunto *</label>
-          <input type="text" class="cal-input" id="evt-service" placeholder="Ej. Aplicación de uñas / Balayage" required autocomplete="off" />
+          <label for="evt-service-trigger">Servicio de la Lista de Servicios *</label>
+          <div class="cal-service-picker" id="evt-service-picker">
+            <input type="hidden" id="evt-service-id" />
+            <button type="button" class="cal-service-trigger" id="evt-service-trigger" aria-expanded="false" aria-haspopup="listbox">
+              <span id="evt-service-trigger-label">Selecciona un servicio de la lista...</span>
+              <span class="cal-service-trigger-caret">▼</span>
+            </button>
+            <div class="cal-service-dropdown" id="evt-service-dropdown" role="listbox" aria-label="Lista de servicios">
+              <div class="cal-service-search-sticky">
+                <input type="search" class="cal-input" id="evt-service-search" placeholder="🔍 Buscar servicio por nombre o estación..." autocomplete="off" />
+              </div>
+              <div class="cal-service-list" id="evt-service-list"></div>
+            </div>
+          </div>
         </div>
+
         <div class="cal-form-row">
           <div class="cal-form-group">
-            <label for="evt-date">Fecha *</label>
+            <label for="evt-date">Fecha de la Agenda *</label>
             <input type="date" class="cal-input tabular" id="evt-date" required />
           </div>
           <div class="cal-form-group">
@@ -254,13 +382,52 @@
             <input type="time" class="cal-input tabular" id="evt-time" value="10:00" required />
           </div>
         </div>
+
+        <div class="cal-form-row">
+          <div class="cal-form-group">
+            <label for="evt-deposit">Anticipo Recibido (Mínimo $50) *</label>
+            <input type="number" class="cal-input tabular" id="evt-deposit" min="50" step="0.01" placeholder="Mínimo 50.00" required />
+          </div>
+          <div class="cal-form-group">
+            <label for="evt-deposit-method">Método de Anticipo *</label>
+            <select class="cal-input" id="evt-deposit-method">
+              <option value="Efectivo">Efectivo</option>
+              <option value="Tarjeta">Tarjeta</option>
+              <option value="Transferencia">Transferencia</option>
+              <option value="Aplazo">Aplazo</option>
+              <option value="Tarjeta Digital de Regalo">Tarjeta Digital de Regalo</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="evt-giftcard-box" style="display:none; padding:10px 12px; border-radius:12px; border:1px solid rgba(184,134,75,0.42); background:#fffbeb; margin-bottom:12px;">
+          <label for="evt-giftcard-code" style="display:block; font-size:12px; font-weight:700; margin-bottom:5px;">Código Tarjeta Digital de Regalo (12 dígitos)</label>
+          <input type="text" class="cal-input tabular" id="evt-giftcard-code" placeholder="Ej. 4829 1048 5732" maxlength="16" autocomplete="off" />
+          <div id="evt-giftcard-status" style="margin-top:5px; font-size:11.5px; font-weight:600; color:var(--cal-muted);">Ingresa los 12 dígitos de la tarjeta para validar su saldo.</div>
+        </div>
+
+        <div class="cal-apt-summary" id="evt-apt-summary">
+          <div class="cal-apt-summary-cell">
+            <span>Total Servicio</span>
+            <strong class="tabular" id="evt-total-display">$0.00</strong>
+          </div>
+          <div class="cal-apt-summary-cell">
+            <span>Anticipo</span>
+            <strong class="tabular" id="evt-deposit-display">$0.00</strong>
+          </div>
+          <div class="cal-apt-summary-cell accent">
+            <span>Resta en cita</span>
+            <strong class="tabular" id="evt-remaining-display">$0.00</strong>
+          </div>
+        </div>
+
         <div class="cal-form-group">
           <label for="evt-notes">Notas adicionales (opcional)</label>
           <input type="text" class="cal-input" id="evt-notes" placeholder="Ej. Confirmada por WhatsApp" autocomplete="off" />
         </div>
         <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:14px;">
           <button type="button" class="cal-btn" id="btn-new-evt-cancel">Cancelar</button>
-          <button type="submit" class="cal-btn cal-btn-primary">Guardar Cita</button>
+          <button type="submit" class="cal-btn cal-btn-primary">Confirmar y Agendar Cita</button>
         </div>
       </form>
     </div>
@@ -315,6 +482,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="js/firebase-config.js"></script>
+  <script src="js/qr-generator.js"></script>
   <script src="js/calendario.js"></script>
 </body>
 </html>

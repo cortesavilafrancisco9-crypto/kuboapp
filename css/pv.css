@@ -4,52 +4,52 @@
    ========================================================================== */
 
 :root {
-  /* Palette */
-  --bg-app: #f6f3ef;
+  /* Pastel Palette (Periwinkle Lavender + Pearl + Mint + Blush Peach) */
+  --bg-app: #f3effb;
   --bg-surface: #ffffff;
-  --bg-surface-alt: #fbf9f6;
-  --bg-sidebar: #161219;
-  --bg-sidebar-elevated: #211b26;
-  --bg-sidebar-hover: rgba(255, 255, 255, 0.06);
+  --bg-surface-alt: #f8f5fe;
+  --bg-sidebar: #8671dc;
+  --bg-sidebar-elevated: #7762ce;
+  --bg-sidebar-hover: rgba(255, 255, 255, 0.16);
 
-  --accent-primary: #b8864b;
-  --accent-primary-hover: #a1723b;
-  --accent-primary-soft: rgba(184, 134, 75, 0.12);
-  --accent-rose: #b76e79;
-  --accent-rose-soft: rgba(183, 110, 121, 0.12);
+  --accent-primary: #7c66dc;
+  --accent-primary-hover: #644ec6;
+  --accent-primary-soft: rgba(124, 102, 220, 0.14);
+  --accent-rose: #e37996;
+  --accent-rose-soft: rgba(227, 121, 150, 0.16);
 
-  --text-primary: #1a161d;
-  --text-secondary: #5e5563;
-  --text-muted: #8c8291;
-  --text-on-dark: #f7f4f0;
-  --text-on-dark-muted: #a69cac;
+  --text-primary: #251e3d;
+  --text-secondary: #5f567a;
+  --text-muted: #8b82a6;
+  --text-on-dark: #ffffff;
+  --text-on-dark-muted: rgba(255, 255, 255, 0.84);
 
-  --border-subtle: #e7e1da;
-  --border-strong: #d4cbc1;
+  --border-subtle: #e5ddf6;
+  --border-strong: #d3c6ef;
 
-  --success: #247a53;
-  --success-soft: rgba(36, 122, 83, 0.12);
-  --danger: #b83b4a;
-  --danger-soft: rgba(184, 59, 74, 0.11);
-  --warning: #b57b1c;
-  --warning-soft: rgba(181, 123, 28, 0.12);
+  --success: #168b6d;
+  --success-soft: rgba(22, 139, 109, 0.14);
+  --danger: #d45172;
+  --danger-soft: rgba(212, 81, 114, 0.14);
+  --warning: #c8841f;
+  --warning-soft: rgba(200, 132, 31, 0.15);
 
   /* Typography */
   --font-display: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
   --font-sans: 'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
 
   /* Spacing & Radii */
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 20px;
+  --radius-sm: 11px;
+  --radius-md: 15px;
+  --radius-lg: 20px;
+  --radius-xl: 24px;
 
-  --shadow-sm: 0 2px 8px rgba(22, 18, 25, 0.04);
-  --shadow-md: 0 8px 24px rgba(22, 18, 25, 0.07);
-  --shadow-lg: 0 16px 40px rgba(22, 18, 25, 0.12);
+  --shadow-sm: 0 4px 14px rgba(105, 86, 178, 0.06);
+  --shadow-md: 0 10px 28px rgba(105, 86, 178, 0.10);
+  --shadow-lg: 0 18px 44px rgba(90, 72, 160, 0.16);
 
-  --sidebar-width: 232px;
-  --topbar-height: 56px;
+  --sidebar-width: 238px;
+  --topbar-height: 60px;
   --transition: 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -121,7 +121,7 @@ button:focus-visible {
   left: 0;
   bottom: 0;
   width: var(--sidebar-width);
-  z-index: 90;
+  z-index: 220;
   background: linear-gradient(180deg, #17131a 0%, #110e14 100%);
   color: var(--text-on-dark);
   display: flex;
@@ -146,7 +146,7 @@ button:focus-visible {
   inset: 0;
   background: rgba(16, 12, 19, 0.36);
   backdrop-filter: blur(2px);
-  z-index: 80;
+  z-index: 210;
   opacity: 1;
   transition: opacity 200ms ease;
 }
@@ -291,6 +291,8 @@ button:focus-visible {
 }
 
 .topbar {
+  position: relative;
+  z-index: 105;
   height: var(--topbar-height);
   flex-shrink: 0;
   background: rgba(255, 255, 255, 0.92);
@@ -330,6 +332,32 @@ button:focus-visible {
 }
 
 .hamburger-btn svg {
+  width: 17px;
+  height: 17px;
+}
+
+.btn-config-gear {
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface-alt);
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background var(--transition), border-color var(--transition), color var(--transition), transform var(--transition);
+}
+
+.btn-config-gear:hover,
+.btn-config-gear.active {
+  background: #f5ecdc;
+  border-color: var(--accent-primary);
+  color: var(--accent-primary-hover);
+}
+
+.btn-config-gear svg {
   width: 17px;
   height: 17px;
 }
@@ -773,7 +801,7 @@ textarea.form-control {
 
 .coupon-catalog-bar .coupon-input-row {
   flex: 1;
-  max-width: 390px;
+  max-width: 600px;
 }
 
 .coupon-catalog-bar .coupon-input-row .form-control {
@@ -1492,7 +1520,7 @@ textarea.form-control {
   display: none;
   align-items: center;
   justify-content: center;
-  z-index: 100;
+  z-index: 300;
 }
 
 .modal-backdrop.open {
@@ -1569,7 +1597,7 @@ textarea.form-control {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  z-index: 150;
+  z-index: 350;
   pointer-events: none;
 }
 
@@ -2857,7 +2885,7 @@ textarea.form-control {
    Apertura / Cierre de Caja + Fondo Desenfocado + Recordatorio Constante
    ========================================================================== */
 
-.app-shell.cash-locked {
+.app-shell.cash-locked .workspace-content {
   filter: blur(10px) brightness(0.84);
   pointer-events: none;
   user-select: none;
@@ -2892,6 +2920,11 @@ textarea.form-control {
   box-shadow: 0 0 0 3px rgba(36, 122, 83, 0.2);
 }
 
+.cash-status-dot.closed {
+  background: #d97706;
+  box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.22);
+}
+
 .btn-cash-status strong {
   color: var(--accent-primary-hover);
   font-weight: 700;
@@ -2900,6 +2933,8 @@ textarea.form-control {
 }
 
 .cash-backdrop {
+  z-index: 100;
+  padding-top: 76px;
   background: rgba(14, 11, 17, 0.62);
   backdrop-filter: blur(4px);
 }

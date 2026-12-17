@@ -14,36 +14,102 @@
   <script src="../js/session-manager.js"></script>
   <link rel="stylesheet" href="css/mobile-kubo.css" />
 </head>
-<body>
+<body class="xmas-login-theme">
   <main class="login-viewport">
-    <!-- Floating Gold Particles -->
+    <!-- Snow Horizon & Forest Silhouette Backdrop -->
+    <div class="xmas-horizon-backdrop" aria-hidden="true">
+      <svg class="xmas-horizon-svg" viewBox="0 0 1440 240" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id="xmasSnowHill1" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="rgba(236, 253, 245, 0.16)" />
+            <stop offset="100%" stop-color="rgba(6, 27, 20, 0.72)" />
+          </linearGradient>
+          <linearGradient id="xmasSnowHill2" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="rgba(255, 251, 235, 0.24)" />
+            <stop offset="100%" stop-color="rgba(7, 23, 17, 0.9)" />
+          </linearGradient>
+        </defs>
+        <path d="M0,175 Q240,122 520,164 T1060,152 T1440,170 L1440,240 L0,240 Z" fill="url(#xmasSnowHill1)" />
+        <path d="M0,196 Q360,156 720,188 T1440,180 L1440,240 L0,240 Z" fill="url(#xmasSnowHill2)" />
+      </svg>
+    </div>
+
+    <!-- Floating Snowflakes, Golden Stars & Festive Bokeh -->
     <div class="gold-particles" id="gold-particles" aria-hidden="true"></div>
 
     <section class="login-shell" aria-label="Inicio de sesión Plataforma Kubo">
-      <!-- Left: Luxury Salon Crest Showcase -->
+      <!-- Corner Pine & Berry Garlands -->
+      <svg class="xmas-corner-garland top-left" viewBox="0 0 120 120" aria-hidden="true">
+        <path d="M8,96 C14,48 44,18 96,10" stroke="#15803d" stroke-width="4" stroke-linecap="round" fill="none" />
+        <path d="M18,74 C8,62 12,48 26,46 C28,58 24,68 18,74 Z" fill="#166534" />
+        <path d="M40,48 C30,34 36,20 50,22 C52,34 46,42 40,48 Z" fill="#15803d" />
+        <circle cx="34" cy="40" r="5" fill="#dc2626" />
+        <circle cx="44" cy="34" r="4.2" fill="#ef4444" />
+        <circle cx="37" cy="29" r="3.6" fill="#fbbf24" />
+      </svg>
+      <svg class="xmas-corner-garland top-right" viewBox="0 0 120 120" aria-hidden="true">
+        <path d="M112,96 C106,48 76,18 24,10" stroke="#15803d" stroke-width="4" stroke-linecap="round" fill="none" />
+        <path d="M102,74 C112,62 108,48 94,46 C92,58 96,68 102,74 Z" fill="#166534" />
+        <path d="M80,48 C90,34 84,20 70,22 C68,34 74,42 80,48 Z" fill="#15803d" />
+        <circle cx="86" cy="40" r="5" fill="#dc2626" />
+        <circle cx="76" cy="34" r="4.2" fill="#ef4444" />
+        <circle cx="83" cy="29" r="3.6" fill="#fbbf24" />
+      </svg>
+      <svg class="xmas-corner-garland bottom-left" viewBox="0 0 120 120" aria-hidden="true">
+        <path d="M8,24 C14,72 44,102 96,110" stroke="#15803d" stroke-width="4" stroke-linecap="round" fill="none" />
+        <path d="M18,46 C8,58 12,72 26,74 C28,62 24,52 18,46 Z" fill="#166534" />
+        <path d="M40,72 C30,86 36,100 50,98 C52,86 46,78 40,72 Z" fill="#15803d" />
+        <circle cx="34" cy="80" r="5" fill="#dc2626" />
+        <circle cx="44" cy="86" r="4.2" fill="#ef4444" />
+        <circle cx="37" cy="91" r="3.6" fill="#fbbf24" />
+      </svg>
+      <svg class="xmas-corner-garland bottom-right" viewBox="0 0 120 120" aria-hidden="true">
+        <path d="M112,24 C106,72 76,102 24,110" stroke="#15803d" stroke-width="4" stroke-linecap="round" fill="none" />
+        <path d="M102,46 C112,58 108,72 94,74 C92,62 96,52 102,46 Z" fill="#166534" />
+        <path d="M80,72 C90,86 84,100 70,98 C68,86 74,78 80,72 Z" fill="#15803d" />
+        <circle cx="86" cy="80" r="5" fill="#dc2626" />
+        <circle cx="76" cy="86" r="4.2" fill="#ef4444" />
+        <circle cx="83" cy="91" r="3.6" fill="#fbbf24" />
+      </svg>
+
+      <!-- Left: Luxury Christmas Salon Crest Showcase -->
       <div class="brand-showcase">
+        <div class="xmas-season-ribbon">
+          <span class="xmas-star-twinkle">✦</span>
+          <span>Navidad de Lujo · Total Beauty</span>
+          <span class="xmas-star-twinkle">✦</span>
+        </div>
+
         <div class="showcase-halo">
           <div class="showcase-ring"></div>
           <div class="showcase-ring-inner"></div>
+          <svg class="xmas-halo-crown" viewBox="0 0 80 42" aria-hidden="true">
+            <path d="M16,32 C22,18 32,14 40,22 C48,14 58,18 64,32" stroke="#16a34a" stroke-width="4.5" stroke-linecap="round" fill="none" />
+            <polygon points="40,2 43.2,10.5 52.2,11 45.2,16.5 47.6,25 40,20 32.4,25 34.8,16.5 27.8,11 36.8,10.5" fill="#fde047" stroke="#b45309" stroke-width="1" />
+            <circle cx="29" cy="25" r="3.6" fill="#ef4444" />
+            <circle cx="51" cy="25" r="3.6" fill="#ef4444" />
+            <circle cx="40" cy="26" r="3.8" fill="#dc2626" />
+          </svg>
           <img src="imagenes/kubo.png" alt="Total Beauty" class="showcase-logo" />
         </div>
         <div class="showcase-tag" style="font-size: 20px;">Total Beauty</div>
         <p class="showcase-copy">Donde la Belleza Comienza.</p>
+        <div class="xmas-festive-wish">🎄 ¡Felices Fiestas! Temporada Navideña ✨</div>
       </div>
 
       <!-- Right: Animated Login Stages (No Account Creation) -->
       <div class="auth-panel">
         <div class="auth-top-bar">
           <img src="imagenes/logoh.png" alt="Total Beauty" class="auth-wordmark" />
-          <span class="auth-secure-pill">Acceso PC</span>
+          <span class="auth-secure-pill">🎄 Navidad · Móvil</span>
         </div>
 
         <div class="auth-stage-wrap">
           <!-- STAGE 0: Botón llamativo para mostrar el login -->
           <div class="auth-view active" id="view-welcome">
-            <span class="auth-kicker">Bienvenida</span>
+            <span class="auth-kicker">✨ Bienvenida Navideña</span>
             <h1 class="auth-heading">Plataforma Kubo</h1>
-            <p class="auth-sub">Ingresa con tus credenciales autorizadas para operar el sistema.</p>
+            <p class="auth-sub">Ingresa con tus credenciales autorizadas para operar el sistema en esta temporada navideña.</p>
             <button type="button" class="btn-gold" id="btn-show-login" style="margin-top: 8px;">
               <span>Iniciar Sesión</span>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -74,6 +140,7 @@
                 <input type="text" class="gold-input" id="login-user" placeholder="Ingresa tu usuario" autocomplete="username" />
               </div>
               <div class="field-error-msg" id="error-user"></div>
+              <div id="absent-accounts-notice" style="display:none; margin-top:10px; padding:11px 13px; border-radius:11px; background:rgba(212,166,74,0.15); border:1px solid rgba(244,211,139,0.5); color:#fae8c2; font-size:12.5px; line-height:1.45;"></div>
             </div>
 
             <div class="auth-actions-row">
@@ -123,6 +190,14 @@
                 </button>
               </div>
               <div class="field-error-msg" id="error-pass"></div>
+              <div id="session-conflict-box" style="display:none; margin-top:10px; padding:12px 14px; border-radius:12px; background:rgba(212,166,74,0.14); border:1px solid rgba(244,211,139,0.48); text-align:left;">
+                <div id="session-conflict-text" style="font-size:12.5px; line-height:1.45; color:#fae8c2; margin-bottom:10px;">
+                  Este usuario ya tiene una sesión activa en otra computadora.
+                </div>
+                <button type="button" class="btn-gold" id="btn-force-takeover-session" style="width:100%; justify-content:center;">
+                  <span>Cerrar sesión en la otra PC y entrar aquí</span>
+                </button>
+              </div>
             </div>
 
             <div class="auth-actions-row">
@@ -203,7 +278,7 @@
 
         <a href="../index.html?pc=1" class="mobile-pc-switch-link">💻 Ver versión PC</a>
         <div class="auth-footer-note">
-          Acceso exclusivo para personal autorizado · Plataforma Kubo
+          🎄 Felices Fiestas · Acceso exclusivo para personal autorizado · Plataforma Kubo
         </div>
       </div>
     </section>

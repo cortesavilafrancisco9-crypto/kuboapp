@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=1200, initial-scale=1.0" />
+  <title>Plataforma Kubo — Entregar Dinero del Salón</title>
+  <link rel="icon" type="image/png" href="imagenes/logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/pv.css" />
+  <link rel="stylesheet" href="css/depositos.css" />
+  <link rel="stylesheet" href="css/monthly-theme.css" />
+  <script src="js/window-guard.js"></script>
+  <script src="js/session-manager.js"></script>
+</head>
+<body>
+  <div class="page-loader" id="page-loader" aria-hidden="true">
+    <div class="loader-ambient"></div>
+    <div class="loader-stage">
+      <div class="loader-crest">
+        <div class="loader-ring loader-ring-outer"></div>
+        <div class="loader-ring loader-ring-inner"></div>
+        <img src="imagenes/kubo.png" alt="Plataforma Kubo" class="loader-logo" />
+      </div>
+      <div class="loader-bar-track">
+        <div class="loader-bar-fill"></div>
+      </div>
+      <p class="loader-caption">Cargando Control de Entregas</p>
+    </div>
+  </div>
+
+  <div class="app-shell sidebar-collapsed" id="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand-block">
+        <img src="imagenes/logoh.png" alt="Plataforma Kubo" class="sidebar-brand-logo" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+        <div class="brand-title" style="display:none;">Plataforma Kubo</div>
+      </div>
+
+      <div class="nav-section-label">Control Ejecutivo</div>
+      <nav class="nav-list" aria-label="Navegación de entregas">
+        <button class="nav-btn active" data-tab="registrar" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2v20" />
+            <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+          </svg>
+          <span>Registrar Entrega</span>
+        </button>
+
+        <button class="nav-btn" data-tab="historial" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+            <polyline points="14 2 14 8 20 8" />
+            <line x1="16" y1="13" x2="8" y2="13" />
+            <line x1="16" y1="17" x2="8" y2="17" />
+          </svg>
+          <span>Historial de Entregas</span>
+        </button>
+
+        <button class="nav-btn nav-btn-logout" id="btn-ent-logout" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+            <polyline points="16 17 21 12 16 7" />
+            <line x1="21" y1="12" x2="9" y2="12" />
+          </svg>
+          <span>Cerrar Sesión</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="sidebar-stat">
+          <span>Total en Salón</span>
+          <strong class="tabular" id="ent-side-disponible">$0.00</strong>
+        </div>
+        <div class="sidebar-stat">
+          <span>Total Entregado</span>
+          <strong class="tabular" id="ent-side-entregado">$0.00</strong>
+        </div>
+        <div class="sidebar-stat">
+          <span>Entregas hoy</span>
+          <strong class="tabular" id="ent-side-today-count">0</strong>
+        </div>
+      </div>
+    </aside>
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="hamburger-btn" id="btn-toggle-sidebar" aria-label="Mostrar u ocultar menú" title="Menú">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <line x1="3" y1="12" x2="21" y2="12" />
+              <line x1="3" y1="18" x2="21" y2="18" />
+            </svg>
+          </button>
+          <div class="topbar-title-group">
+            <h1 id="topbar-title">Entregar Dinero del Salón</h1>
+            <p id="topbar-subtitle">Descuenta entregas del 100% del dinero total del salón (sin contar Productos). Acceso exclusivo Administrador y Gerente.</p>
+          </div>
+        </div>
+        <div class="topbar-meta">
+          <span class="badge badge-station" id="ent-user-badge">Administrador</span>
+          <a href="menu.html" class="btn btn-secondary btn-sm" style="text-decoration: none;">← Menú</a>
+          <div class="live-clock">
+            <span id="clock-date">—</span>
+            <span>·</span>
+            <strong class="tabular" id="clock-time">00:00:00</strong>
+          </div>
+        </div>
+      </header>
+
+      <main class="workspace-content">
+        <div class="dep-quick-tabs">
+          <button type="button" class="segmented-btn active" data-tab="registrar">Registrar Entrega</button>
+          <button type="button" class="segmented-btn" data-tab="historial">Historial de Entregas</button>
+        </div>
+
+        <!-- TAB 1: REGISTRAR ENTREGA -->
+        <section class="tab-panel scroll-panel active" id="tab-registrar">
+          <div class="dep-hero-grid">
+            <div class="dep-santander-card" style="background: linear-gradient(135deg, #24192b 0%, #442b48 55%, #17131a 100%);">
+              <div class="dep-card-chip-row">
+                <span class="dep-bank-badge">TOTAL SALÓN 100% · SIN PRODUCTOS</span>
+                <span class="badge badge-station">Solo Admin / Gerente</span>
+              </div>
+              <div class="dep-card-number tabular" id="entregar-total-disponible" style="font-size: 2.35rem; letter-spacing: 0.02em;">$0.00</div>
+              <p class="dep-card-rule" id="entregar-hero-breakdown">
+                Ingresos 100% Salón $0.00 − Egresos Salón $0.00 − Entregas $0.00 = Total Disponible $0.00
+              </p>
+            </div>
+
+            <div class="card dep-expected-panel">
+              <div class="dep-expected-top">
+                <span class="kpi-label">Desglose del 100% Dinero del Salón</span>
+                <span class="badge badge-neutral">Excluye Productos</span>
+              </div>
+              <div class="dep-calc-preview" style="margin: 4px 0 0;">
+                <div class="dep-calc-row">
+                  <span>Ingresos Salón (POS + Apartados + Academia)</span>
+                  <strong class="tabular" style="color: #15803d;" id="entregar-ingresos-100">$0.00</strong>
+                </div>
+                <div class="dep-calc-row">
+                  <span>Egresos del Salón (−)</span>
+                  <strong class="tabular" style="color: var(--danger);" id="entregar-egresos-salon">-$0.00</strong>
+                </div>
+                <div class="dep-calc-row">
+                  <span>Entregas Registradas (−)</span>
+                  <strong class="tabular" style="color: var(--accent);" id="entregar-entregas-sum">-$0.00</strong>
+                </div>
+                <div class="dep-calc-divider"></div>
+                <div class="dep-calc-row dep-calc-total">
+                  <span>Dinero Total Disponible Actual</span>
+                  <strong class="tabular" id="entregar-kpi-disponible">$0.00</strong>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="dep-split-layout">
+            <!-- Left: Form -->
+            <div class="card dep-form-card">
+              <div class="dep-card-header">
+                <h3>Marcar Dinero a Entregar</h3>
+                <span class="badge badge-station">Descuenta del Salón</span>
+              </div>
+
+              <form id="form-salon-entrega" novalidate>
+                <div class="form-group">
+                  <label class="form-label" for="ent-date">Fecha de entrega</label>
+                  <input type="date" class="form-control" id="ent-date" required />
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="ent-amount">Monto a entregar ($ MXN)</label>
+                  <input type="number" class="form-control tabular dep-amount-input" id="ent-amount" min="0.01" step="0.01" placeholder="$0.00" required />
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="ent-concept">Concepto / Motivo de la entrega</label>
+                  <input type="text" class="form-control" id="ent-concept" placeholder="Ej. Entrega de utilidades, corte a dirección, pago..." required autocomplete="off" />
+                </div>
+
+                <div class="dep-calc-preview">
+                  <div class="dep-calc-row">
+                    <span>Dinero total actual en salón</span>
+                    <strong class="tabular" id="calc-ent-before">$0.00</strong>
+                  </div>
+                  <div class="dep-calc-row">
+                    <span>Monto a entregar (−)</span>
+                    <strong class="tabular" style="color: var(--danger);" id="calc-ent-amount">-$0.00</strong>
+                  </div>
+                  <div class="dep-calc-divider"></div>
+                  <div class="dep-calc-row dep-calc-total">
+                    <span>Total que quedará disponible en salón</span>
+                    <strong class="tabular" id="calc-ent-after">$0.00</strong>
+                  </div>
+                  <small class="dep-calc-note" id="calc-ent-note">Se descontará inmediatamente del total general del salón (sin afectar Productos).</small>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="ent-notes">Notas adicionales (opcional)</label>
+                  <input type="text" class="form-control" id="ent-notes" placeholder="Persona que recibe o referencia..." autocomplete="off" />
+                </div>
+
+                <div class="dep-form-actions">
+                  <button type="submit" class="btn btn-primary" id="btn-submit-entrega">Registrar Entrega y Descontar</button>
+                </div>
+              </form>
+            </div>
+
+            <!-- Right: Recent entregas -->
+            <div class="card table-card">
+              <div class="table-card-header">
+                <h3>Últimas Entregas Registradas</h3>
+                <span class="badge badge-neutral tabular" id="ent-recent-badge">0 registros</span>
+              </div>
+              <div class="table-scroll" id="ent-recent-container"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 2: HISTORIAL DE ENTREGAS -->
+        <section class="tab-panel scroll-panel" id="tab-historial">
+          <div class="card section-header-bar" style="flex-wrap: wrap; gap: 12px;">
+            <div class="filter-group" style="flex-wrap: wrap;">
+              <label class="form-label" for="hist-from">Desde:</label>
+              <input type="date" class="form-control" id="hist-from" style="width: 160px;" />
+              <label class="form-label" for="hist-to">Hasta:</label>
+              <input type="date" class="form-control" id="hist-to" style="width: 160px;" />
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-hist-all">Ver Todo</button>
+              <input type="text" class="form-control" id="hist-search" placeholder="Buscar por concepto, notas o usuario..." style="width: 250px;" autocomplete="off" />
+            </div>
+            <span class="badge badge-station tabular" id="hist-total-badge">0 entregas</span>
+          </div>
+
+          <div class="kpi-grid" style="grid-template-columns: repeat(3, 1fr);">
+            <div class="card kpi-card">
+              <span class="kpi-label">Entregas en Rango</span>
+              <strong class="kpi-value tabular" id="hist-kpi-count">0</strong>
+              <span class="kpi-sub">Movimientos registrados</span>
+            </div>
+            <div class="card kpi-card">
+              <span class="kpi-label">Total Entregado</span>
+              <strong class="kpi-value accent tabular" id="hist-kpi-total">$0.00</strong>
+              <span class="kpi-sub">Suma de entregas del periodo</span>
+            </div>
+            <div class="card kpi-card">
+              <span class="kpi-label">Total Disponible Actual en Salón</span>
+              <strong class="kpi-value tabular" id="hist-kpi-disponible">$0.00</strong>
+              <span class="kpi-sub">100% salón menos egresos y entregas (sin Productos)</span>
+            </div>
+          </div>
+
+          <div class="card table-card">
+            <div class="table-card-header">
+              <h3>Bitácora Completa de Entregas de Dinero</h3>
+              <span class="badge badge-neutral tabular" id="hist-table-badge">0 registros</span>
+            </div>
+            <div class="table-scroll" id="ent-history-container"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toast-container" aria-live="polite"></div>
+
+  <script src="js/logos-data.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="js/firebase-config.js"></script>
+  <script src="js/firebase-sync.js"></script>
+  <script src="js/page-state.js"></script>
+  <script src="js/monthly-theme.js"></script>
+  <script src="js/entregar.js"></script>
+</body>
+</html>

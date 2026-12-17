@@ -14,6 +14,7 @@
     'tb_pv_cash_history',
     'tb_cash_deposits',
     'tb_cash_audits',
+    'tb_salon_entregas',
     'tb_checador_logs',
     'tb_aca_courses',
     'tb_aca_leads',
@@ -22,6 +23,7 @@
     'tb_egresos',
     'tb_retoques',
     'tb_calendar_events',
+    'tb_apartados_weekly_transfers',
     'tb_gift_cards',
     'tb_prod_items',
     'tb_prod_sales',
@@ -29,6 +31,7 @@
     'tb_prod_cash_moves',
     'tb_prod_stock_moves',
     'tb_prod_cash_history',
+    'tb_quotes',
   ];
 
   const SCALAR_KEYS = [
@@ -39,6 +42,7 @@
     'tb_aca_next_matricula',
     'tb_prod_next_folio',
     'tb_prod_cash_register',
+    'tb_quote_next_folio',
   ];
 
   const ALL_SYNCED_KEYS = new Set([...ARRAY_COLLECTIONS, ...SCALAR_KEYS]);
@@ -126,6 +130,11 @@
     try {
       window.dispatchEvent(new CustomEvent('tb:firebase-sync', { detail: { key } }));
       window.dispatchEvent(new StorageEvent('storage', { key, newValue: localStorage.getItem(key) }));
+      if (typeof BroadcastChannel !== 'undefined') {
+        const bc = new BroadcastChannel('tb_kubo_live');
+        bc.postMessage({ type: 'sync', key });
+        bc.close();
+      }
     } catch {
       // Ignore event dispatch fallback errors
     }
@@ -481,6 +490,39 @@
         });
       }
 
+      async function applyRemoteWipeEpochIfPresent() {
+        try {
+          const resetRef = db.collection('kubo_meta').doc('tb_cloud_reset_epoch');
+          if (!resetRef || typeof resetRef.get !== 'function') return;
+          const snap = await resetRef.get();
+          if (!snap || !snap.exists) return;
+          const data = typeof snap.data === 'function' ? snap.data() : null;
+          const remoteEpoch = data && data.epoch ? String(data.epoch) : '';
+          if (!remoteEpoch) return;
+          const localEpoch = String(localStorage.getItem('tb_cloud_reset_epoch') || '');
+          if (localEpoch === remoteEpoch) return;
+
+          const wipedKeys = Array.isArray(data.wipedKeys) ? data.wipedKeys : [];
+          isApplyingRemote = true;
+          try {
+            wipedKeys.forEach((k) => {
+              if (k) nativeRemoveItem.call(window.localStorage, String(k));
+            });
+            nativeRemoveItem.call(window.localStorage, CLOSED_TOMBSTONE_KEY);
+            nativeSetItem.call(window.localStorage, 'tb_cloud_reset_epoch', remoteEpoch);
+          } finally {
+            isApplyingRemote = false;
+          }
+          wipedKeys.forEach((k) => {
+            if (k) emitSyncUpdate(String(k));
+          });
+        } catch {
+          // Ignore reset epoch check fallback errors
+        }
+      }
+
+      await applyRemoteWipeEpochIfPresent();
+
       // Prioritize users & security policies, then array histories before scalar registers
       await Promise.all([
         initArrayCollection('tb_users'),
@@ -676,8 +718,9 @@
       if (d.active === true && otherDevice && notExpired) {
         return {
           ok: false,
+          canTakeover: true,
           holder: d,
-          reason: `Este usuario ya inició sesión en otra computadora (${d.deviceLabel || 'otro equipo'}). Cierra sesión allá antes de entrar aquí.`,
+          reason: `Este usuario ya inició sesión en otra computadora (${d.deviceLabel || 'otro equipo'}).`,
         };
       }
       return { ok: true };
@@ -687,7 +730,7 @@
     }
   }
 
-  async function claimUserDeviceSession({ username, name, role, deviceId, expiresAtMs }) {
+  async function claimUserDeviceSession({ username, name, role, deviceId, expiresAtMs, forceTakeover = false }) {
     await waitReadySoft(4000);
     const uname = String(username || '').trim().toLowerCase();
     if (!uname) return { ok: true };
@@ -708,6 +751,7 @@
       updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
     });
     const assertNotHeldElsewhere = (snap) => {
+      if (forceTakeover) return;
       if (!snap || !snap.exists) return;
       const d = snap.data() || {};
       const notExpired = Number(d.expiresAtMs || 0) > Date.now();
@@ -726,14 +770,15 @@
         assertNotHeldElsewhere(snap);
         tx.set(docRef, buildClaimPayload());
       });
-      return { ok: true, deviceId: myDev };
+      return { ok: true, deviceId: myDev, tookOver: Boolean(forceTakeover) };
     } catch (err) {
       if (err && err.code === 'ALREADY_LOGGED_IN_ELSEWHERE') {
         const d = err.holder || {};
         return {
           ok: false,
+          canTakeover: true,
           holder: d,
-          reason: `Este usuario ya inició sesión en otra computadora (${d.deviceLabel || 'otro equipo'}). Cierra sesión allá antes de entrar aquí.`,
+          reason: `Este usuario ya inició sesión en otra computadora (${d.deviceLabel || 'otro equipo'}).`,
         };
       }
       console.warn('[Firebase Sync] Transacción de sesión única falló, aplicando verificación directa:', err);
@@ -746,14 +791,15 @@
         }
         assertNotHeldElsewhere(snap);
         await docRef.set(buildClaimPayload());
-        return { ok: true, deviceId: myDev };
+        return { ok: true, deviceId: myDev, tookOver: Boolean(forceTakeover) };
       } catch (fbErr) {
         if (fbErr && fbErr.code === 'ALREADY_LOGGED_IN_ELSEWHERE') {
           const d = fbErr.holder || {};
           return {
             ok: false,
+            canTakeover: true,
             holder: d,
-            reason: `Este usuario ya inició sesión en otra computadora (${d.deviceLabel || 'otro equipo'}). Cierra sesión allá antes de entrar aquí.`,
+            reason: `Este usuario ya inició sesión en otra computadora (${d.deviceLabel || 'otro equipo'}).`,
           };
         }
         console.warn('[Firebase Sync] Error reclamando sesión única:', fbErr);
@@ -910,6 +956,144 @@
     }
   }
 
+  async function approvePriceAuthRequest(requestId, approver = {}) {
+    if (!requestId) return { ok: false, error: 'Solicitud inválida.' };
+    await waitReadySoft(4000);
+    if (!firebaseReady || !db) {
+      return { ok: false, error: 'Sin conexión a Firebase para aprobar la solicitud.' };
+    }
+    const docRef = getPriceAuthCodesCol().doc(String(requestId));
+    const nowMs = Date.now();
+    const approverName = String(approver.name || approver.username || 'Administración').trim();
+    const approverUsername = String(approver.username || '').trim();
+    try {
+      let snap;
+      try {
+        snap = await docRef.get({ source: 'server' });
+      } catch {
+        snap = await docRef.get();
+      }
+      if (!snap || !snap.exists) {
+        return { ok: false, error: 'La solicitud ya fue cancelada o expiró.' };
+      }
+      const d = snap.data() || {};
+      if (Number(d.expiresAtMs || 0) <= nowMs) {
+        await docRef.delete().catch(() => {});
+        return { ok: false, error: 'La solicitud caducó (vigencia de 5 minutos).' };
+      }
+      await docRef.set({
+        ...d,
+        status: 'approved',
+        approvedByName: approverName,
+        approvedByUsername: approverUsername,
+        approvedAt: new Date(nowMs).toISOString(),
+        approvedAtMs: nowMs,
+      });
+      return { ok: true, id: String(requestId), approvedByName: approverName };
+    } catch (err) {
+      const errDetail = err && (err.code || err.message) ? ` (${err.code || err.message})` : '';
+      return { ok: false, error: `No se pudo aprobar la solicitud en Firebase${errDetail}.` };
+    }
+  }
+
+  async function rejectPriceAuthRequest(requestId, approver = {}) {
+    if (!requestId) return { ok: false };
+    await waitReadySoft(4000);
+    if (!firebaseReady || !db) return { ok: false, error: 'Sin conexión a Firebase.' };
+    const docRef = getPriceAuthCodesCol().doc(String(requestId));
+    const nowMs = Date.now();
+    const rejectedByName = String(approver.name || approver.username || 'Administración').trim();
+    try {
+      const snap = await docRef.get();
+      if (!snap || !snap.exists) return { ok: true };
+      const d = snap.data() || {};
+      await docRef.set({
+        ...d,
+        status: 'rejected',
+        rejectedByName,
+        rejectedAt: new Date(nowMs).toISOString(),
+        rejectedAtMs: nowMs,
+      });
+      return { ok: true, id: String(requestId) };
+    } catch {
+      return { ok: false };
+    }
+  }
+
+  function watchPriceAuthRequestStatus(requestId, onStatus) {
+    if (!requestId || typeof onStatus !== 'function') return () => {};
+    let cancelled = false;
+    let settled = false;
+    let unsub = null;
+    let pollId = null;
+
+    const handleSnap = (snap) => {
+      if (cancelled || settled) return;
+      if (!snap || !snap.exists) {
+        settled = true;
+        cleanup();
+        onStatus({ status: 'cancelled' });
+        return;
+      }
+      const d = snap.data() || {};
+      const nowMs = Date.now();
+      if (d.status === 'approved') {
+        settled = true;
+        cleanup();
+        getPriceAuthCodesCol().doc(String(requestId)).delete().catch(() => {});
+        onStatus({
+          status: 'approved',
+          approvedByName: d.approvedByName || d.approvedByUsername || 'Administración',
+          approvedByUsername: d.approvedByUsername || '',
+        });
+        return;
+      }
+      if (d.status === 'rejected') {
+        settled = true;
+        cleanup();
+        getPriceAuthCodesCol().doc(String(requestId)).delete().catch(() => {});
+        onStatus({
+          status: 'rejected',
+          rejectedByName: d.rejectedByName || 'Administración',
+        });
+        return;
+      }
+      if (Number(d.expiresAtMs || 0) <= nowMs) {
+        settled = true;
+        cleanup();
+        getPriceAuthCodesCol().doc(String(requestId)).delete().catch(() => {});
+        onStatus({ status: 'expired' });
+      }
+    };
+
+    const cleanup = () => {
+      cancelled = true;
+      if (typeof unsub === 'function') {
+        try { unsub(); } catch { /* ignore */ }
+        unsub = null;
+      }
+      if (pollId) {
+        clearInterval(pollId);
+        pollId = null;
+      }
+    };
+
+    waitReadySoft(4000).then(() => {
+      if (cancelled || settled || !firebaseReady || !db) return;
+      const docRef = getPriceAuthCodesCol().doc(String(requestId));
+      unsub = docRef.onSnapshot(handleSnap, () => {});
+      pollId = setInterval(() => {
+        if (cancelled || settled) return;
+        const p = docRef.get({ source: 'server' });
+        if (p && typeof p.then === 'function') {
+          p.then(handleSnap).catch(() => docRef.get().then(handleSnap).catch(() => {}));
+        }
+      }, 1600);
+    });
+
+    return cleanup;
+  }
+
   async function consumePriceAuthCode({ requestId, code } = {}) {
     await waitReadySoft(4000);
     if (!firebaseReady || !db) {
@@ -1035,7 +1219,7 @@
       if (cancelled) return;
       const nowMs = Date.now();
       const activeCodes = currentCodes
-        .filter((c) => c && c.code && Number(c.expiresAtMs || 0) > nowMs)
+        .filter((c) => c && (c.status === 'pending' || !c.status) && Number(c.expiresAtMs || 0) > nowMs)
         .sort((a, b) => Number(b.createdAtMs || 0) - Number(a.createdAtMs || 0));
       const notices = currentNotices
         .filter((n) => n && n.status === 'used')
@@ -1105,6 +1289,9 @@
     requestPriceAuthCode,
     cancelPriceAuthCode,
     consumePriceAuthCode,
+    approvePriceAuthRequest,
+    rejectPriceAuthRequest,
+    watchPriceAuthRequestStatus,
     watchPriceAuthRequests,
     acknowledgePriceAuthNotice,
     fetchUserSecurityPolicy,

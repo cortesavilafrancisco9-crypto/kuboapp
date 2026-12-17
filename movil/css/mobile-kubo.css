@@ -91,12 +91,140 @@ body {
   width: 100%;
   padding: 10px 12px;
   border-radius: 12px;
-  border: 1px solid rgba(244, 217, 155, 0.28);
-  background: rgba(255, 255, 255, 0.06);
-  color: rgba(244, 217, 155, 0.94);
+  border: 1px solid rgba(139, 116, 235, 0.32);
+  background: #f4f0fd;
+  color: #5b43c4;
   font-size: 12.5px;
   font-weight: 700;
   text-decoration: none;
+}
+
+/* Mobile slide-out Left Menu drawer for movil/menu.html */
+body.tb-mobile-drawer-mode .tb-master-rail {
+  display: flex !important;
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: min(82vw, 275px);
+  z-index: 420;
+  background: linear-gradient(180deg, #9886e8 0%, #8671dc 52%, #745fcc 100%);
+  color: #ffffff;
+  padding: 20px 14px 16px;
+  border-radius: 0 24px 24px 0;
+  flex-direction: column;
+  gap: 12px;
+  transform: translateX(-105%);
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  box-shadow: 16px 0 42px rgba(72, 50, 150, 0.32);
+}
+
+body.tb-mobile-drawer-mode.tb-mobile-rail-open .tb-master-rail {
+  transform: translateX(0);
+}
+
+.tb-mobile-rail-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 410;
+  background: rgba(52, 38, 108, 0.34);
+  backdrop-filter: blur(3px);
+  display: none;
+}
+
+body.tb-mobile-drawer-mode.tb-mobile-rail-open .tb-mobile-rail-backdrop {
+  display: block;
+}
+
+body.tb-mobile-drawer-mode .tb-rail-profile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+body.tb-mobile-drawer-mode .tb-rail-avatar-wrap {
+  position: relative;
+  width: 52px;
+  height: 52px;
+}
+
+body.tb-mobile-drawer-mode .tb-rail-avatar {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.24);
+  border: 2px solid rgba(255, 255, 255, 0.8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 18px;
+}
+
+body.tb-mobile-drawer-mode .tb-rail-status-dot {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #4ade80;
+  border: 2px solid #8b76df;
+}
+
+body.tb-mobile-drawer-mode .tb-rail-nav {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+body.tb-mobile-drawer-mode .tb-rail-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  text-decoration: none;
+  color: rgba(255, 255, 255, 0.94);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+body.tb-mobile-drawer-mode .tb-rail-link svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+body.tb-mobile-drawer-mode .tb-rail-link.active {
+  background: #ffffff;
+  color: #6650c7;
+  font-weight: 700;
+}
+
+body.tb-mobile-drawer-mode .tb-rail-footer {
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+body.tb-mobile-drawer-mode .tb-rail-logout-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  font-weight: 700;
 }
 
 /* --------------------------------------------------------------------------
@@ -156,7 +284,9 @@ body {
 .menu-cards-grid,
 .modules-grid,
 .menu-daily-grid,
-.retoques-preview-grid {
+.retoques-preview-grid,
+.service-counter-list,
+.menu-calendar-embed .cal-layout {
   grid-template-columns: 1fr !important;
   gap: 12px !important;
 }
@@ -215,7 +345,7 @@ body {
   left: 0 !important;
   bottom: 0 !important;
   width: min(84vw, 290px) !important;
-  z-index: 120 !important;
+  z-index: 220 !important;
   overflow-y: auto !important;
   transition: transform 220ms ease, visibility 220ms ease !important;
 }
@@ -235,7 +365,7 @@ body {
 .sidebar-backdrop {
   position: fixed !important;
   inset: 0 !important;
-  z-index: 110 !important;
+  z-index: 210 !important;
 }
 
 .app-shell:not(.sidebar-collapsed) .sidebar-backdrop {
@@ -245,6 +375,7 @@ body {
 
 .topbar {
   position: relative !important;
+  z-index: 105 !important;
   height: auto !important;
   min-height: 54px;
   padding: 10px 12px !important;
@@ -314,10 +445,14 @@ body {
    -------------------------------------------------------------------------- */
 .pos-layout,
 #tab-vender .pos-layout,
+#tab-cotizar .pos-layout,
 .pos-grid,
 .apartados-layout,
 .prod-pos-grid,
 .prod-expenses-grid,
+.cot-custom-box,
+.cot-client-bar,
+.cot-meta-row,
 .tdl-layout,
 .cup-top-grid,
 .cup-dates-row,
@@ -465,6 +600,15 @@ textarea.form-control {
 .modal-backdrop {
   padding: 8px !important;
   align-items: flex-end !important;
+}
+
+.cash-backdrop {
+  z-index: 100 !important;
+  padding-top: 106px !important;
+}
+
+.cash-backdrop .modal-card {
+  max-height: calc(100vh - 118px) !important;
 }
 
 .modal-card,
@@ -745,5 +889,32 @@ body.mob-sign-open {
   background: linear-gradient(135deg, #c89b3c, #e5be67) !important;
   color: #1c1208 !important;
   border: none !important;
+}
+
+/* Navidad Login Móvil */
+body.xmas-login-theme .xmas-corner-garland {
+  width: 68px;
+  height: 68px;
+}
+
+body.xmas-login-theme .xmas-season-ribbon {
+  margin-bottom: 12px;
+  font-size: 9.5px;
+  padding: 5px 12px;
+}
+
+body.xmas-login-theme .xmas-halo-crown {
+  width: 48px;
+  height: 26px;
+  top: -12px;
+}
+
+body.xmas-login-theme .xmas-festive-wish {
+  font-size: 10.5px;
+  padding: 5px 11px;
+}
+
+body.xmas-login-theme .xmas-horizon-backdrop {
+  height: 140px;
 }
 

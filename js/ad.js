@@ -50,9 +50,12 @@
     { key: 'academia', label: 'Gestión de Academia', defaultNonAdmin: true },
     { key: 'egresos', label: 'Egresos y Gastos', defaultNonAdmin: true },
     { key: 'resdia', label: 'Resumen del Día', defaultNonAdmin: true },
+    { key: 'resgen', label: 'Resumen General', defaultNonAdmin: true },
     { key: 'depositos', label: 'Registrar Depósito', defaultNonAdmin: true },
+    { key: 'entregar', label: 'Entregar Dinero', defaultNonAdmin: false },
     { key: 'prod', label: 'Productos (POS Independiente)', defaultNonAdmin: true },
     { key: 'cupon', label: 'Generador de Cupones', defaultNonAdmin: true },
+    { key: 'cotizacion', label: 'Cotizaciones', defaultNonAdmin: true },
     { key: 'auditoria', label: 'Auditoría de Caja', defaultNonAdmin: false },
     { key: 'dashboard', label: 'Dashboard Ejecutivo', defaultNonAdmin: false },
     { key: 'ad', label: 'Panel de Administración', defaultNonAdmin: false },
@@ -84,7 +87,7 @@
     },
     cupones: {
       title: 'Cupones de Lealtad',
-      subtitle: 'Historial de cupones generados al completar 10 visitas y su estado de canje.',
+      subtitle: 'Historial de cupones generados a las 10, 17, 28 y 35 visitas y su estado de canje.',
     },
     temas: {
       title: 'Animaciones por Mes (12 Meses)',
@@ -219,7 +222,7 @@
 
   function getDefaultSectionsForRole(role) {
     if (role === 'Administrador') return [...ALL_SECTION_KEYS];
-    if (role === 'Gerente') return [...new Set([...OPS_SECTION_KEYS, 'auditoria'])];
+    if (role === 'Gerente') return [...new Set([...OPS_SECTION_KEYS, 'auditoria', 'entregar'])];
     return [...OPS_SECTION_KEYS];
   }
 
@@ -1514,7 +1517,7 @@
       container.innerHTML = `
         <div class="empty-state" style="margin: 18px;">
           <h3>Sin cupones generados</h3>
-          <p>Los cupones de Laminado de Cejas gratis se crean automáticamente cuando una clienta completa 10 visitas.</p>
+          <p>Los cupones se crean automáticamente al cumplir 10 (Laminado gratis), 17 (Gel gratis), 28 (Lifting 80% OFF) y 35 visitas (Uñas acrílicas 80% OFF).</p>
         </div>
       `;
       return;

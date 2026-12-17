@@ -89,6 +89,7 @@
     sidebarCollapsed: true,
     dateKey: getLocalDateKey(new Date()),
     movFilter: 'all', // 'all' | 'in' | 'out'
+    methodFilter: 'all', // 'all' | 'Efectivo' | 'Tarjeta' | 'Transferencia' | 'Aplazo' | 'Tarjeta Digital de Regalo'
     captureBlob: null,
   };
 
@@ -138,6 +139,25 @@
     applySidebarState();
   }
 
+  function getRecordDateKey(explicitDateKey, timestampIso) {
+    if (explicitDateKey && /^\d{4}-\d{2}-\d{2}$/.test(String(explicitDateKey).trim())) {
+      return String(explicitDateKey).trim();
+    }
+    if (timestampIso) {
+      const dt = new Date(timestampIso);
+      if (!Number.isNaN(dt.getTime())) return getLocalDateKey(dt);
+    }
+    return '';
+  }
+
+  function normalizePaymentMethodLabel(rawMethod) {
+    const val = String(rawMethod || '').trim();
+    if (val === 'Transferencia' || val === 'Tarjeta' || val === 'Aplazo' || val === 'Tarjeta Digital de Regalo') {
+      return val;
+    }
+    return 'Efectivo';
+  }
+
   function computeDaySnapshot(dk) {
     const sales = loadJson(STORAGE_KEYS.sales, []);
     const apartados = loadJson(STORAGE_KEYS.apartados, []);
@@ -145,10 +165,12 @@
     const egresos = loadJson(STORAGE_KEYS.egresos, []);
     const cashHistory = loadJson(STORAGE_KEYS.cashHistory, []);
 
-    const daySales = sales.filter((s) => s.dateKey === dk);
-    const dayEgresos = egresos.filter((e) => e.dateKey === dk);
+    // Strictly include only transactions whose dateKey matches dk (never other days)
+    const daySales = sales.filter((s) => s && getRecordDateKey(s.dateKey, s.timestamp) === dk);
+    const dayEgresos = egresos.filter((e) => e && getRecordDateKey(e.dateKey, e.timestamp) === dk);
 
     let posTotal = 0;
+    let completedAptTotal = 0;
     let aptTotal = 0;
     let acaTotal = 0;
 
@@ -156,28 +178,47 @@
     const addMethod = (method, amt) => {
       const val = Number(amt || 0);
       if (val <= 0) return;
-      if (methods[method] !== undefined) methods[method] += val;
-      else methods.Efectivo += val;
+      const key = normalizePaymentMethodLabel(method);
+      methods[key] += val;
     };
 
     const movements = [];
+    const aptDayRows = [];
 
     const Ledger = window.TBCashLedger;
     const getSaleSalon = (s) => (Ledger && Ledger.getSaleSalonAmount ? Ledger.getSaleSalonAmount(s) : Number(s.totalSalon != null ? s.totalSalon : s.totalSale || 0));
     const getAptSalon = (a, p) => (Ledger && Ledger.getApartadoPaymentSalonAmount ? Ledger.getApartadoPaymentSalonAmount(a, p) : Number(p.amount || 0));
 
     daySales.forEach((s) => {
-      if (s.fromApartadoFolio) return;
       const amt = getSaleSalon(s);
-      const paidAmt = Number(s.totalSale || 0);
-      const splitNote = Math.abs(paidAmt - amt) >= 0.01 ? ` · Cobrado ${formatMoney(paidAmt)}` : '';
+      if (s.fromApartadoFolio != null) {
+        completedAptTotal += amt;
+        if (s.apartadoSalonMethods && typeof s.apartadoSalonMethods === 'object') {
+          Object.entries(s.apartadoSalonMethods).forEach(([m, v]) => addMethod(m, v));
+        } else {
+          addMethod(normalizePaymentMethodLabel(s.paymentMethod), amt);
+        }
+        const primaryMethod = normalizePaymentMethodLabel(s.paymentMethod);
+        movements.push({
+          type: 'in',
+          area: 'Apartado Completado (Caja Ventas)',
+          method: primaryMethod,
+          desc: `Ticket #${String(s.folio || 0).padStart(4, '0')} · Desde APT-${String(s.fromApartadoFolio).padStart(4, '0')} (${(s.items || []).map((i) => `${i.qty || 1}× ${i.name}`).join(', ') || 'Servicio'})`,
+          actor: s.client || 'Clienta',
+          amount: amt,
+          ts: s.timestamp,
+        });
+        return;
+      }
+
+      const method = normalizePaymentMethodLabel(s.paymentMethod);
       posTotal += amt;
-      addMethod(s.paymentMethod || 'Efectivo', amt);
+      addMethod(method, amt);
       movements.push({
         type: 'in',
         area: 'POS (Salón)',
-        method: s.paymentMethod || 'Efectivo',
-        desc: `Ticket #${String(s.folio || 0).padStart(4, '0')} · ${(s.items || []).map((i) => `${i.qty}× ${i.name}`).join(', ') || 'Cupón'}${splitNote}`,
+        method,
+        desc: `Ticket #${String(s.folio || 0).padStart(4, '0')} · ${(s.items || []).map((i) => `${i.qty}× ${i.name}`).join(', ') || 'Cupón'}`,
         actor: s.client || 'Clienta',
         amount: amt,
         ts: s.timestamp,
@@ -185,37 +226,70 @@
     });
 
     apartados.forEach((a) => {
-      (a.payments || [])
-        .filter((p) => p.dateKey === dk)
-        .forEach((p) => {
-          const amt = getAptSalon(a, p);
-          const paidAmt = Number(p.amount || 0);
-          const splitNote = Math.abs(paidAmt - amt) >= 0.01 ? ` · Ingresado ${formatMoney(paidAmt)} (Salón: ${formatMoney(amt)})` : '';
-          aptTotal += amt;
-          addMethod(p.method || 'Efectivo', amt);
-          movements.push({
-            type: 'in',
-            area: 'Apartado (Salón)',
-            method: p.method || 'Efectivo',
-            desc: `Apartado APT-${String(a.folio || 0).padStart(4, '0')}${splitNote}`,
-            actor: a.client || 'Clienta',
-            amount: amt,
-            ts: p.timestamp,
-          });
-        });
+      if (!a) return;
+      const allPayments = Array.isArray(a.payments) ? a.payments : [];
+      const dayPayments = allPayments.filter((p) => p && getRecordDateKey(p.dateKey, p.timestamp) === dk);
+      if (dayPayments.length === 0) return;
+
+      let paidTodaySalon = 0;
+      const dayMethods = new Set();
+      const dayMoveLabels = new Set();
+      let latestDayTs = '';
+
+      dayPayments.forEach((p) => {
+        const amt = getAptSalon(a, p);
+        const method = normalizePaymentMethodLabel(p.method);
+        const pIdx = allPayments.indexOf(p);
+        const isCompletedLast = a.status === 'completed' && pIdx === allPayments.length - 1;
+        const moveLabel = pIdx === 0 ? 'Anticipo' : (isCompletedLast ? 'Liquidación' : 'Abono');
+
+        aptTotal += amt;
+        paidTodaySalon += amt;
+        dayMethods.add(method);
+        dayMoveLabels.add(moveLabel);
+        if (!latestDayTs || new Date(p.timestamp || 0) > new Date(latestDayTs)) {
+          latestDayTs = p.timestamp || '';
+        }
+      });
+
+      const totalSalonApt = a.totalSalon != null && Number.isFinite(Number(a.totalSalon))
+        ? Number(a.totalSalon)
+        : Number(a.totalSale || 0);
+      const totalPaidAllDaysSalon = allPayments.reduce((sum, p) => sum + getAptSalon(a, p), 0);
+      const remainingSalon = a.status === 'completed' ? 0 : Math.max(0, Math.round((totalSalonApt - totalPaidAllDaysSalon) * 100) / 100);
+
+      aptDayRows.push({
+        id: a.id,
+        folio: a.folio,
+        client: a.client || 'Clienta',
+        phone: a.phone || '',
+        status: a.status || 'scheduled',
+        saleFolio: a.saleFolio || null,
+        items: Array.isArray(a.items) ? a.items : [],
+        methods: [...dayMethods],
+        moveLabels: [...dayMoveLabels],
+        paidTodaySalon: Math.round(paidTodaySalon * 100) / 100,
+        totalSalonApt: Math.round(totalSalonApt * 100) / 100,
+        totalPaidAllDaysSalon: Math.round(totalPaidAllDaysSalon * 100) / 100,
+        remainingSalon,
+        ts: latestDayTs,
+      });
     });
+
+    aptDayRows.sort((a, b) => new Date(b.ts || 0) - new Date(a.ts || 0));
 
     students.forEach((st) => {
       (st.payments || [])
-        .filter((p) => p.dateKey === dk)
+        .filter((p) => p && getRecordDateKey(p.dateKey, p.timestamp) === dk)
         .forEach((p) => {
           const amt = Number(p.amount || 0);
+          const method = normalizePaymentMethodLabel(p.method);
           acaTotal += amt;
-          addMethod(p.method || 'Efectivo', amt);
+          addMethod(method, amt);
           movements.push({
             type: 'in',
             area: 'Academia',
-            method: p.method || 'Efectivo',
+            method,
             desc: `${st.courseName || 'Curso'} · ${p.concept || 'Pago'}`,
             actor: `${st.name || 'Alumna'} (${st.matricula || ''})`,
             amount: amt,
@@ -227,11 +301,12 @@
     let totalExpenses = 0;
     dayEgresos.forEach((e) => {
       const amt = Number(e.amount || 0);
+      const method = normalizePaymentMethodLabel(e.method || 'Efectivo');
       totalExpenses += amt;
       movements.push({
         type: 'out',
         area: 'Egreso',
-        method: 'Efectivo',
+        method,
         desc: e.reason || 'Gasto registrado',
         actor: e.registeredByName || e.registeredByUsername || 'Usuario',
         amount: amt,
@@ -241,7 +316,8 @@
 
     movements.sort((a, b) => new Date(b.ts || 0) - new Date(a.ts || 0));
 
-    const totalIncome = posTotal + aptTotal + acaTotal;
+    // CAJA VENTAS DEL DÍA: POS Directas + Apartados Completados + Academia (SIN apartados pendientes/cancelados)
+    const totalIncome = posTotal + completedAptTotal + acaTotal;
     const netRemaining = totalIncome - totalExpenses;
     const efectivoNeto = methods.Efectivo - totalExpenses;
     const lastClosed = cashHistory.find((c) => c.closedDateKey === dk) || null;
@@ -249,6 +325,7 @@
     return {
       dateKey: dk,
       posTotal,
+      completedAptTotal,
       aptTotal,
       acaTotal,
       totalIncome,
@@ -258,9 +335,79 @@
       methods,
       efectivoNeto,
       movements,
+      aptDayRows,
       lastClosed,
       dayEgresos,
     };
+  }
+
+  function renderResdiaApartados(snap) {
+    const container = document.getElementById('resdia-apartados-container');
+    const badgeEl = document.getElementById('resdia-apartados-badge');
+    const totalEl = document.getElementById('resdia-apartados-total');
+    const rows = Array.isArray(snap && snap.aptDayRows) ? snap.aptDayRows : [];
+
+    if (totalEl) totalEl.textContent = `Cobrado hoy (Salón): ${formatMoney(snap ? snap.aptTotal : 0)}`;
+    if (badgeEl) badgeEl.textContent = `${rows.length} ${rows.length === 1 ? 'apartado' : 'apartados'}`;
+    if (!container) return;
+
+    if (rows.length === 0) {
+      container.innerHTML = `
+        <div class="empty-state" style="margin: 16px;">
+          <h3>Sin cobros de apartados en esta fecha</h3>
+          <p>Los anticipos, abonos y liquidaciones de apartados cobrados el ${escapeHtml(snap.dateKey)} aparecerán aquí.</p>
+        </div>
+      `;
+      return;
+    }
+
+    container.innerHTML = `
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Folio</th>
+            <th>Clienta</th>
+            <th>Movimiento del Día</th>
+            <th>Servicios y Cita</th>
+            <th>Estado</th>
+            <th class="text-right">Recibido Hoy (Salón)</th>
+            <th class="text-right">Resta Salón</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rows
+            .map((r) => {
+              const servicesText = r.items
+                .map((i) => `${escapeHtml(i.name || '')} (${escapeHtml(i.date || '')} ${escapeHtml(i.time || '')})`)
+                .join(', ') || 'Servicio apartado';
+              let statusBadge = '<span class="badge badge-warning">Agendado</span>';
+              if (r.status === 'arrived') {
+                statusBadge = '<span class="badge badge-station">Ya vino · En salón</span>';
+              } else if (r.status === 'completed') {
+                statusBadge = `<span class="badge badge-success">Completado${r.saleFolio ? ` · #${String(r.saleFolio).padStart(4, '0')}` : ''}</span>`;
+              }
+              return `
+                <tr>
+                  <td><strong class="tabular">APT-${String(r.folio || 0).padStart(4, '0')}</strong></td>
+                  <td>
+                    <div><strong>${escapeHtml(r.client)}</strong></div>
+                    ${r.phone ? `<div class="tabular" style="font-size:11px; color:var(--text-secondary);">${escapeHtml(r.phone)}</div>` : ''}
+                  </td>
+                  <td>
+                    <span class="badge badge-neutral">${escapeHtml(r.moveLabels.join(' + '))}</span>
+                    <div style="font-size:11px; color:var(--text-secondary); margin-top:3px;">${escapeHtml(r.methods.join(', '))} · ${formatTime(r.ts)}</div>
+                  </td>
+                  <td style="font-size:12px;">${servicesText}</td>
+                  <td>${statusBadge}</td>
+                  <td class="text-right tabular" style="color:var(--success);"><strong>+${formatMoney(r.paidTodaySalon)}</strong></td>
+                  <td class="text-right tabular">${r.remainingSalon > 0 ? formatMoney(r.remainingSalon) : '<span style="color:var(--success); font-weight:700;">Liquidado</span>'}</td>
+                </tr>
+              `;
+            })
+            .join('')}
+        </tbody>
+      </table>
+    `;
   }
 
   let latestSnapshot = null;
@@ -279,8 +426,25 @@
     document.getElementById('resdia-session-user').textContent = `${activeUser.name}`;
     document.getElementById('resdia-now-stamp').textContent = `${dateFmt} · ${timeFmt}`;
 
+    const Ledger = window.TBCashLedger;
+    if (Ledger && typeof Ledger.computeThreeBoxesOverview === 'function') {
+      const boxes = Ledger.computeThreeBoxesOverview(dk);
+      const box1El = document.getElementById('resdia-box-sales-week');
+      const box1SubEl = document.getElementById('resdia-box-sales-week-sub');
+      const box2El = document.getElementById('resdia-box-apartados');
+      const box2SubEl = document.getElementById('resdia-box-apartados-sub');
+      const box3El = document.getElementById('resdia-box-productos');
+      const box3SubEl = document.getElementById('resdia-box-productos-sub');
+      if (box1El) box1El.textContent = formatMoney(boxes.weeklySalesBox.grossWeekTotal);
+      if (box1SubEl) box1SubEl.textContent = `${boxes.weeklySalesBox.label} · Directas ${formatMoney(boxes.weeklySalesBox.directSalesTotal)} + Apt. comp. ${formatMoney(boxes.weeklySalesBox.completedApartadosTotal)}`;
+      if (box2El) box2El.textContent = formatMoney(boxes.apartadosBox.totalInApartadosBox);
+      if (box2SubEl) box2SubEl.textContent = `Temporal ${formatMoney(boxes.apartadosBox.temporarilyHeld)} + Cancelados ${formatMoney(boxes.apartadosBox.cancelledRetainedTotal)}`;
+      if (box3El) box3El.textContent = formatMoney(boxes.productosBox.saldoActual);
+      if (box3SubEl) box3SubEl.textContent = `Ingresos ${formatMoney(boxes.productosBox.totalIngresos)} − Egresos ${formatMoney(boxes.productosBox.totalEgresos)}`;
+    }
+
     document.getElementById('resdia-kpi-income').textContent = formatMoney(snap.totalIncome);
-    document.getElementById('resdia-kpi-income-sub').textContent = `POS ${formatMoney(snap.posTotal)} · Apt ${formatMoney(snap.aptTotal)} · Acad ${formatMoney(snap.acaTotal)}`;
+    document.getElementById('resdia-kpi-income-sub').textContent = `POS ${formatMoney(snap.posTotal)} · Apt. Comp. ${formatMoney(snap.completedAptTotal || 0)} · Acad ${formatMoney(snap.acaTotal)}`;
     document.getElementById('resdia-kpi-expenses').textContent = formatMoney(snap.totalExpenses);
     document.getElementById('resdia-kpi-expenses-sub').textContent = `${snap.expensesCount} ${snap.expensesCount === 1 ? 'egreso registrado' : 'egresos registrados'}`;
     document.getElementById('resdia-kpi-net').textContent = formatMoney(snap.netRemaining);
@@ -303,23 +467,53 @@
     document.querySelectorAll('[data-mov-filter]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.movFilter === state.movFilter);
     });
+    document.querySelectorAll('[data-method-filter]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.methodFilter === state.methodFilter);
+    });
+    document.querySelectorAll('[data-method-filter-pill]').forEach((pill) => {
+      pill.classList.toggle('active-filter', pill.dataset.methodFilterPill === state.methodFilter);
+    });
 
-    const filteredMovs =
-      state.movFilter === 'all'
-        ? snap.movements
-        : snap.movements.filter((m) => m.type === state.movFilter);
+    const filteredMovs = snap.movements.filter((m) => {
+      if (state.movFilter !== 'all' && m.type !== state.movFilter) return false;
+      if (state.methodFilter !== 'all' && m.method !== state.methodFilter) return false;
+      return true;
+    });
+
+    const filteredIncome = filteredMovs.filter((m) => m.type === 'in').reduce((sum, m) => sum + Number(m.amount || 0), 0);
+    const filteredExpenses = filteredMovs.filter((m) => m.type === 'out').reduce((sum, m) => sum + Number(m.amount || 0), 0);
+    const filteredNet = filteredIncome - filteredExpenses;
+    const isFiltered = state.movFilter !== 'all' || state.methodFilter !== 'all';
 
     document.getElementById('resdia-movements-badge').textContent = `${filteredMovs.length} ${filteredMovs.length === 1 ? 'movimiento' : 'movimientos'}`;
-    document.getElementById('resdia-foot-income').textContent = formatMoney(snap.totalIncome);
-    document.getElementById('resdia-foot-expenses').textContent = formatMoney(snap.totalExpenses);
-    document.getElementById('resdia-foot-net').textContent = formatMoney(snap.netRemaining);
+    document.getElementById('resdia-foot-income').textContent = formatMoney(isFiltered ? filteredIncome : snap.totalIncome);
+    document.getElementById('resdia-foot-expenses').textContent = formatMoney(isFiltered ? filteredExpenses : snap.totalExpenses);
+    document.getElementById('resdia-foot-net').textContent = formatMoney(isFiltered ? filteredNet : snap.netRemaining);
+
+    const filterSummaryEl = document.getElementById('resdia-filtered-summary');
+    if (filterSummaryEl) {
+      if (isFiltered) {
+        const typeLabel = state.movFilter === 'in' ? 'Solo ingresos' : (state.movFilter === 'out' ? 'Solo egresos' : 'Ingresos y egresos');
+        const methodLabel = state.methodFilter === 'all' ? 'Todos los tipos de pago' : state.methodFilter;
+        filterSummaryEl.style.display = 'flex';
+        filterSummaryEl.innerHTML = `
+          <span>Filtro activo: <strong>${escapeHtml(methodLabel)}</strong> · ${escapeHtml(typeLabel)} (${escapeHtml(dk)})</span>
+          <strong class="tabular">Recibido en el día (filtro): +${formatMoney(filteredIncome)}${filteredExpenses > 0 ? ` · Egresos: -${formatMoney(filteredExpenses)} · Neto: ${formatMoney(filteredNet)}` : ''}</strong>
+        `;
+      } else {
+        filterSummaryEl.style.display = 'none';
+        filterSummaryEl.innerHTML = '';
+      }
+    }
+
+    renderResdiaApartados(snap);
 
     const container = document.getElementById('resdia-movements-container');
     if (filteredMovs.length === 0) {
       container.innerHTML = `
         <div class="empty-state" style="margin: 18px;">
-          <h3>Sin movimientos en esta fecha</h3>
-          <p>Los ingresos de POS, Apartados y Academia, junto con los Egresos del día ${escapeHtml(dk)}, aparecerán aquí.</p>
+          <h3>Sin movimientos para este filtro en ${escapeHtml(dk)}</h3>
+          <p>No hay movimientos recibidos el ${escapeHtml(dk)}${state.methodFilter !== 'all' ? ` con tipo de pago <strong>${escapeHtml(state.methodFilter)}</strong>` : ''}.</p>
         </div>
       `;
       return;
@@ -601,6 +795,16 @@
     document.getElementById('resdia-cierre-modal').classList.remove('open');
   }
 
+  function logoutAfterCierre() {
+    closeCierreModal();
+    if (window.TBSessionManager && typeof window.TBSessionManager.manualLogout === 'function') {
+      window.TBSessionManager.manualLogout('index.html');
+    } else {
+      sessionStorage.removeItem('tb_active_user');
+      window.location.replace('index.html');
+    }
+  }
+
   async function handleCaptureAndCopyManual() {
     const snap = latestSnapshot || computeDaySnapshot(state.dateKey);
     const blob = await buildResdiaCaptureBlob(snap);
@@ -654,11 +858,21 @@
       }
     });
 
+    const saveResdiaDraft = () => {
+      if (window.TBPageState) {
+        window.TBPageState.saveDraft('resdia_ui', {
+          dateKey: state.dateKey,
+          movFilter: state.movFilter,
+          methodFilter: state.methodFilter,
+        });
+      }
+    };
+
     document.getElementById('resdia-date-input').addEventListener('change', (e) => {
       if (e.target.value) {
         state.dateKey = e.target.value;
         state.captureBlob = null;
-        if (window.TBPageState) window.TBPageState.saveDraft('resdia_ui', { dateKey: state.dateKey, movFilter: state.movFilter });
+        saveResdiaDraft();
         renderResumenDia();
       }
     });
@@ -666,14 +880,31 @@
     document.getElementById('btn-resdia-today').addEventListener('click', () => {
       state.dateKey = getLocalDateKey(new Date());
       state.captureBlob = null;
-      if (window.TBPageState) window.TBPageState.saveDraft('resdia_ui', { dateKey: state.dateKey, movFilter: state.movFilter });
+      saveResdiaDraft();
       renderResumenDia();
     });
 
     document.querySelectorAll('[data-mov-filter]').forEach((btn) => {
       btn.addEventListener('click', () => {
         state.movFilter = btn.dataset.movFilter || 'all';
-        if (window.TBPageState) window.TBPageState.saveDraft('resdia_ui', { dateKey: state.dateKey, movFilter: state.movFilter });
+        saveResdiaDraft();
+        renderResumenDia();
+      });
+    });
+
+    document.querySelectorAll('[data-method-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.methodFilter = btn.dataset.methodFilter || 'all';
+        saveResdiaDraft();
+        renderResumenDia();
+      });
+    });
+
+    document.querySelectorAll('[data-method-filter-pill]').forEach((pill) => {
+      pill.addEventListener('click', () => {
+        const targetMethod = pill.dataset.methodFilterPill || 'all';
+        state.methodFilter = state.methodFilter === targetMethod ? 'all' : targetMethod;
+        saveResdiaDraft();
         renderResumenDia();
       });
     });
@@ -681,21 +912,25 @@
     document.getElementById('btn-resdia-capture').addEventListener('click', handleCaptureAndCopyManual);
     document.getElementById('btn-resdia-download').addEventListener('click', handleDownloadPng);
 
-    // Cuadro de diálogo tras cierre de caja
-    document.getElementById('btn-resdia-modal-close').addEventListener('click', closeCierreModal);
+    // Cuadro de diálogo tras cierre de caja: al tocar Cerrar o Listo · Ir al Grupo WhatsApp se cierra la sesión
+    document.getElementById('btn-resdia-modal-close').addEventListener('click', logoutAfterCierre);
     document.getElementById('btn-resdia-modal-download').addEventListener('click', handleDownloadPng);
 
     document.getElementById('btn-resdia-listo').addEventListener('click', async () => {
-      const snap = latestSnapshot || computeDaySnapshot(state.dateKey);
-      const blob = state.captureBlob || (await buildResdiaCaptureBlob(snap));
-      if (blob) {
-        const res = await copyBlobToClipboard(blob);
-        if (res.ok) {
-          showToast('Captura copiada. Solo presiona Ctrl + V en el grupo de WhatsApp.', 'success', 4500);
+      try {
+        const snap = latestSnapshot || computeDaySnapshot(state.dateKey);
+        const blob = state.captureBlob || (await buildResdiaCaptureBlob(snap));
+        if (blob) {
+          const res = await copyBlobToClipboard(blob);
+          if (res.ok) {
+            showToast('Captura copiada. Solo presiona Ctrl + V en el grupo de WhatsApp.', 'success', 4500);
+          }
         }
+      } catch {
+        // Procede a abrir WhatsApp y cerrar sesión aunque falle la copia al portapapeles
       }
-      closeCierreModal();
       window.open(WHATSAPP_GROUP_URL, '_blank', 'noopener,noreferrer');
+      logoutAfterCierre();
     });
 
     window.addEventListener('storage', (ev) => {
@@ -743,6 +978,7 @@
       if (draft) {
         if (draft.dateKey) state.dateKey = draft.dateKey;
         if (draft.movFilter) state.movFilter = draft.movFilter;
+        if (draft.methodFilter) state.methodFilter = draft.methodFilter;
       }
     }
 

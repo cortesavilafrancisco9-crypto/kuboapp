@@ -106,10 +106,35 @@
     return { start, end, startKey: getLocalDateKey(start), endKey: getLocalDateKey(end) };
   }
 
+  function getLocalMonthKey(date = new Date()) {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    return `${y}-${m}`;
+  }
+
+  function formatShortDate(date) {
+    return date.toLocaleDateString('es-MX', { day: '2-digit', month: 'short' });
+  }
+
+  function getPeriodSaleSalonAmount(sale) {
+    if (window.TBCashLedger && typeof window.TBCashLedger.getSaleSalonAmount === 'function') {
+      return window.TBCashLedger.getSaleSalonAmount(sale);
+    }
+    if (!sale) return 0;
+    const saleVal = Number(sale.totalSale || 0);
+    const hasSalon = sale.totalSalon !== undefined && sale.totalSalon !== null && Number.isFinite(Number(sale.totalSalon));
+    if (!hasSalon) return Math.round(Math.max(0, saleVal) * 100) / 100;
+    return Math.round(Math.max(0, Math.min(Number(sale.totalSalon), saleVal)) * 100) / 100;
+  }
+
   const state = {
     activeTab: 'resumen',
     rangeMode: 'today',
     dateRef: getLocalDateKey(),
+    periodMode: 'week',
+    periodWeekRef: getLocalDateKey(),
+    periodMonthRef: getLocalMonthKey(),
+    periodYearRef: new Date().getFullYear(),
     sidebarCollapsed: localStorage.getItem(STORAGE_KEYS.sidebarCollapsed) !== 'false',
     data: {},
   };
@@ -884,17 +909,219 @@
     }
   }
 
+  function renderPeriodosTab() {
+    const weekInput = document.getElementById('period-week-input');
+    const monthInput = document.getElementById('period-month-input');
+    const yearInput = document.getElementById('period-year-input');
+    const rangeLabelEl = document.getElementById('period-range-label');
+    if (!weekInput || !monthInput || !yearInput || !rangeLabelEl) return;
+
+    document.querySelectorAll('[data-period]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.period === state.periodMode);
+    });
+
+    weekInput.style.display = state.periodMode === 'week' ? 'block' : 'none';
+    monthInput.style.display = state.periodMode === 'month' ? 'block' : 'none';
+    yearInput.style.display = state.periodMode === 'year' ? 'block' : 'none';
+
+    weekInput.value = state.periodWeekRef;
+    monthInput.value = state.periodMonthRef;
+    yearInput.value = String(state.periodYearRef);
+
+    const sales = Array.isArray(state.data.sales) ? state.data.sales : [];
+    let filteredSales = [];
+    let rangeLabel = '';
+    let buckets = [];
+    const chartTitleEl = document.getElementById('period-chart-title');
+
+    if (state.periodMode === 'week') {
+      const { start, end, startKey, endKey } = getWeekBounds(state.periodWeekRef);
+      rangeLabel = `${formatShortDate(start)} — ${formatShortDate(end)}`;
+      filteredSales = sales.filter((s) => s && s.dateKey >= startKey && s.dateKey <= endKey);
+
+      const dayLabels = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+      buckets = dayLabels.map((label, idx) => {
+        const d = new Date(start);
+        d.setDate(start.getDate() + idx);
+        const key = getLocalDateKey(d);
+        const total = filteredSales
+          .filter((s) => s.dateKey === key)
+          .reduce((sum, s) => sum + getPeriodSaleSalonAmount(s), 0);
+        return { label: `${label} ${d.getDate()}`, value: total };
+      });
+      if (chartTitleEl) chartTitleEl.textContent = 'Ingresos del Salón por Día (Precio Salón)';
+    } else if (state.periodMode === 'month') {
+      const [yearStr, monthStr] = String(state.periodMonthRef || getLocalMonthKey()).split('-');
+      const year = Number(yearStr);
+      const month = Number(monthStr);
+      const daysInMonth = new Date(year, month, 0).getDate();
+      const monthDate = new Date(year, month - 1, 1);
+      rangeLabel = monthDate.toLocaleDateString('es-MX', { month: 'long', year: 'numeric' });
+      rangeLabel = rangeLabel.charAt(0).toUpperCase() + rangeLabel.slice(1);
+
+      const prefix = `${yearStr}-${monthStr}-`;
+      filteredSales = sales.filter((s) => s && String(s.dateKey || '').startsWith(prefix));
+
+      buckets = Array.from({ length: daysInMonth }, (_, idx) => {
+        const dayNum = idx + 1;
+        const key = `${prefix}${String(dayNum).padStart(2, '0')}`;
+        const total = filteredSales
+          .filter((s) => s.dateKey === key)
+          .reduce((sum, s) => sum + getPeriodSaleSalonAmount(s), 0);
+        return { label: String(dayNum), value: total };
+      });
+      if (chartTitleEl) chartTitleEl.textContent = 'Ingresos Diarios del Mes (Precio Salón)';
+    } else {
+      const yearStr = String(state.periodYearRef);
+      rangeLabel = `Año ${yearStr}`;
+      filteredSales = sales.filter((s) => s && String(s.dateKey || '').startsWith(`${yearStr}-`));
+
+      const monthNames = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+      buckets = monthNames.map((label, idx) => {
+        const prefix = `${yearStr}-${String(idx + 1).padStart(2, '0')}-`;
+        const total = filteredSales
+          .filter((s) => String(s.dateKey || '').startsWith(prefix))
+          .reduce((sum, s) => sum + getPeriodSaleSalonAmount(s), 0);
+        return { label, value: total };
+      });
+      if (chartTitleEl) chartTitleEl.textContent = 'Ingresos Mensuales del Año (Precio Salón)';
+    }
+
+    filteredSales.sort((a, b) => new Date(b.timestamp || 0) - new Date(a.timestamp || 0));
+
+    const totalSale = filteredSales.reduce((sum, s) => sum + Number(s.totalSale || 0), 0);
+    const totalSalon = filteredSales.reduce((sum, s) => sum + getPeriodSaleSalonAmount(s), 0);
+    const avgTicket = filteredSales.length > 0 ? totalSalon / filteredSales.length : 0;
+
+    rangeLabelEl.textContent = rangeLabel;
+    document.getElementById('period-kpi-count').textContent = String(filteredSales.length);
+    document.getElementById('period-kpi-sale').textContent = formatMoney(totalSale);
+    document.getElementById('period-kpi-salon').textContent = formatMoney(totalSalon);
+    document.getElementById('period-kpi-avg').textContent = formatMoney(avgTicket);
+    document.getElementById('period-table-badge').textContent = `${filteredSales.length} ${filteredSales.length === 1 ? 'registro' : 'registros'}`;
+
+    const chartEl = document.getElementById('period-bar-chart');
+    if (chartEl) {
+      const maxVal = Math.max(...buckets.map((b) => b.value), 0);
+      const showTopValues = buckets.length <= 12;
+      chartEl.innerHTML = buckets
+        .map((bucket) => {
+          const pct = maxVal > 0 ? Math.max((bucket.value / maxVal) * 100, bucket.value > 0 ? 6 : 2) : 2;
+          const isEmpty = bucket.value <= 0;
+          const labelAmt = showTopValues && !isEmpty ? formatMoney(bucket.value) : '';
+          return `
+            <div class="bar-col" title="${escapeHtml(bucket.label)}: ${formatMoney(bucket.value)}">
+              ${showTopValues ? `<span class="bar-amount tabular">${labelAmt}</span>` : ''}
+              <div class="bar-fill ${isEmpty ? 'empty' : ''}" style="height: ${pct}%;"></div>
+              <span class="bar-label">${escapeHtml(bucket.label)}</span>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    const stContainer = document.getElementById('period-station-breakdown');
+    const stBadge = document.getElementById('period-stations-badge');
+    if (stContainer && stBadge) {
+      const stMap = new Map();
+      filteredSales.forEach((sale) => {
+        (sale.items || []).forEach((item) => {
+          const key = item.stationName || 'Sin estación';
+          const current = stMap.get(key) || { name: key, qty: 0, sale: 0, salon: 0 };
+          const qty = Number(item.qty || 1);
+          current.qty += qty;
+          current.sale += Number(item.salePrice || 0) * qty;
+          current.salon += Number(item.salonPrice != null ? item.salonPrice : item.salePrice || 0) * qty;
+          stMap.set(key, current);
+        });
+      });
+      const stRows = Array.from(stMap.values()).sort((a, b) => b.salon - a.salon);
+      stBadge.textContent = `${stRows.length} ${stRows.length === 1 ? 'estación' : 'estaciones'}`;
+      stContainer.innerHTML = stRows.length === 0
+        ? '<div class="empty-state" style="padding: 28px 18px;"><p>Aquí verás el acumulado por estación cuando haya ventas en el periodo.</p></div>'
+        : stRows
+            .map(
+              (row) => `
+                <div class="breakdown-row">
+                  <div>
+                    <strong>${escapeHtml(row.name)}</strong>
+                    <div style="font-size:12px; color:var(--text-secondary);">${row.qty} ${row.qty === 1 ? 'servicio' : 'servicios'} · Venta: ${formatMoney(row.sale)}</div>
+                  </div>
+                  <strong class="tabular" style="font-size:15px; color:var(--accent-primary-hover);">${formatMoney(row.salon)}</strong>
+                </div>
+              `
+            )
+            .join('');
+    }
+
+    const tableContainer = document.getElementById('period-table-container');
+    if (tableContainer) {
+      if (filteredSales.length === 0) {
+        tableContainer.innerHTML = `
+          <div class="empty-state" style="margin: 20px;">
+            <h3>Sin ventas en este periodo</h3>
+            <p>No hay tickets registrados para el rango seleccionado (${escapeHtml(rangeLabel)}).</p>
+          </div>
+        `;
+      } else {
+        tableContainer.innerHTML = `
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Folio</th>
+                <th>Fecha / Hora</th>
+                <th>Cliente</th>
+                <th>Servicios</th>
+                <th>Método</th>
+                <th class="text-right">Total Salón</th>
+                <th class="text-right">Total Venta</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${filteredSales
+                .map((sale) => {
+                  const servicesSummary = (sale.items || [])
+                    .map((i) => `${i.qty || 1}× ${escapeHtml(i.name)} (${escapeHtml(i.stationName || '—')})`)
+                    .join(', ');
+                  return `
+                    <tr>
+                      <td><strong class="tabular">#${String(sale.folio || 0).padStart(4, '0')}</strong></td>
+                      <td class="tabular">${escapeHtml(sale.dateKey || '')} · ${formatTime(sale.timestamp)}</td>
+                      <td>
+                        <div>${sale.client ? escapeHtml(sale.client) : '<span style="color: var(--text-muted);">Público general</span>'}</div>
+                        ${sale.whatsapp ? `<div class="tabular" style="font-size:11.5px; color:var(--text-secondary);">WA: ${escapeHtml(sale.whatsapp)}</div>` : ''}
+                      </td>
+                      <td>${servicesSummary}</td>
+                      <td><span class="badge badge-neutral">${escapeHtml(sale.paymentMethod || 'Efectivo')}</span></td>
+                      <td class="text-right tabular"><strong>${formatMoney(getPeriodSaleSalonAmount(sale))}</strong></td>
+                      <td class="text-right tabular">${formatMoney(sale.totalSale || 0)}</td>
+                    </tr>
+                  `;
+                })
+                .join('')}
+            </tbody>
+          </table>
+        `;
+      }
+    }
+  }
+
   function renderAll() {
     reloadData();
     renderSidebarStats();
     renderResumenTab();
     renderFinanzasTab();
     renderEquipoTab();
+    renderPeriodosTab();
     if (window.TBPageState) {
       window.TBPageState.saveDraft('dash_ui', {
         activeTab: state.activeTab,
         rangeMode: state.rangeMode,
         dateRef: state.dateRef,
+        periodMode: state.periodMode,
+        periodWeekRef: state.periodWeekRef,
+        periodMonthRef: state.periodMonthRef,
+        periodYearRef: state.periodYearRef,
       });
     }
   }
@@ -951,6 +1178,44 @@
       }
     });
 
+    document.querySelectorAll('[data-period]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.periodMode = btn.dataset.period || 'week';
+        renderPeriodosTab();
+      });
+    });
+
+    const pWeekEl = document.getElementById('period-week-input');
+    if (pWeekEl) {
+      pWeekEl.addEventListener('change', (e) => {
+        if (e.target.value) {
+          state.periodWeekRef = e.target.value;
+          renderPeriodosTab();
+        }
+      });
+    }
+
+    const pMonthEl = document.getElementById('period-month-input');
+    if (pMonthEl) {
+      pMonthEl.addEventListener('change', (e) => {
+        if (e.target.value) {
+          state.periodMonthRef = e.target.value;
+          renderPeriodosTab();
+        }
+      });
+    }
+
+    const pYearEl = document.getElementById('period-year-input');
+    if (pYearEl) {
+      pYearEl.addEventListener('change', (e) => {
+        const y = Number(e.target.value);
+        if (Number.isFinite(y) && y >= 2020 && y <= 2100) {
+          state.periodYearRef = Math.floor(y);
+          renderPeriodosTab();
+        }
+      });
+    }
+
     window.addEventListener('storage', (ev) => {
       if (Object.values(STORAGE_KEYS).includes(ev.key)) {
         renderAll();
@@ -988,8 +1253,18 @@
         if (draft.activeTab) state.activeTab = draft.activeTab;
         if (draft.rangeMode) state.rangeMode = draft.rangeMode;
         if (draft.dateRef) state.dateRef = draft.dateRef;
+        if (draft.periodMode) state.periodMode = draft.periodMode;
+        if (draft.periodWeekRef) state.periodWeekRef = draft.periodWeekRef;
+        if (draft.periodMonthRef) state.periodMonthRef = draft.periodMonthRef;
+        if (Number.isFinite(Number(draft.periodYearRef))) state.periodYearRef = Number(draft.periodYearRef);
       }
     }
+    try {
+      const urlTab = new URLSearchParams(window.location.search).get('tab');
+      if (urlTab === 'resumen' || urlTab === 'finanzas' || urlTab === 'equipo' || urlTab === 'periodos') {
+        state.activeTab = urlTab;
+      }
+    } catch (_) {}
     document.getElementById('dash-user-pill').textContent = `${activeUser.name || activeUser.username} · ${activeUser.role || 'Usuario'}`;
     applySidebarState();
     updateClock();

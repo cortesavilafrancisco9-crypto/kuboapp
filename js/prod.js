@@ -228,6 +228,39 @@
     return state.cashMoves.filter((m) => m && !m.closedInCutId);
   }
 
+  function computeProductCurrentBalance() {
+    const totalSalesIngresos = roundMoney(
+      state.sales.reduce((sum, s) => sum + (Number((s && s.totalSale) || 0)), 0)
+    );
+    const totalManualIngresos = roundMoney(
+      state.cashMoves
+        .filter((m) => m && m.type === 'ingreso')
+        .reduce((sum, m) => sum + (Number(m.amount) || 0), 0)
+    );
+    const totalIngresos = roundMoney(totalSalesIngresos + totalManualIngresos);
+
+    const totalExpenses = roundMoney(
+      state.expenses.reduce((sum, e) => sum + (Number((e && e.amount) || 0)), 0)
+    );
+    const totalManualSalidas = roundMoney(
+      state.cashMoves
+        .filter((m) => m && m.type === 'salida')
+        .reduce((sum, m) => sum + (Number(m.amount) || 0), 0)
+    );
+    const totalEgresos = roundMoney(totalExpenses + totalManualSalidas);
+    const saldoActual = roundMoney(totalIngresos - totalEgresos);
+
+    return {
+      totalSalesIngresos,
+      totalManualIngresos,
+      totalIngresos,
+      totalExpenses,
+      totalManualSalidas,
+      totalEgresos,
+      saldoActual,
+    };
+  }
+
   function computeProductCutSummary() {
     const unclosedSales = getUnclosedSales();
     const unclosedExpenses = getUnclosedExpenses();
@@ -324,10 +357,21 @@
     const lowCount = activeProds.filter((p) => Number(p.stock) > 0 && Number(p.stock) <= Number(p.minStock || 0)).length;
     const outCount = activeProds.filter((p) => Number(p.stock) <= 0).length;
     const cutSum = computeProductCutSummary();
+    const bal = computeProductCurrentBalance();
 
     document.getElementById('prod-side-count').textContent = String(activeProds.length);
     document.getElementById('prod-side-low').textContent = String(lowCount + outCount);
     document.getElementById('prod-side-unclosed').textContent = formatMoney(cutSum.totalVendido);
+    const sideSaldoEl = document.getElementById('prod-side-saldo');
+    if (sideSaldoEl) {
+      sideSaldoEl.textContent = formatMoney(bal.saldoActual);
+      sideSaldoEl.style.color = bal.saldoActual < 0 ? 'var(--danger, #b91c1c)' : '#15803d';
+    }
+    const stripSaldoEl = document.getElementById('prod-saldo-actual-badge');
+    if (stripSaldoEl) {
+      stripSaldoEl.textContent = formatMoney(bal.saldoActual);
+      stripSaldoEl.style.color = bal.saldoActual < 0 ? 'var(--danger, #b91c1c)' : '#15803d';
+    }
 
     const open = isProductRegisterOpen();
     const pill = document.getElementById('prod-cash-status-pill');
@@ -340,7 +384,7 @@
         : 'Caja Productos Cerrada';
     }
     if (dot) dot.classList.toggle('closed', !open);
-    if (openBtn) openBtn.style.display = open ? 'none' : '';
+    if (openBtn) openBtn.style.display = open ? 'none' : 'none';
     if (gate) gate.style.display = open ? 'none' : 'flex';
 
     const reminder = document.getElementById('prod-cut-reminder');
@@ -388,19 +432,27 @@
       const isOut = stk <= 0;
       const isLow = !isOut && stk <= minStk;
       const badgeCls = isOut ? 'out' : (isLow ? 'low' : 'ok');
-      const badgeTxt = isOut ? 'Agotado' : (isLow ? `Bajo: ${stk}` : `Stock: ${stk}`);
+      const badgeTxt = isOut ? 'Agotado' : (isLow ? `Stock bajo: ${stk}` : `Stock: ${stk}`);
+      const inCartItem = state.cart.find((c) => c.productId === p.id);
+      const inCartQty = inCartItem ? Number(inCartItem.qty || 0) : 0;
+      const initials = String(p.name || 'TB').trim().slice(0, 2).toUpperCase();
 
       return `
-        <button type="button" class="prod-item-card ${isOut ? 'out-of-stock' : ''}" data-add-prod="${escapeHtml(p.id)}" ${isOut ? 'disabled' : ''}>
+        <button type="button" class="prod-item-card ${isOut ? 'out-of-stock' : ''} ${inCartQty > 0 ? 'in-cart' : ''}" data-add-prod="${escapeHtml(p.id)}" ${isOut ? 'disabled' : ''}>
           <div class="prod-item-card-top">
             <span class="prod-item-cat">${escapeHtml(p.category || 'General')}</span>
             <span class="prod-stock-badge ${badgeCls} tabular">${badgeTxt}</span>
           </div>
-          <span class="prod-item-name">${escapeHtml(p.name)}</span>
-          ${p.brand || p.sku ? `<span class="prod-item-brand">${escapeHtml([p.brand, p.sku].filter(Boolean).join(' · '))}</span>` : ''}
+          <div class="prod-item-mid">
+            <span class="prod-item-monogram" aria-hidden="true">${escapeHtml(initials)}</span>
+            <div class="prod-item-titles">
+              <span class="prod-item-name">${escapeHtml(p.name)}</span>
+              ${p.brand || p.sku ? `<span class="prod-item-brand">${escapeHtml([p.brand, p.sku].filter(Boolean).join(' · '))}</span>` : ''}
+            </div>
+          </div>
           <div class="prod-item-bottom">
             <span class="prod-item-price tabular">${formatMoney(p.price)}</span>
-            <span class="prod-item-add-chip">${isOut ? 'Agotado' : '+ Agregar'}</span>
+            <span class="prod-item-add-chip">${isOut ? 'Agotado' : (inCartQty > 0 ? `✓ ${inCartQty} en ticket` : '+ Agregar')}</span>
           </div>
         </button>
       `;
@@ -455,6 +507,9 @@
     discRow.style.display = discount > 0 ? 'flex' : 'none';
     document.getElementById('pos-discount-display').textContent = `-${formatMoney(discount)}`;
     document.getElementById('pos-grand-total').textContent = formatMoney(total);
+    if (document.getElementById('pos-prod-catalog-list')) {
+      renderPosCatalog();
+    }
   }
 
   function renderInventoryTab() {
@@ -539,6 +594,7 @@
 
   function renderExpectedCashBanner(cashElId, breakdownElId, badgeElId) {
     const cutSum = computeProductCutSummary();
+    const bal = computeProductCurrentBalance();
     const open = isProductRegisterOpen();
     const cashEl = document.getElementById(cashElId);
     const breakdownEl = document.getElementById(breakdownElId);
@@ -557,6 +613,22 @@
     if (breakdownEl) {
       breakdownEl.textContent = `Apertura ${formatMoney(cutSum.opening)} + Ventas efec. ${formatMoney(cutSum.efectivo)} + Ingresos manuales ${formatMoney(cutSum.manualIngresos)} − Salidas ${formatMoney(cutSum.gastosProductos)}`;
     }
+
+    const saldoMappings = [
+      { valId: 'prod-saldo-actual-exp', subId: 'prod-saldo-actual-exp-breakdown' },
+      { valId: 'prod-saldo-actual-cfg', subId: 'prod-saldo-actual-cfg-breakdown' },
+    ];
+    saldoMappings.forEach(({ valId, subId }) => {
+      const valEl = document.getElementById(valId);
+      const subEl = document.getElementById(subId);
+      if (valEl) {
+        valEl.textContent = formatMoney(bal.saldoActual);
+        valEl.style.color = bal.saldoActual < 0 ? 'var(--danger, #b91c1c)' : '#15803d';
+      }
+      if (subEl) {
+        subEl.textContent = `+ Ingresos totales ${formatMoney(bal.totalIngresos)} (Ventas ${formatMoney(bal.totalSalesIngresos)} + Manuales ${formatMoney(bal.totalManualIngresos)}) − Egresos totales ${formatMoney(bal.totalEgresos)}`;
+      }
+    });
   }
 
   function renderExpensesTab() {
@@ -939,7 +1011,7 @@
         ${sale.discount > 0 ? `<div style="display:flex;justify-content:space-between;color:var(--danger);"><span>Descuento</span><strong>-${formatMoney(sale.discount)}</strong></div>` : ''}
         <div style="height:1px;background:var(--border);margin:4px 0;"></div>
         <div style="display:flex;justify-content:space-between;font-size:1.05rem;font-weight:800;">
-          <span>Total Cobrado (Productos)</span>
+          <span>Total Pagado</span>
           <strong class="tabular">${formatMoney(sale.totalSale)}</strong>
         </div>
       </div>

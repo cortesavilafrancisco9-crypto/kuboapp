@@ -30,132 +30,23 @@
     </div>
   </div>
 
-  <div class="app-shell sidebar-collapsed" id="app-shell">
-    <!-- Sidebar Navigation (Hamburger Drawer) -->
-    <aside class="sidebar" id="sidebar">
-      <div class="brand-block">
-        <img src="imagenes/logoh.png" alt="Total Beauty" class="sidebar-brand-logo" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
-      </div>
-
-        <a class="nav-btn" href="menu.html" style="text-decoration: none;">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-            <polyline points="9 22 9 12 15 12 15 22" />
-          </svg>
-          <span>Menú Principal</span>
-        </a>
-        <div style="margin: 8px 8px 6px; border-top: 1px solid rgba(255, 255, 255, 0.08);"></div>
-
-      <div class="nav-section-label">Operación</div>
-      <nav class="nav-list" aria-label="Navegación principal">
-        <button class="nav-btn active" data-tab="vender" type="button">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
-            <path d="M3 6h18" />
-            <path d="M16 10a4 4 0 0 1-8 0" />
-          </svg>
-          <span>Vender</span>
-        </button>
-
-        <button class="nav-btn" data-tab="apartados" type="button">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <rect width="18" height="18" x="3" y="4" rx="2" />
-            <path d="M16 2v4" />
-            <path d="M8 2v4" />
-            <path d="M3 10h18" />
-            <path d="m9 16 2 2 4-4" />
-          </svg>
-          <span>Apartados</span>
-        </button>
-
-        <button class="nav-btn" data-tab="dia" type="button">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <rect width="18" height="18" x="3" y="4" rx="2" />
-            <path d="M16 2v4" />
-            <path d="M8 2v4" />
-            <path d="M3 10h18" />
-            <path d="M8 14h.01" />
-            <path d="M12 14h.01" />
-            <path d="M16 14h.01" />
-          </svg>
-          <span>Ventas del Día</span>
-        </button>
-        <br>
-   <div class="nav-section-label">Historico</div>
-        <button class="nav-btn" data-tab="periodos" type="button">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M3 3v18h18" />
-            <path d="M18 17V9" />
-            <path d="M13 17V5" />
-            <path d="M8 17v-3" />
-          </svg>
-          <span>Semana, Mes y Año</span>
-        </button>
-        <br>
-   <div class="nav-section-label">Configuración</div>
-        <button class="nav-btn" data-tab="config" type="button">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
-            <circle cx="12" cy="12" r="3" />
-          </svg>
-          <span>Configuración</span>
-        </button>
-
-
-
-      </nav>
-        <button class="nav-btn" id="btn-pv-logout" type="button">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-            <polyline points="16 17 21 12 16 7" />
-            <line x1="21" y1="12" x2="9" y2="12" />
-          </svg>
-          <span>Cerrar Sesión</span>
-        </button>
-      <div class="sidebar-footer">
-        <div class="sidebar-stat" style="display: none;">
-          <span>Estaciones</span>
-          <strong class="tabular" id="sidebar-stations-count">0</strong>
-        </div>
-        <div class="sidebar-stat"  style="display: none;">
-          <span>Servicios</span>
-          <strong class="tabular" id="sidebar-services-count">0</strong>
-        </div>
-        <div class="sidebar-stat">
-          <span>Apartados activos</span>
-          <strong class="tabular" id="sidebar-apartados-count">0</strong>
-        </div>
-        <div class="sidebar-stat">
-          <span>Ventas hoy</span>
-          <strong class="tabular" id="sidebar-today-count">0</strong>
-        </div>
-      </div>
-    </aside>
-    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
-
+  <div class="app-shell sidebar-collapsed no-sidebar" id="app-shell">
     <!-- Main Workspace -->
     <div class="main-area">
       <header class="topbar">
         <div class="topbar-left">
-          <button type="button" class="hamburger-btn" id="btn-toggle-sidebar" aria-label="Mostrar u ocultar menú" title="Minimizar / expandir menú">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <line x1="3" y1="6" x2="21" y2="6" />
-              <line x1="3" y1="12" x2="21" y2="12" />
-              <line x1="3" y1="18" x2="21" y2="18" />
-            </svg>
-          </button>
           <div class="topbar-title-group">
             <h1 id="topbar-title">Punto de Venta</h1>
             <p id="topbar-subtitle">Selecciona servicios y registra la venta.</p>
           </div>
         </div>
         <div class="topbar-meta">
-          <a href="menu.html" class="btn btn-secondary btn-sm btn-topbar-menu" style="text-decoration: none;">← Menú</a>
+          
           <button type="button" class="btn-cash-status" id="btn-cash-close" title="Ver corte / Cerrar Caja">
             <span class="cash-status-dot"></span>
             <strong>Cerrar Caja</strong>
           </button>
-          <button type="button" class="btn-aplazo-pos" id="btn-open-aplazo-pos" title="Abrir terminal Aplazo para vender con Aplazo">
+          <button style="display: none;" type="button" class="btn-aplazo-pos" id="btn-open-aplazo-pos" title="Abrir terminal Aplazo para vender con Aplazo">
             <img src="https://cdn.aplazo.mx/logos/new-aplazo-logo-colores.svg" alt="Aplazo" onerror="this.onerror=null; this.src='imagenes/aplazo.png';" />
             <span>Vender con Aplazo</span>
           </button>
@@ -164,6 +55,12 @@
             <span>·</span>
             <strong class="tabular" id="clock-time">00:00:00</strong>
           </div>
+          <button type="button" class="btn-config-gear" id="btn-pv-config-gear" title="Configuración" aria-label="Configuración">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
+              <circle cx="12" cy="12" r="3" />
+            </svg>
+          </button>
         </div>
       </header>
 
@@ -239,7 +136,7 @@
                 <div class="ticket-footer">
                   <div class="ticket-summary">
                     <div class="summary-row total" style="border-top: none; padding-top: 0;">
-                      <span>Total Venta</span>
+                      <span>Total Pagado</span>
                       <strong class="tabular" id="ticket-sale-total">$0.00</strong>
                     </div>
                   </div>
@@ -372,6 +269,21 @@
              TAB 2: APARTADOS Y CITAS (Agenda Total Beauty + Abonos + Venta del Día)
              ================================================================ -->
         <section class="tab-panel" id="tab-apartados">
+          <div id="apt-no-cash-banner" style="display:none; align-items:center; justify-content:space-between; gap:12px; padding:12px 16px; margin-bottom:16px; border-radius:12px; background:rgba(212,166,74,0.14); border:1px solid rgba(212,166,74,0.45); flex-wrap:wrap;">
+            <span style="font-size:13px; font-weight:600; color:#5a3e10;">Modo consulta (Caja cerrada): puedes ver apartados y citas registradas. Para agendar o cobrar un apartado, apertura la caja.</span>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-apt-open-cash-modal">Aperturar Caja</button>
+          </div>
+          <div class="card" id="apt-cash-box-banner" style="padding:14px 18px; margin-bottom:14px; display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap;">
+            <div>
+              <strong style="display:block; font-size:14px;">📦 Caja de Apartados (Aislada)</strong>
+              <span style="font-size:12px; color:var(--text-secondary);">Guarda temporalmente el dinero de citas pendientes hasta que se completen, y retiene el dinero de servicios cancelados hasta fin de semana.</span>
+            </div>
+            <div style="display:flex; gap:14px; flex-wrap:wrap; align-items:center;">
+              <div><span style="font-size:11px; color:var(--text-secondary); display:block;">Temporal (Activos)</span><strong class="tabular" id="apt-box-temp" style="color:var(--accent-primary-hover);">$0.00</strong></div>
+              <div><span style="font-size:11px; color:var(--text-secondary); display:block;">Cancelados (→ Productos)</span><strong class="tabular" id="apt-box-cancelled" style="color:#b45309;">$0.00</strong></div>
+              <div><span style="font-size:11px; color:var(--text-secondary); display:block;">Total Caja Apartados</span><strong class="tabular" id="apt-box-total" style="font-size:15px; color:var(--success);">$0.00</strong></div>
+            </div>
+          </div>
           <div class="apartados-layout">
             <!-- Left: Crear Apartado -->
             <aside class="card apartados-builder">
@@ -478,7 +390,7 @@
               <div class="card section-header-bar">
                 <div class="filter-group">
                   <div class="segmented-control" role="tablist" aria-label="Filtrar apartados">
-                    <button type="button" class="segmented-btn active" data-apt-filter="active">Pendientes / En salón</button>
+                    <button type="button" class="segmented-btn active" data-apt-filter="active">Pendientes</button>
                     <button type="button" class="segmented-btn" data-apt-filter="completed">Completados</button>
                     <button type="button" class="segmented-btn" data-apt-filter="all">Todos</button>
                   </div>
@@ -512,6 +424,39 @@
              TAB 3: VENTAS DEL DÍA
              ================================================================ -->
         <section class="tab-panel scroll-panel" id="tab-dia">
+          <div class="card" id="daily-weekly-box-card" style="padding:16px 18px; margin-bottom:14px;">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
+              <div>
+                <h3 style="margin:0; font-size:16px;">💰 Caja de Ventas del Día (Acumulado por Semana)</h3>
+                <span style="font-size:12px; color:var(--text-secondary);">Suma de todos los días de la semana (Ventas directas + Apartados completados). No se revuelve con Caja de Apartados ni Productos.</span>
+              </div>
+              <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-weekly-prev">◀ Semana anterior</button>
+                <span class="badge badge-station tabular" id="weekly-box-range-label">—</span>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-weekly-current">Esta semana</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-weekly-next">Siguiente ▶</button>
+              </div>
+            </div>
+            <div class="kpi-grid" style="margin-bottom:10px;">
+              <div class="card kpi-card">
+                <span class="kpi-label">Total en Caja Ventas del Día (Semana)</span>
+                <strong class="kpi-value accent tabular" id="weekly-box-total">$0.00</strong>
+                <span class="kpi-sub">Suma Lun–Dom (solo ventas completadas)</span>
+              </div>
+              <div class="card kpi-card">
+                <span class="kpi-label">Ventas Directas (Semana)</span>
+                <strong class="kpi-value tabular" id="weekly-box-direct">$0.00</strong>
+                <span class="kpi-sub">Cobros directos en PV</span>
+              </div>
+              <div class="card kpi-card">
+                <span class="kpi-label">Apartados Completados (Semana)</span>
+                <strong class="kpi-value tabular" id="weekly-box-completed-apt">$0.00</strong>
+                <span class="kpi-sub">Apartado + liquidación al finalizar</span>
+              </div>
+            </div>
+            <div id="weekly-box-days-strip" style="display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:6px;"></div>
+          </div>
+
           <div class="card section-header-bar">
             <div class="filter-group">
               <label class="form-label" for="daily-date-input">Fecha:</label>
@@ -525,17 +470,17 @@
             <div class="card kpi-card">
               <span class="kpi-label">Ventas Realizadas</span>
               <strong class="kpi-value tabular" id="daily-kpi-count">0</strong>
-              <span class="kpi-sub">Tickets cerrados en el día</span>
+              <span class="kpi-sub" id="daily-kpi-count-sub">Tickets del día</span>
             </div>
             <div class="card kpi-card">
-              <span class="kpi-label">$ Apartados</span>
+              <span class="kpi-label">Apartados Cobrados (Salón)</span>
               <strong class="kpi-value accent tabular" id="daily-kpi-apartados">$0.00</strong>
-              <span class="kpi-sub" id="daily-kpi-apartados-sub">Anticipos y abonos del día</span>
+              <span class="kpi-sub" id="daily-kpi-apartados-sub">Cobros recibidos hoy</span>
             </div>
             <div class="card kpi-card">
-              <span class="kpi-label">Total Salón</span>
+              <span class="kpi-label">Total Recibido Hoy (Salón)</span>
               <strong class="kpi-value tabular" id="daily-kpi-salon">$0.00</strong>
-              <span class="kpi-sub">Suma a precio del salón</span>
+              <span class="kpi-sub" id="daily-kpi-salon-sub">Solo dinero recibido hoy para el salón</span>
             </div>
             <div class="card kpi-card">
               <span class="kpi-label">Servicios Vendidos</span>
@@ -546,8 +491,8 @@
 
           <div class="card payment-breakdown-card">
             <div class="payment-breakdown-header">
-              <h3>Corte por Método de Pago (hoy · Precio del Salón)</h3>
-              <span class="badge badge-station tabular" id="daily-methods-total-badge">Total Salón: $0.00</span>
+              <h3>Dinero Recibido Hoy por Método de Pago (Solo Precio del Salón)</h3>
+              <span class="badge badge-station tabular" id="daily-methods-total-badge">Total Recibido Hoy (Salón): $0.00</span>
             </div>
             <div class="payment-methods-grid" id="daily-payment-methods-grid">
               <!-- Populated dynamically -->
@@ -558,87 +503,35 @@
 
           <div class="card table-card">
             <div class="table-card-header">
-              <h3>Detalle de Ventas del Día</h3>
-              <span class="badge badge-neutral tabular" id="daily-table-badge">0 registros</span>
+              <div>
+                <h3>Detalle de Ventas del Día (Recibido Hoy · Salón)</h3>
+                <span style="font-size:12px; color:var(--text-secondary);">Solo muestra lo recibido ese día para el salón (sin venta total ni pagos de otros días).</span>
+              </div>
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <span class="badge badge-station tabular" id="daily-sales-total-badge">Recibido POS: $0.00</span>
+                <span class="badge badge-neutral tabular" id="daily-table-badge">0 registros</span>
+              </div>
             </div>
             <div class="table-scroll" id="daily-table-container">
               <!-- Populated dynamically -->
             </div>
           </div>
-        </section>
 
-        <!-- ================================================================
-             TAB 3: VENTAS POR SEMANA, MES Y AÑO
-             ================================================================ -->
-        <section class="tab-panel scroll-panel" id="tab-periodos">
-          <div class="card section-header-bar">
-            <div class="filter-group">
-              <div class="segmented-control" role="tablist" aria-label="Tipo de periodo">
-                <button type="button" class="segmented-btn active" data-period="week">Semana</button>
-                <button type="button" class="segmented-btn" data-period="month">Mes</button>
-                <button type="button" class="segmented-btn" data-period="year">Año</button>
-              </div>
-
-              <div id="period-picker-wrap">
-                <input type="date" class="form-control" id="period-week-input" style="width: 175px;" title="Selecciona cualquier día de la semana" />
-                <input type="month" class="form-control" id="period-month-input" style="width: 175px; display: none;" />
-                <input type="number" class="form-control" id="period-year-input" min="2020" max="2100" step="1" style="width: 120px; display: none;" />
-              </div>
-            </div>
-            <div class="badge badge-station" id="period-range-label">—</div>
-          </div>
-
-          <div class="kpi-grid">
-            <div class="card kpi-card">
-              <span class="kpi-label">Ventas del Periodo</span>
-              <strong class="kpi-value tabular" id="period-kpi-count">0</strong>
-              <span class="kpi-sub">Tickets registrados</span>
-            </div>
-            <div class="card kpi-card">
-              <span class="kpi-label">Total Venta</span>
-              <strong class="kpi-value accent tabular" id="period-kpi-sale">$0.00</strong>
-              <span class="kpi-sub">Acumulado precio de venta</span>
-            </div>
-            <div class="card kpi-card">
-              <span class="kpi-label">Total Salón</span>
-              <strong class="kpi-value tabular" id="period-kpi-salon">$0.00</strong>
-              <span class="kpi-sub">Acumulado precio del salón</span>
-            </div>
-            <div class="card kpi-card">
-              <span class="kpi-label">Ticket Promedio</span>
-              <strong class="kpi-value tabular" id="period-kpi-avg">$0.00</strong>
-              <span class="kpi-sub">Promedio por venta</span>
-            </div>
-          </div>
-
-          <div class="reports-split">
-            <div class="card chart-card">
-              <div class="chart-card-header">
-                <h3 id="period-chart-title">Comportamiento del Periodo</h3>
-                <span class="badge badge-neutral">Precio de venta</span>
-              </div>
-              <div class="bar-chart" id="period-bar-chart">
-                <!-- Populated dynamically -->
-              </div>
-            </div>
-
-            <div class="card chart-card">
-              <div class="chart-card-header">
-                <h3>Desglose por Estación</h3>
-                <span class="badge badge-neutral" id="period-stations-badge">0 estaciones</span>
-              </div>
-              <div class="breakdown-list" id="period-station-breakdown">
-                <!-- Populated dynamically -->
-              </div>
-            </div>
-          </div>
-
-          <div class="card table-card">
+          <div class="card table-card" id="daily-apartados-card" style="margin-top: 16px;">
             <div class="table-card-header">
-              <h3>Historial de Ventas del Periodo</h3>
-              <span class="badge badge-neutral tabular" id="period-table-badge">0 registros</span>
+              <div>
+                <h3>Apartados Cobrados del Día y Seguimiento</h3>
+                <span style="font-size:12px; color:var(--text-secondary);">Anticipos, abonos y liquidaciones cobrados exactamente en esta fecha para el salón, más su seguimiento.</span>
+              </div>
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <span class="badge badge-station tabular" id="daily-apartados-total-badge">Cobrado Apartados: $0.00</span>
+                <span class="badge badge-neutral tabular" id="daily-apartados-badge">0 apartados</span>
+              </div>
             </div>
-            <div class="table-scroll" id="period-table-container">
+            <div class="table-scroll" id="daily-apartados-container">
+              <!-- Populated dynamically -->
+            </div>
+            <div id="daily-apartados-tracking-bar" style="padding:12px 18px; background:var(--bg-surface-alt); border-top:1px solid var(--border-subtle); display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; font-size:12.5px; color:var(--text-secondary);">
               <!-- Populated dynamically -->
             </div>
           </div>
@@ -648,6 +541,9 @@
              TAB 4: CONFIGURACIÓN (Estaciones, Servicios y Precios)
              ================================================================ -->
         <section class="tab-panel" id="tab-config">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-config-back-pos">← Volver</button>
+          </div>
           <div id="config-no-cash-banner" style="display:none; align-items:center; justify-content:space-between; gap:12px; padding:12px 16px; margin-bottom:16px; border-radius:12px; background:rgba(212,166,74,0.14); border:1px solid rgba(212,166,74,0.45);">
             <span style="font-size:13px; font-weight:600; color:#5a3e10;">Modo Configuración sin apertura de caja. Cuando termines, presiona «Aperturar Caja» para comenzar a vender.</span>
             <button type="button" class="btn btn-primary btn-sm" id="btn-config-open-cash-modal">Aperturar Caja</button>
@@ -703,9 +599,23 @@
               </form>
 
               <div class="card table-card">
-                <div class="table-card-header">
+                <div class="table-card-header" style="flex-wrap:wrap; gap:10px;">
                   <h3>Catálogo de Servicios y Precios</h3>
                   <span class="badge badge-neutral tabular" id="config-services-badge">0 servicios</span>
+                </div>
+                <div class="config-services-toolbar" style="display:flex; flex-wrap:wrap; gap:8px; padding:10px 16px 12px; border-bottom:1px solid var(--border-subtle, #ece4ea); background:rgba(250,247,250,0.7); align-items:center;">
+                  <input type="search" class="form-control" id="config-services-search" placeholder="Buscar servicio o estación..." autocomplete="off" style="flex:1 1 200px; min-width:170px;" />
+                  <select class="form-control" id="config-services-station-filter" aria-label="Filtrar por estación" style="flex:0 1 190px;">
+                    <option value="all">Todas las estaciones</option>
+                  </select>
+                  <select class="form-control" id="config-services-sort" aria-label="Ordenar catálogo" style="flex:0 1 225px;">
+                    <option value="station_az">Orden: Por Estación y A → Z</option>
+                    <option value="az">Orden: Alfabético A → Z</option>
+                    <option value="za">Orden: Alfabético Z → A</option>
+                    <option value="station_za">Orden: Por Estación y Z → A</option>
+                    <option value="default">Orden: Registro original</option>
+                  </select>
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-save-services-order" title="Guardar este orden en la base de datos">✓ Guardar orden</button>
                 </div>
                 <div class="table-scroll" id="config-services-container">
                   <!-- Populated dynamically -->
@@ -849,10 +759,8 @@
         </div>
       </form>
 
-      <div class="modal-footer">
-        <a href="menu.html" class="btn btn-secondary" style="text-decoration: none;">Volver al Menú</a>
-        <button type="button" class="btn btn-secondary" id="btn-cash-open-config">Configuración</button>
-        <button type="submit" class="btn btn-primary" id="btn-cash-open-submit" form="form-cash-open">Aperturar Caja y Vender</button>
+      <div class="modal-footer" style="display: flex; justify-content: center;">
+        <button type="submit" class="btn btn-primary" id="btn-cash-open-submit" form="form-cash-open">Aperturar Caja</button>
       </div>
     </div>
   </div>

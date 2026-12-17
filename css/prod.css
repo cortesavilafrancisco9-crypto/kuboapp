@@ -1,7 +1,7 @@
 /* Boutique de Productos — Luxury Aesthetic aligned with pv.css */
 
 .prod-workspace {
-  gap: 12px;
+  gap: 14px;
 }
 
 .prod-strip-header {
@@ -11,6 +11,11 @@
   gap: 12px;
   flex-wrap: wrap;
   flex-shrink: 0;
+  padding: 12px 16px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #1b1322 0%, #2c1e31 100%);
+  border: 1px solid rgba(212, 168, 83, 0.34);
+  box-shadow: 0 12px 26px rgba(20, 14, 24, 0.14);
 }
 
 .prod-quick-tabs,
@@ -21,6 +26,27 @@
   flex-wrap: wrap;
 }
 
+.prod-strip-header .segmented-btn {
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 246, 250, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-weight: 700;
+  transition: all 160ms ease;
+}
+
+.prod-strip-header .segmented-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+.prod-strip-header .segmented-btn.active {
+  background: linear-gradient(135deg, #d7b178, #b8864b);
+  color: #17111a;
+  border-color: transparent;
+  box-shadow: 0 4px 14px rgba(184, 134, 75, 0.38);
+}
+
 .prod-strip-badges {
   display: flex;
   align-items: center;
@@ -29,22 +55,22 @@
 }
 
 .prod-isolation-chip {
-  padding: 5px 12px;
+  padding: 6px 13px;
   border-radius: 999px;
-  background: linear-gradient(135deg, #f9f3e6, #f3e8d2);
-  border: 1px solid rgba(184, 134, 75, 0.42);
-  color: #7d5322;
+  background: rgba(212, 168, 83, 0.16);
+  border: 1px solid rgba(212, 168, 83, 0.45);
+  color: #f6d58e;
   font-size: 11px;
   font-weight: 700;
   white-space: nowrap;
 }
 
 .prod-cut-reminder {
-  padding: 4px 6px 4px 12px;
+  padding: 5px 7px 5px 12px;
   border-radius: 999px;
-  background: rgba(180, 83, 9, 0.12);
-  border: 1px solid rgba(180, 83, 9, 0.34);
-  color: #92400e;
+  background: rgba(251, 191, 36, 0.18);
+  border: 1px solid rgba(251, 191, 36, 0.48);
+  color: #fde68a;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -58,7 +84,7 @@
 
 /* Full-height Boutique POS Grid */
 #tab-vender .pos-layout {
-  grid-template-columns: 1fr 395px;
+  grid-template-columns: 1fr 405px;
 }
 
 .prod-catalog-scroll {
@@ -70,23 +96,23 @@
 
 .prod-catalog-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-  gap: 12px;
-  padding-bottom: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(225px, 1fr));
+  gap: 14px;
+  padding-bottom: 12px;
 }
 
 .prod-item-card {
   position: relative;
   text-align: left;
-  padding: 15px 16px;
-  border-radius: var(--radius-lg);
-  background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  box-shadow: var(--shadow-xs);
+  padding: 16px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #ffffff 0%, #fdfaf5 100%);
+  border: 1px solid rgba(200, 175, 138, 0.35);
+  box-shadow: 0 6px 18px rgba(24, 18, 28, 0.045);
   cursor: pointer;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
   transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
 }
 
@@ -94,21 +120,28 @@
   content: '';
   position: absolute;
   inset: 0 0 auto 0;
-  height: 3px;
-  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  height: 3.5px;
+  border-radius: 18px 18px 0 0;
   background: linear-gradient(90deg, #d7b178, #b8864b);
   opacity: 0;
   transition: opacity 180ms ease;
 }
 
 .prod-item-card:hover:not(:disabled) {
-  transform: translateY(-2px);
-  border-color: rgba(184, 134, 75, 0.62);
-  box-shadow: 0 12px 24px rgba(24, 18, 28, 0.08);
+  transform: translateY(-3px);
+  border-color: rgba(184, 134, 75, 0.72);
+  box-shadow: 0 14px 28px rgba(24, 18, 28, 0.1);
 }
 
-.prod-item-card:hover:not(:disabled)::before {
+.prod-item-card:hover:not(:disabled)::before,
+.prod-item-card.in-cart::before {
   opacity: 1;
+}
+
+.prod-item-card.in-cart {
+  border-color: #b8864b;
+  background: linear-gradient(180deg, #fffdf9 0%, #faf2e3 100%);
+  box-shadow: 0 10px 24px rgba(184, 134, 75, 0.16);
 }
 
 .prod-item-card.out-of-stock {
@@ -124,6 +157,35 @@
   gap: 6px;
 }
 
+.prod-item-mid {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.prod-item-monogram {
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #211728 0%, #36243d 100%);
+  color: #f4d99b;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(212, 168, 83, 0.45);
+}
+
+.prod-item-titles {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+
 .prod-item-cat {
   font-size: 10px;
   font-weight: 700;
@@ -131,14 +193,14 @@
   letter-spacing: 0.08em;
   color: #8a5e2b;
   background: var(--accent-primary-soft);
-  padding: 3px 8px;
+  padding: 3px 9px;
   border-radius: 999px;
 }
 
 .prod-stock-badge {
   font-size: 10.5px;
   font-weight: 700;
-  padding: 3px 8px;
+  padding: 3px 9px;
   border-radius: 999px;
   white-space: nowrap;
 }
@@ -160,20 +222,23 @@
 
 .prod-item-name {
   font-weight: 700;
-  font-size: 14px;
+  font-size: 14.5px;
   color: var(--text-primary);
-  line-height: 1.3;
+  line-height: 1.28;
 }
 
 .prod-item-brand {
   font-size: 11.5px;
   color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .prod-item-bottom {
   margin-top: auto;
-  padding-top: 8px;
-  border-top: 1px dashed var(--border-subtle);
+  padding-top: 10px;
+  border-top: 1px dashed rgba(184, 134, 75, 0.28);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -181,19 +246,27 @@
 }
 
 .prod-item-price {
-  font-size: 16.5px;
+  font-size: 18px;
   font-weight: 800;
-  color: var(--text-primary);
+  color: #1c1322;
 }
 
 .prod-item-add-chip {
   font-size: 11px;
   font-weight: 700;
-  color: #8a5e2b;
-  background: #faf3e5;
-  border: 1px solid rgba(184, 134, 75, 0.38);
-  padding: 3px 9px;
+  color: #7d5322;
+  background: linear-gradient(135deg, #fbf4e6, #f4e6cb);
+  border: 1px solid rgba(184, 134, 75, 0.45);
+  padding: 5px 11px;
   border-radius: 999px;
+  transition: all 150ms ease;
+}
+
+.prod-item-card:hover:not(:disabled) .prod-item-add-chip,
+.prod-item-card.in-cart .prod-item-add-chip {
+  background: linear-gradient(135deg, #1b1322, #2b1c30);
+  color: #f6d58e;
+  border-color: #b8864b;
 }
 
 /* Luxury Boutique Ticket Panel */
@@ -420,6 +493,14 @@
 /* Inventory & Expenses Tabs */
 .prod-inv-kpis {
   grid-template-columns: repeat(5, 1fr);
+}
+
+.prod-inv-kpis .kpi-card {
+  border-radius: 16px;
+  border: 1px solid rgba(184, 134, 75, 0.26);
+  border-top: 3px solid #c89b54;
+  background: linear-gradient(180deg, #ffffff 0%, #fcf8f1 100%);
+  box-shadow: 0 6px 18px rgba(24, 18, 28, 0.04);
 }
 
 .prod-inv-toolbar {

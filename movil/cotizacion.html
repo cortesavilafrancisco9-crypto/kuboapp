@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Plataforma Kubo — Cotizaciones</title>
+  <link rel="icon" type="image/png" href="imagenes/logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../css/pv.css" />
+  <link rel="stylesheet" href="../css/cotizacion.css" />
+  <link rel="stylesheet" href="../css/monthly-theme.css" />
+  <script src="../js/window-guard.js"></script>
+  <script src="../js/session-manager.js"></script>
+  <link rel="stylesheet" href="css/mobile-kubo.css" />
+</head>
+<body>
+  <div class="page-loader" id="page-loader" aria-hidden="true">
+    <div class="loader-ambient"></div>
+    <div class="loader-stage">
+      <div class="loader-crest">
+        <div class="loader-ring loader-ring-outer"></div>
+        <div class="loader-ring loader-ring-inner"></div>
+        <img src="imagenes/kubo.png" alt="Total Beauty" class="loader-logo" />
+      </div>
+      <div class="loader-bar-track">
+        <div class="loader-bar-fill"></div>
+      </div>
+      <p class="loader-caption">Cargando Cotizaciones</p>
+    </div>
+  </div>
+
+  <div class="app-shell sidebar-collapsed" id="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand-block">
+        <img src="imagenes/logoh.png" alt="Total Beauty" class="sidebar-brand-logo" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+        <div class="brand-title" style="display:none;">Plataforma Kubo</div>
+      </div>
+
+      <div class="nav-section-label">Cotizaciones</div>
+      <nav class="nav-list" aria-label="Navegación de cotizaciones">
+
+        <button class="nav-btn nav-btn-logout" id="btn-cot-logout" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+            <polyline points="16 17 21 12 16 7" />
+            <line x1="21" y1="12" x2="9" y2="12" />
+          </svg>
+          <span>Cerrar Sesión</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="sidebar-stat">
+          <span>Cotizaciones guardadas</span>
+          <strong class="tabular" id="sidebar-quotes-count">0</strong>
+        </div>
+      </div>
+    </aside>
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="hamburger-btn" id="btn-toggle-sidebar" aria-label="Mostrar u ocultar menú" title="Menú">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <line x1="3" y1="12" x2="21" y2="12" />
+              <line x1="3" y1="18" x2="21" y2="18" />
+            </svg>
+          </button>
+          <div class="topbar-title-group">
+            <h1>Cotizaciones Total Beauty</h1>
+            <p>Prepara cotizaciones personalizadas para tus clientas y modifica precios libremente sin clave ni autorización.</p>
+          </div>
+        </div>
+        <div class="topbar-meta">
+          <a href="menu.html" class="btn btn-secondary btn-sm btn-topbar-menu" style="text-decoration: none;">← Menú</a>
+          <div class="live-clock">
+            <span id="clock-date">—</span>
+            <span>·</span>
+            <strong class="tabular" id="clock-time">00:00:00</strong>
+          </div>
+        </div>
+      </header>
+
+      <main class="workspace-content cot-workspace">
+        <div class="cot-hero-strip">
+          <div class="cot-tabs-row">
+            <button type="button" class="segmented-btn active" data-cot-tab="cotizar">Nueva Cotización</button>
+            <button type="button" class="segmented-btn" data-cot-tab="historial">Cotizaciones Guardadas (<span id="cot-history-badge">0 cotizaciones</span>)</button>
+          </div>
+          <span class="cot-free-badge">✓ Edición libre de precios · Disponible para todos los usuarios</span>
+        </div>
+
+        <section class="tab-panel active" id="tab-cotizar">
+          <div class="pos-layout">
+            <div class="pos-catalog">
+              <div class="cot-custom-box">
+                <div class="form-group">
+                  <label class="form-label" for="cot-custom-name">Concepto o paquete personalizado</label>
+                  <input type="text" class="form-control" id="cot-custom-name" placeholder="Ej. Paquete Novia o Diseño Especial" autocomplete="off" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="cot-custom-price">Precio normal ($)</label>
+                  <input type="number" class="form-control tabular" id="cot-custom-price" min="0" step="0.01" placeholder="0.00" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="cot-custom-disc-price">Con descuento ($ opc.)</label>
+                  <input type="number" class="form-control tabular" id="cot-custom-disc-price" min="0" step="0.01" placeholder="Igual al normal" />
+                </div>
+                <div class="form-group cot-custom-reason-wrap">
+                  <label class="form-label" for="cot-custom-reason">Motivo del descuento (opcional)</label>
+                  <input type="text" class="form-control" id="cot-custom-reason" placeholder="Ej. Promoción de temporada / Paquete / Clienta frecuente" autocomplete="off" />
+                </div>
+                <button type="button" class="btn btn-primary" id="btn-cot-add-custom">+ Agregar Concepto</button>
+              </div>
+
+              <div class="card pos-toolbar">
+                <div class="search-box">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="11" cy="11" r="8" />
+                    <path d="m21 21-4.3-4.3" />
+                  </svg>
+                  <input type="text" class="form-control" id="cot-search" placeholder="Buscar servicio o producto del catálogo..." autocomplete="off" />
+                </div>
+                <div class="station-pills" id="cot-cat-pills"></div>
+              </div>
+
+              <div class="prod-catalog-scroll">
+                <div class="cot-catalog-grid" id="cot-catalog-list"></div>
+              </div>
+            </div>
+
+            <aside class="card cot-builder-panel">
+              <div class="cot-builder-hero">
+                <div>
+                  <span>Cotización Personalizada</span>
+                  <h3 id="cot-folio-label">COT-0001</h3>
+                </div>
+                <button type="button" class="btn-ticket-clear" id="btn-cot-clear">Limpiar</button>
+              </div>
+
+              <div class="cot-client-bar">
+                <div class="form-group">
+                  <label class="form-label" for="cot-client-name">Nombre de la clienta *</label>
+                  <input type="text" class="form-control" id="cot-client-name" placeholder="Ej. Valeria López" autocomplete="off" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="cot-client-wa">WhatsApp (opcional)</label>
+                  <input type="tel" class="form-control tabular" id="cot-client-wa" placeholder="10 dígitos" autocomplete="off" />
+                </div>
+              </div>
+
+              <div class="cot-items-list" id="cot-items-list"></div>
+
+              <div class="cot-builder-footer">
+                <div class="cot-meta-row">
+                  <div class="form-group">
+                    <label class="form-label" for="cot-discount-input">Descuento adicional ($)</label>
+                    <input type="number" class="form-control tabular" id="cot-discount-input" min="0" step="0.01" value="0" />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="cot-valid-days">Vigencia (días)</label>
+                    <select class="form-control" id="cot-valid-days">
+                      <option value="7">7 días</option>
+                      <option value="15" selected>15 días</option>
+                      <option value="30">30 días</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="form-group" style="margin-bottom:0;" id="cot-discount-reason-group">
+                  <label class="form-label" for="cot-discount-reason">Motivo del descuento adicional (opcional)</label>
+                  <input type="text" class="form-control" id="cot-discount-reason" placeholder="Ej. Promoción especial de este mes / Combo" autocomplete="off" />
+                </div>
+
+                <div class="form-group" style="margin-bottom:0;">
+                  <label class="form-label" for="cot-notes">Notas o indicaciones para la clienta (opcional)</label>
+                  <input type="text" class="form-control" id="cot-notes" placeholder="Ej. Aparta tu cita con anticipo. Incluye diseño." autocomplete="off" />
+                </div>
+
+                <div class="cot-totals-card">
+                  <div class="cot-total-line">
+                    <span>Precio normal</span>
+                    <strong class="tabular" id="cot-subtotal-display">$0.00</strong>
+                  </div>
+                  <div class="cot-total-line" id="cot-discount-row" style="display:none;">
+                    <span>Descuento aplicado</span>
+                    <strong class="tabular" style="color:#86efac;" id="cot-discount-display">-$0.00</strong>
+                  </div>
+                  <div class="cot-total-line grand">
+                    <span>Total Cotizado</span>
+                    <strong class="tabular" id="cot-grand-total-display">$0.00</strong>
+                  </div>
+                </div>
+
+                <button type="button" class="btn btn-primary" id="btn-cot-generate" style="width:100%;">Generar y Enviar Cotización</button>
+              </div>
+            </aside>
+          </div>
+        </section>
+
+        <section class="tab-panel scroll-panel" id="tab-historial">
+          <div class="card pos-toolbar" style="margin-bottom:12px;">
+            <div class="search-box">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="8" />
+                <path d="m21 21-4.3-4.3" />
+              </svg>
+              <input type="text" class="form-control" id="cot-history-search" placeholder="Buscar por folio, clienta o WhatsApp..." autocomplete="off" />
+            </div>
+          </div>
+          <div class="card table-card">
+            <div class="table-card-header">
+              <h3>Historial de Cotizaciones</h3>
+            </div>
+            <div class="table-scroll" id="cot-history-container"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Modal Vista Previa y Envío de Cotización -->
+  <div class="modal-backdrop" id="cot-preview-modal" role="dialog" aria-modal="true" aria-labelledby="cot-modal-title">
+    <div class="modal-card" style="max-width: 560px;">
+      <div class="modal-header">
+        <h3 id="cot-modal-title">Cotización Lista para Enviar</h3>
+        <button type="button" class="btn-secondary btn-sm" id="btn-cot-modal-close">Cerrar</button>
+      </div>
+      <div class="modal-body">
+        <div id="cot-preview-area"></div>
+        <div class="receipt-status-pill" id="cot-clipboard-status" style="margin-top:12px;">Generando imagen...</div>
+      </div>
+      <div class="modal-footer cot-preview-actions-row">
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-cot-copy-text">Copiar Texto</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-cot-copy-img">Copiar Imagen</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-cot-download-img">Descargar PNG</button>
+        <button type="button" class="btn btn-primary" id="btn-cot-send-wa">Enviar por WhatsApp</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toast-container" aria-live="polite"></div>
+
+  <script src="../js/logos-data.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="../js/firebase-config.js"></script>
+  <script src="../js/firebase-sync.js"></script>
+  <script src="../js/page-state.js"></script>
+  <script src="../js/monthly-theme.js"></script>
+  <script src="../js/cotizacion.js"></script>
+</body>
+</html>

@@ -3,20 +3,20 @@
    ========================================================================== */
 
 :root {
-  --bg-black: #070609;
-  --bg-obsidian: #100d14;
-  --bg-card: #141019;
-  --bg-input: #1b1622;
+  --bg-black: #ede6fb;
+  --bg-obsidian: #f5effe;
+  --bg-card: #ffffff;
+  --bg-input: #f7f4fd;
 
-  --gold-light: #f4d99b;
-  --gold-main: #d4a656;
-  --gold-deep: #9c722f;
-  --gold-glow: rgba(212, 166, 86, 0.28);
+  --gold-light: #a792f2;
+  --gold-main: #7c66dc;
+  --gold-deep: #624cc4;
+  --gold-glow: rgba(124, 102, 220, 0.22);
 
-  --text-main: #f7f3eb;
-  --text-muted: #a69b8d;
-  --danger: #e05d6d;
-  --success: #45c486;
+  --text-main: #251e3d;
+  --text-muted: #6c628a;
+  --danger: #d45172;
+  --success: #168b6d;
 
   --font-display: 'Cormorant Garamond', Georgia, serif;
   --font-sans: 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif;
@@ -369,7 +369,7 @@ button {
 }
 
 .auth-wordmark {
-  height: 30px;
+  height: 70px;
   width: auto;
   object-fit: contain;
 }

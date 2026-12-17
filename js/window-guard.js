@@ -24,6 +24,7 @@
     'depositos.html': 'Registrar Depósito · Plataforma Kubo',
     'auditoria.html': 'Auditoría de Caja · Plataforma Kubo',
     'prod.html': 'Productos (POS Independiente) · Plataforma Kubo',
+    'cotizacion.html': 'Cotizaciones · Plataforma Kubo',
   };
 
   function getCurrentPageFile() {

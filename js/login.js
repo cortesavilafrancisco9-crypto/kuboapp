@@ -24,23 +24,94 @@
   let enteredUsername = '';
   let pendingForceUser = null;
   let pendingDownloadedPolicy = null;
+  let pendingForceTakeover = false;
+  let pendingTakeoverData = null;
+
+  function hideSessionConflictBox() {
+    pendingTakeoverData = null;
+    const box = document.getElementById('session-conflict-box');
+    const btn = document.getElementById('btn-force-takeover-session');
+    if (box) box.style.display = 'none';
+    if (btn) {
+      btn.disabled = false;
+      const span = btn.querySelector('span');
+      if (span) span.textContent = 'Cerrar sesión en la otra PC y entrar aquí';
+    }
+  }
+
+  function showSessionConflictBox(reasonText, holder) {
+    const box = document.getElementById('session-conflict-box');
+    const textEl = document.getElementById('session-conflict-text');
+    if (textEl) {
+      const devLabel = holder && holder.deviceLabel ? ` (${holder.deviceLabel})` : '';
+      textEl.textContent = `${reasonText || `Este usuario ya tiene una sesión activa en otro equipo${devLabel}.`} Puedes cerrarla automáticamente allá y abrirla aquí.`;
+    }
+    if (box) {
+      box.style.display = 'block';
+    }
+  }
 
   function spawnGoldParticles() {
     const container = document.getElementById('gold-particles');
     if (!container) return;
 
-    const count = 38;
-    for (let i = 0; i < count; i += 1) {
-      const dot = document.createElement('span');
-      dot.className = 'particle';
-      const size = 4 + (i % 6) * 2.6;
-      dot.style.width = `${size}px`;
-      dot.style.height = `${size}px`;
-      dot.style.left = `${(i * 3.9 + (i % 4) * 3) % 100}%`;
-      dot.style.top = `${10 + ((i * 9.5) % 82)}%`;
-      dot.style.setProperty('--dur', `${4.5 + (i % 5) * 1.4}s`);
-      dot.style.setProperty('--delay', `${(i % 8) * 0.45}s`);
-      container.appendChild(dot);
+    const isXmas = Boolean(document.body && document.body.classList.contains('xmas-login-theme'));
+    if (!isXmas) {
+      const count = 38;
+      for (let i = 0; i < count; i += 1) {
+        const dot = document.createElement('span');
+        dot.className = 'particle';
+        const size = 4 + (i % 6) * 2.6;
+        dot.style.width = `${size}px`;
+        dot.style.height = `${size}px`;
+        dot.style.left = `${(i * 3.9 + (i % 4) * 3) % 100}%`;
+        dot.style.top = `${10 + ((i * 9.5) % 82)}%`;
+        dot.style.setProperty('--dur', `${4.5 + (i % 5) * 1.4}s`);
+        dot.style.setProperty('--delay', `${(i % 8) * 0.45}s`);
+        container.appendChild(dot);
+      }
+      return;
+    }
+
+    const snowSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 2v20M3.3 7l17.4 10M20.7 7 3.3 17"/><path d="M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5"/></svg>';
+    const starSvg = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 1.5c1.1 7.2 3.3 9.4 10.5 10.5-7.2 1.1-9.4 3.3-10.5 10.5C10.9 15.3 8.7 13.1 1.5 12c7.2-1.1 9.4-3.3 10.5-10.5Z"/></svg>';
+    const bokehColors = ['#fde047', '#ffffff', '#ef4444', '#34d399', '#fbbf24'];
+
+    // Crisp falling SVG snowflakes & champagne gold sparkles
+    const motifCount = 26;
+    for (let i = 0; i < motifCount; i += 1) {
+      const item = document.createElement('span');
+      const isStar = i % 4 === 0;
+      const size = isStar ? 14 + (i % 3) * 4 : 16 + (i % 4) * 5;
+      item.className = `xmas-float-motif${isStar ? ' is-star' : ' is-snow'}`;
+      item.innerHTML = isStar ? starSvg : snowSvg;
+      item.style.width = `${size}px`;
+      item.style.height = `${size}px`;
+      item.style.left = `${(i * 4.1 + (i % 5) * 2.7) % 98}%`;
+      item.style.setProperty('--xmas-dur', `${10 + (i % 6) * 2.2}s`);
+      item.style.setProperty('--xmas-delay', `${-((i * 1.45) % 14)}s`);
+      item.style.setProperty('--xmas-sway', `${(i % 2 === 0 ? 1 : -1) * (18 + (i % 4) * 9)}px`);
+      item.style.setProperty('--xmas-rot', `${(i % 2 === 0 ? 1 : -1) * (20 + (i % 3) * 18)}deg`);
+      item.style.setProperty('--xmas-opacity', String(isStar ? 0.88 : (0.55 + (i % 3) * 0.14)));
+      container.appendChild(item);
+    }
+
+    // Soft glowing warm Christmas bokeh lights
+    const bokehCount = 24;
+    for (let j = 0; j < bokehCount; j += 1) {
+      const orb = document.createElement('span');
+      const size = 5 + (j % 5) * 3;
+      const color = bokehColors[j % bokehColors.length];
+      orb.className = 'xmas-bokeh-orb';
+      orb.style.width = `${size}px`;
+      orb.style.height = `${size}px`;
+      orb.style.left = `${(j * 4.4 + 2) % 96}%`;
+      orb.style.top = `${6 + ((j * 11.7) % 86)}%`;
+      orb.style.background = color;
+      orb.style.boxShadow = `0 0 ${10 + (j % 3) * 6}px ${color}`;
+      orb.style.setProperty('--dur', `${3.6 + (j % 4) * 1.1}s`);
+      orb.style.setProperty('--delay', `${(j % 7) * 0.45}s`);
+      container.appendChild(orb);
     }
   }
 
@@ -76,6 +147,7 @@
     }
 
     enteredUsername = val;
+    hideSessionConflictBox();
     errorUser.textContent = '';
     chipUsername.textContent = val;
     chipAvatar.textContent = val.charAt(0).toUpperCase();
@@ -143,6 +215,7 @@
     }
 
     errorPass.textContent = '';
+    hideSessionConflictBox();
     startThreeSecondValidation(passVal);
   }
 
@@ -240,10 +313,14 @@
         if (!lockCheck.ok) {
           fill.classList.remove('running');
           showView('pass');
-          passInput.value = '';
+          pendingTakeoverData = {
+            user: result.user,
+            policy: downloadedPolicy,
+            mustChange,
+            holder: lockCheck.holder || null,
+          };
           errorPass.textContent = lockCheck.reason || 'Este usuario ya inició sesión en otra computadora.';
-          triggerShake(passInput);
-          passInput.focus();
+          showSessionConflictBox(errorPass.textContent, lockCheck.holder);
           return;
         }
       }
@@ -309,12 +386,14 @@
         role: pendingForceUser.role,
         deviceId,
         expiresAtMs,
+        forceTakeover: pendingForceTakeover,
       });
       if (!claim.ok) {
         errorForcePass.textContent = claim.reason || 'Este usuario ya inició sesión en otra computadora.';
         return;
       }
     }
+    pendingForceTakeover = false;
 
     const users = loadConfiguredUsers();
     const target = users.find((u) => String(u.username || '').toLowerCase() === String(pendingForceUser.username || '').toLowerCase());
@@ -334,9 +413,66 @@
     document.getElementById('btn-user-back').addEventListener('click', () => showView('welcome'));
     views.user.addEventListener('submit', handleUserSubmit);
 
-    document.getElementById('btn-pass-back').addEventListener('click', goToUserStep);
-    document.getElementById('btn-change-user').addEventListener('click', goToUserStep);
+    document.getElementById('btn-pass-back').addEventListener('click', () => {
+      hideSessionConflictBox();
+      goToUserStep();
+    });
+    document.getElementById('btn-change-user').addEventListener('click', () => {
+      hideSessionConflictBox();
+      goToUserStep();
+    });
     views.pass.addEventListener('submit', handlePassSubmit);
+
+    const takeoverBtn = document.getElementById('btn-force-takeover-session');
+    if (takeoverBtn) {
+      takeoverBtn.addEventListener('click', async () => {
+        if (!pendingTakeoverData || !pendingTakeoverData.user) return;
+        const { user, policy, mustChange } = pendingTakeoverData;
+        if (mustChange) {
+          pendingForceUser = user;
+          pendingDownloadedPolicy = policy;
+          pendingForceTakeover = true;
+          hideSessionConflictBox();
+          forceNewPassInput.value = '';
+          forceConfirmPassInput.value = '';
+          errorForcePass.textContent = '';
+          showView('forcePass');
+          setTimeout(() => forceNewPassInput.focus(), 80);
+          return;
+        }
+
+        takeoverBtn.disabled = true;
+        const btnSpan = takeoverBtn.querySelector('span');
+        if (btnSpan) btnSpan.textContent = 'Cerrando sesión en la otra PC...';
+
+        if (window.TBFirebaseSync && typeof window.TBFirebaseSync.claimUserDeviceSession === 'function') {
+          const deviceId = window.TBSessionManager && typeof window.TBSessionManager.getDeviceId === 'function'
+            ? window.TBSessionManager.getDeviceId()
+            : undefined;
+          const expiresAtMs = window.TBSessionManager && typeof window.TBSessionManager.computeNextElevenPmMs === 'function'
+            ? window.TBSessionManager.computeNextElevenPmMs(new Date())
+            : (Date.now() + 12 * 3600 * 1000);
+          const res = await window.TBFirebaseSync.claimUserDeviceSession({
+            username: user.username,
+            name: user.name,
+            role: user.role,
+            deviceId,
+            expiresAtMs,
+            forceTakeover: true,
+          });
+          if (!res.ok) {
+            takeoverBtn.disabled = false;
+            if (btnSpan) btnSpan.textContent = 'Cerrar sesión en la otra PC y entrar aquí';
+            errorPass.textContent = res.reason || 'No se pudo cerrar la sesión anterior. Intenta de nuevo.';
+            return;
+          }
+        }
+
+        errorPass.textContent = '';
+        hideSessionConflictBox();
+        completeLoginRedirect(user, policy);
+      });
+    }
 
     document.getElementById('btn-toggle-pass').addEventListener('click', () => {
       const isPassword = passInput.type === 'password';
@@ -360,6 +496,7 @@
 
     passInput.addEventListener('input', () => {
       if (errorPass.textContent) errorPass.textContent = '';
+      hideSessionConflictBox();
       pulseInputWrap(passInput);
     });
 
@@ -399,8 +536,26 @@
   spawnGoldParticles();
   bindEvents();
   restoreLoginDraft();
-  if (new URLSearchParams(window.location.search).get('kicked') === '1') {
+  const loginParams = new URLSearchParams(window.location.search);
+  if (loginParams.get('kicked') === '1') {
     showView('user');
     errorUser.textContent = 'Tu sesión anterior se cerró en otro equipo.';
+  }
+  const absentNoticeBox = document.getElementById('absent-accounts-notice');
+  if (absentNoticeBox) {
+    try {
+      const rawAbsent = localStorage.getItem('tb_prev_user_accounts_notice');
+      const parsedAbsent = rawAbsent ? JSON.parse(rawAbsent) : null;
+      if (parsedAbsent && (parsedAbsent.prevName || parsedAbsent.prevUsername)) {
+        const who = parsedAbsent.prevName || parsedAbsent.prevUsername;
+        showView('user');
+        absentNoticeBox.style.display = 'block';
+        absentNoticeBox.textContent = `Cambio de usuario sin ${who}: al entrar debes pedir las cuentas al usuario anterior (${who}).`;
+      } else if (loginParams.get('switched_absent') === '1') {
+        showView('user');
+        absentNoticeBox.style.display = 'block';
+        absentNoticeBox.textContent = 'Cambio de usuario sin usuario anterior: al entrar debes pedir las cuentas al usuario anterior.';
+      }
+    } catch { /* ignore */ }
   }
 })();

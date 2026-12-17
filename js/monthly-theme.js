@@ -300,7 +300,7 @@
       monthName: 'Diciembre',
       key: 'diciembre',
       title: 'Navidad Total Beauty',
-      label: '🎄 Diciembre · Navidad',
+      label: '🎄',
       description: 'Arbolitos de Navidad con estrella, copos de nieve cristalinos, luces navideñas flotantes, esferas y regalos.',
       motion: 'fall',
       motifs: ['xmastree', 'snowflake', 'xmaslights', 'ornament', 'gift'],
@@ -627,7 +627,7 @@
       : `
         <span>${preset.label}</span>
         <button type="button" class="tb-season-toggle-btn" id="btn-tb-season-toggle">
-          ${isPaused ? 'Activar' : 'Pausar'}
+          ${isPaused ? 'ON' : 'OFF'}
         </button>
       `;
 
@@ -653,7 +653,7 @@
         const nextPaused = !document.body.classList.contains('tb-season-paused');
         document.body.classList.toggle('tb-season-paused', nextPaused);
         sessionStorage.setItem(PAUSE_KEY, String(nextPaused));
-        e.currentTarget.textContent = nextPaused ? 'Activar' : 'Pausar';
+        e.currentTarget.textContent = nextPaused ? 'ON' : 'OFF';
       });
     }
   }

@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#7d2552" />
+  <title>Subir Imagen de Referencia · Total Beauty</title>
+  <link rel="icon" type="image/png" href="imagenes/logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --wine: #7d2552;
+      --wine-dark: #5e193d;
+      --gold: #c99756;
+      --bg: #fdf8fa;
+      --card: #ffffff;
+      --text: #221628;
+      --muted: #6e5c75;
+      --border: #ecdde5;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+      background: linear-gradient(160deg, #fff6f9 0%, #f9edf3 55%, #f5eef8 100%);
+      color: var(--text);
+      display: grid;
+      place-items: center;
+      padding: 16px;
+    }
+    .rf-card {
+      width: 100%;
+      max-width: 440px;
+      background: var(--card);
+      border: 1.5px solid var(--border);
+      border-radius: 24px;
+      padding: 22px 20px;
+      box-shadow: 0 20px 50px rgba(85, 22, 54, 0.14);
+    }
+    .rf-head {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .rf-head img {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      object-fit: cover;
+      border: 1px solid var(--border);
+    }
+    .rf-head h1 {
+      margin: 0;
+      font-family: "Cormorant Garamond", Georgia, serif;
+      font-size: 24px;
+      line-height: 1.1;
+      color: var(--wine-dark);
+    }
+    .rf-head p {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .rf-meta {
+      background: #faf5f8;
+      border: 1px solid #efdfea;
+      border-radius: 14px;
+      padding: 11px 13px;
+      margin-bottom: 14px;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    .rf-meta strong { color: var(--wine-dark); }
+    .rf-pick-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .rf-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      min-height: 46px;
+      padding: 10px 14px;
+      border-radius: 14px;
+      border: 1.5px solid var(--border);
+      background: #ffffff;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .rf-btn-camera {
+      background: #fdf2f7;
+      border-color: rgba(125, 37, 82, 0.35);
+      color: var(--wine-dark);
+    }
+    .rf-btn-save {
+      width: 100%;
+      min-height: 50px;
+      border: none;
+      background: linear-gradient(135deg, var(--wine), var(--wine-dark));
+      color: #ffffff;
+      font-size: 15px;
+      box-shadow: 0 10px 22px rgba(125, 37, 82, 0.28);
+    }
+    .rf-btn-save:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+    .rf-preview-box {
+      border: 1.5px dashed #d8bfd0;
+      border-radius: 16px;
+      background: #fcf9fb;
+      min-height: 190px;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      margin-bottom: 14px;
+      padding: 10px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .rf-preview-box img {
+      max-width: 100%;
+      max-height: 290px;
+      border-radius: 12px;
+      object-fit: contain;
+      display: block;
+    }
+    .rf-status {
+      min-height: 20px;
+      font-size: 12.5px;
+      font-weight: 700;
+      text-align: center;
+      margin-top: 10px;
+      color: var(--wine-dark);
+    }
+    .rf-done-card {
+      text-align: center;
+      padding: 16px 8px 6px;
+    }
+    .rf-done-check {
+      width: 66px;
+      height: 66px;
+      border-radius: 50%;
+      margin: 0 auto 12px;
+      display: grid;
+      place-items: center;
+      background: #dcfce7;
+      color: #15803d;
+      font-size: 32px;
+      font-weight: 900;
+    }
+  </style>
+</head>
+<body>
+  <main class="rf-card">
+    <div class="rf-head">
+      <img src="imagenes/logo.png" alt="Total Beauty" onerror="this.style.display='none'" />
+      <div>
+        <h1>Imagen de Referencia</h1>
+        <p id="rf-folio-label">Total Beauty · Agenda</p>
+      </div>
+    </div>
+
+    <div class="rf-meta" id="rf-meta-box">
+      Cargando datos del servicio...
+    </div>
+
+    <div id="rf-upload-stage">
+      <input type="file" id="rf-input-camera" accept="image/*" capture="environment" hidden />
+      <input type="file" id="rf-input-gallery" accept="image/*" hidden />
+
+      <div class="rf-pick-grid">
+        <button type="button" class="rf-btn rf-btn-camera" id="btn-take-photo">📸 Tomar Foto</button>
+        <button type="button" class="rf-btn" id="btn-pick-gallery">🖼️ Subir Imagen</button>
+      </div>
+
+      <div class="rf-preview-box" id="rf-preview-box">
+        <span>Selecciona una foto o toma una fotografía de referencia para este servicio.</span>
+      </div>
+
+      <button type="button" class="rf-btn rf-btn-save" id="btn-save-ref-photo" disabled>
+        💾 Guardar Imagen
+      </button>
+      <div class="rf-status" id="rf-status-msg"></div>
+    </div>
+
+    <div class="rf-done-card" id="rf-done-stage" hidden>
+      <div class="rf-done-check">✓</div>
+      <h2 style="margin:0 0 6px; font-size:21px; color:#15803d;">¡Listo! Imagen subida</h2>
+      <p style="margin:0 0 14px; font-size:13.5px; color:var(--muted); line-height:1.45;">
+        La imagen de referencia ya quedó guardada en el servicio y se mostrará automáticamente en el calendario. Ya puedes cerrar esta página.
+      </p>
+      <div class="rf-preview-box" id="rf-done-preview" style="min-height:120px;"></div>
+      <button type="button" class="rf-btn" id="btn-close-page" style="width:100%;">Cerrar</button>
+    </div>
+  </main>
+
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="js/firebase-config.js"></script>
+  <script>
+    (() => {
+      'use strict';
+
+      const COL_MAP = {
+        a: 'tb_pv_apartados',
+        e: 'tb_calendar_events',
+        r: 'tb_retoques',
+        tb_pv_apartados: 'tb_pv_apartados',
+        tb_calendar_events: 'tb_calendar_events',
+        tb_retoques: 'tb_retoques',
+      };
+
+      const params = new URLSearchParams(window.location.search);
+      const rawCol = String(params.get('c') || 'tb_pv_apartados').trim();
+      const colKey = COL_MAP[rawCol] || 'tb_pv_apartados';
+      const docId = String(params.get('d') || '').trim();
+      const itemIdx = Math.max(0, parseInt(params.get('i') || '0', 10) || 0);
+      const folioParam = String(params.get('f') || '').trim();
+
+      const folioEl = document.getElementById('rf-folio-label');
+      const metaEl = document.getElementById('rf-meta-box');
+      const previewEl = document.getElementById('rf-preview-box');
+      const statusEl = document.getElementById('rf-status-msg');
+      const saveBtn = document.getElementById('btn-save-ref-photo');
+      const camInput = document.getElementById('rf-input-camera');
+      const galInput = document.getElementById('rf-input-gallery');
+      const uploadStage = document.getElementById('rf-upload-stage');
+      const doneStage = document.getElementById('rf-done-stage');
+      const donePreview = document.getElementById('rf-done-preview');
+
+      if (folioParam && folioEl) {
+        folioEl.textContent = `Total Beauty · ${folioParam}`;
+      }
+
+      let db = null;
+      let resolvedDocId = docId;
+      let loadedRecord = null;
+      let loadedRawDoc = null;
+      let compressedDataUrl = '';
+
+      function escapeHtml(s) {
+        return String(s == null ? '' : s)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function initDb() {
+        if (typeof firebase === 'undefined' || !window.TB_FIREBASE_CONFIG) return null;
+        try {
+          if (!firebase.apps.length) firebase.initializeApp(window.TB_FIREBASE_CONFIG);
+          return firebase.firestore();
+        } catch {
+          return null;
+        }
+      }
+
+      function extractMetaInfo(rec) {
+        if (!rec) return { client: 'Clienta', service: 'Servicio agendado', date: '', time: '', existingImg: '' };
+        if (colKey === 'tb_pv_apartados') {
+          const items = Array.isArray(rec.items) ? rec.items : [];
+          const it = items[itemIdx] || items[0] || {};
+          return {
+            client: rec.client || 'Clienta',
+            service: it.name || 'Servicio Apartado',
+            date: it.date || rec.appointmentDate || '',
+            time: it.time || rec.appointmentTime || '',
+            existingImg: it.referenceImage || rec.referenceImage || '',
+          };
+        }
+        if (colKey === 'tb_retoques') {
+          return {
+            client: rec.clientName || 'Clienta',
+            service: rec.servicesText || 'Retoque',
+            date: rec.retoqueDateKey || '',
+            time: rec.retoqueTime || '',
+            existingImg: rec.referenceImage || '',
+          };
+        }
+        return {
+          client: rec.client || 'Clienta',
+          service: rec.service || rec.title || 'Cita agendada',
+          date: rec.date || '',
+          time: rec.time || '',
+          existingImg: rec.referenceImage || '',
+        };
+      }
+
+      async function loadServiceDoc() {
+        if (!docId) {
+          metaEl.innerHTML = '<strong style="color:#b91c1c;">Enlace incompleto: falta identificador del servicio.</strong>';
+          return;
+        }
+        db = initDb();
+        if (db) {
+          try {
+            const colRef = db.collection('kubo_collections').doc(colKey).collection('items');
+            let snap;
+            try {
+              snap = await colRef.doc(docId).get({ source: 'server' });
+            } catch {
+              snap = await colRef.doc(docId).get();
+            }
+            if (snap && snap.exists) {
+              const raw = snap.data() || {};
+              loadedRawDoc = raw;
+              loadedRecord = raw.payload && typeof raw.payload === 'object' ? raw.payload : raw;
+            } else {
+              // Fallback: match by id or folio across Firestore items
+              const allSnap = await colRef.get();
+              const folioNum = folioParam ? parseInt(folioParam.replace(/\D/g, ''), 10) : NaN;
+              (allSnap.docs || []).some((d) => {
+                const raw = d.data() || {};
+                const rec = raw.payload && typeof raw.payload === 'object' ? raw.payload : raw;
+                const recId = String((rec && rec.id) || d.id || '');
+                const matchesId = recId === docId;
+                const matchesFolio = Number.isFinite(folioNum) && Number(rec && rec.folio) === folioNum;
+                if (matchesId || matchesFolio) {
+                  loadedRawDoc = raw;
+                  loadedRecord = rec;
+                  resolvedDocId = d.id;
+                  return true;
+                }
+                return false;
+              });
+            }
+          } catch {
+            // Try localStorage fallback below
+          }
+        }
+        if (!loadedRecord) {
+          try {
+            const arr = JSON.parse(localStorage.getItem(colKey) || '[]');
+            loadedRecord = Array.isArray(arr) ? arr.find((x) => x && (String(x.id) === docId || String(x._docId) === docId)) : null;
+          } catch {
+            loadedRecord = null;
+          }
+        }
+        if (!loadedRecord) {
+          metaEl.innerHTML = '<strong style="color:#b91c1c;">No se encontró esta cita o ya fue eliminada.</strong>';
+          return;
+        }
+        const info = extractMetaInfo(loadedRecord);
+        metaEl.innerHTML = `
+          <div><strong>Clienta:</strong> ${escapeHtml(info.client)}</div>
+          <div><strong>Servicio:</strong> ${escapeHtml(info.service)}</div>
+          ${info.date ? `<div><strong>Cita:</strong> ${escapeHtml(info.date)}${info.time ? ` · ${escapeHtml(info.time)}` : ''}</div>` : ''}
+        `;
+        if (info.existingImg) {
+          previewEl.innerHTML = `<img src="${info.existingImg}" alt="Imagen actual de referencia" />`;
+        }
+      }
+
+      function compressImageFile(file) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onerror = () => reject(new Error('No se pudo leer la imagen.'));
+          reader.onload = () => {
+            const img = new Image();
+            img.onerror = () => reject(new Error('Archivo de imagen inválido.'));
+            img.onload = () => {
+              const maxSide = 720;
+              let w = img.width || 720;
+              let h = img.height || 720;
+              if (w > maxSide || h > maxSide) {
+                if (w >= h) {
+                  h = Math.round((h * maxSide) / w);
+                  w = maxSide;
+                } else {
+                  w = Math.round((w * maxSide) / h);
+                  h = maxSide;
+                }
+              }
+              const canvas = document.createElement('canvas');
+              canvas.width = w;
+              canvas.height = h;
+              const ctx = canvas.getContext('2d');
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(0, 0, w, h);
+              ctx.drawImage(img, 0, 0, w, h);
+              // Output compact Base64 data URL (safe under Firestore 1 MB document limit)
+              let base64Url = canvas.toDataURL('image/jpeg', 0.72);
+              if (base64Url.length > 620000) base64Url = canvas.toDataURL('image/jpeg', 0.55);
+              if (base64Url.length > 620000) base64Url = canvas.toDataURL('image/jpeg', 0.40);
+              resolve(base64Url);
+            };
+            img.src = String(reader.result || '');
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+
+      async function handleFileSelect(ev) {
+        const file = ev && ev.target && ev.target.files && ev.target.files[0];
+        if (!file) return;
+        statusEl.textContent = 'Optimizando imagen...';
+        saveBtn.disabled = true;
+        try {
+          compressedDataUrl = await compressImageFile(file);
+          previewEl.innerHTML = `<img src="${compressedDataUrl}" alt="Vista previa" />`;
+          saveBtn.disabled = false;
+          statusEl.textContent = 'Imagen lista. Toca "Guardar Imagen".';
+        } catch (err) {
+          compressedDataUrl = '';
+          statusEl.textContent = (err && err.message) || 'Error procesando la imagen.';
+        }
+      }
+
+      async function saveUploadedImage() {
+        if (!compressedDataUrl || !loadedRecord) return;
+        saveBtn.disabled = true;
+        saveBtn.textContent = 'Guardando en agenda...';
+        statusEl.textContent = '';
+
+        const nowIso = new Date().toISOString();
+        let nextRecord = { ...loadedRecord };
+        if (colKey === 'tb_pv_apartados') {
+          const items = Array.isArray(nextRecord.items) ? nextRecord.items.map((it) => ({ ...it })) : [];
+          if (items[itemIdx]) {
+            items[itemIdx].referenceImage = compressedDataUrl;
+            items[itemIdx].referenceImageAt = nowIso;
+          } else {
+            nextRecord.referenceImage = compressedDataUrl;
+            nextRecord.referenceImageAt = nowIso;
+          }
+          nextRecord.items = items;
+        } else {
+          nextRecord.referenceImage = compressedDataUrl;
+          nextRecord.referenceImageAt = nowIso;
+        }
+
+        let savedRemote = false;
+        if (db && resolvedDocId) {
+          try {
+            const docRef = db.collection('kubo_collections').doc(colKey).collection('items').doc(resolvedDocId);
+            const serverTs = (typeof firebase !== 'undefined' && firebase.firestore && firebase.firestore.FieldValue)
+              ? firebase.firestore.FieldValue.serverTimestamp()
+              : nowIso;
+            const latestSnap = await docRef.get();
+            const latestRaw = latestSnap && latestSnap.exists ? (latestSnap.data() || {}) : (loadedRawDoc || {});
+            const latestRec = latestRaw.payload && typeof latestRaw.payload === 'object' ? latestRaw.payload : nextRecord;
+            const finalRec = { ...latestRec };
+            if (colKey === 'tb_pv_apartados') {
+              const items = Array.isArray(finalRec.items) ? finalRec.items.map((it) => ({ ...it })) : [];
+              if (items[itemIdx]) {
+                items[itemIdx].referenceImage = compressedDataUrl;
+                items[itemIdx].referenceImageAt = nowIso;
+              } else {
+                finalRec.referenceImage = compressedDataUrl;
+                finalRec.referenceImageAt = nowIso;
+              }
+              finalRec.items = items;
+            } else {
+              finalRec.referenceImage = compressedDataUrl;
+              finalRec.referenceImageAt = nowIso;
+            }
+            await docRef.set({
+              payload: finalRec,
+              orderIndex: Number.isFinite(Number(latestRaw.orderIndex)) ? Number(latestRaw.orderIndex) : 0,
+              updatedBy: 'qr_phone_upload',
+              updatedAt: serverTs,
+            });
+            savedRemote = true;
+          } catch (err) {
+            statusEl.textContent = `No se pudo guardar en Firebase (${(err && err.message) || 'error'}).`;
+            saveBtn.disabled = false;
+            saveBtn.textContent = '💾 Guardar Imagen';
+            return;
+          }
+        }
+
+        try {
+          const arr = JSON.parse(localStorage.getItem(colKey) || '[]');
+          if (Array.isArray(arr)) {
+            const idx = arr.findIndex((x) => x && (String(x.id) === docId || String(x._docId) === docId));
+            if (idx !== -1) {
+              arr[idx] = nextRecord;
+              localStorage.setItem(colKey, JSON.stringify(arr));
+            }
+          }
+        } catch {
+          // Ignore local cache update if standalone phone origin
+        }
+
+        if (uploadStage) uploadStage.hidden = true;
+        if (doneStage) doneStage.hidden = false;
+        if (donePreview) donePreview.innerHTML = `<img src="${compressedDataUrl}" alt="Imagen guardada" />`;
+        if (savedRemote) {
+          setTimeout(() => {
+            try { window.close(); } catch { /* ignore */ }
+          }, 900);
+        }
+      }
+
+      document.getElementById('btn-take-photo').addEventListener('click', () => camInput && camInput.click());
+      document.getElementById('btn-pick-gallery').addEventListener('click', () => galInput && galInput.click());
+      camInput.addEventListener('change', handleFileSelect);
+      galInput.addEventListener('change', handleFileSelect);
+      saveBtn.addEventListener('click', saveUploadedImage);
+      document.getElementById('btn-close-page').addEventListener('click', () => {
+        try { window.close(); } catch { /* ignore */ }
+      });
+
+      window.TBRefFoto = { extractMetaInfo };
+      loadServiceDoc();
+    })();
+  </script>
+</body>
+</html>

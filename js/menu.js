@@ -107,14 +107,18 @@
 
     const cardMap = [
       { elId: 'card-pv', section: 'pv', label: 'Punto de Venta' },
+      { elId: 'card-apartados', section: 'pv', label: 'Apartados y Citas' },
+      { elId: 'card-ventas-dia', section: 'pv', label: 'Ventas del Día' },
+      { elId: 'card-cotizacion', section: 'cotizacion', label: 'Cotizaciones' },
       { elId: 'card-productos', section: 'prod', label: 'Productos (POS Independiente)' },
       { elId: 'card-tdl', section: 'tdl', label: 'Tarjetas Digitales de Regalo' },
       { elId: 'btn-menu-retoques-more', section: 'retoque', label: 'Seguimiento de Retoques', containerId: 'card-retoques' },
       { elId: 'card-checador', section: 'checador', label: 'Checador' },
       { elId: 'card-academia', section: 'academia', label: 'Gestión de Academia' },
-      { elId: 'card-egresos', section: 'egresos', label: 'Egresos' },
       { elId: 'card-resdia', section: 'resdia', label: 'Resumen del Día' },
+      { elId: 'card-resgen', section: 'resgen', label: 'Resumen General' },
       { elId: 'card-depositos', section: 'depositos', label: 'Registrar Depósito' },
+      { elId: 'card-entregar', section: 'entregar', label: 'Entregar Dinero' },
       { elId: 'card-auditoria', section: 'auditoria', label: 'Auditoría de Caja' },
       { elId: 'card-dashboard', section: 'dashboard', label: 'Dashboard' },
       { elId: 'card-admin', section: 'ad', label: 'Administración' },
@@ -129,10 +133,18 @@
       const allowed = hasAccess(cfg.section);
       if (!allowed) {
         cardEl.classList.add('locked');
+        cardEl.style.display = 'none';
+        cardEl.hidden = true;
+        cardEl.setAttribute('aria-hidden', 'true');
         targetEl.addEventListener('click', (e) => {
           e.preventDefault();
           showToast(`No tienes permiso en tu política de seguridad para entrar a ${cfg.label}.`, 'error', 4000);
         });
+      } else {
+        cardEl.classList.remove('locked');
+        cardEl.style.display = '';
+        cardEl.hidden = false;
+        cardEl.removeAttribute('aria-hidden');
       }
     });
 
@@ -413,6 +425,16 @@
     if (!Ledger) return;
 
     const ctx = Ledger.getPendingDepositContext();
+    const folioPill = document.getElementById('menu-deposit-folio-pill');
+    if (folioPill) {
+      const rawExpected = Math.max(0, Number(ctx.expectedAvailable) || 0);
+      const rounded = Ledger.roundMoney(rawExpected);
+      const numericStr = Math.abs(rounded - Math.round(rounded)) < 0.001
+        ? String(Math.round(rounded))
+        : rounded.toFixed(2);
+      folioPill.textContent = `Folio:${numericStr}-TBSA`;
+    }
+
     const depBadge = document.getElementById('menu-deposit-status-badge');
     const depSub = document.getElementById('menu-deposit-subtitle');
     if (depBadge) {
@@ -499,6 +521,53 @@
     }
   }
 
+  function renderApartadosMenuBadge() {
+    const badgeEl = document.getElementById('menu-apartados-badge');
+    if (!badgeEl) return;
+    try {
+      const raw = localStorage.getItem('tb_pv_apartados');
+      const list = raw ? JSON.parse(raw) : [];
+      const activeCount = Array.isArray(list) ? list.filter((a) => a && a.status !== 'completed').length : 0;
+      if (activeCount > 0) {
+        badgeEl.className = 'badge badge-success tabular';
+        badgeEl.textContent = `${activeCount} activo${activeCount === 1 ? '' : 's'}`;
+      } else {
+        badgeEl.className = 'badge badge-station';
+        badgeEl.textContent = 'Uso Diario';
+      }
+    } catch {
+      badgeEl.textContent = 'Uso Diario';
+    }
+  }
+
+  function renderCotizacionesMenuBadge() {
+    const badgeEl = document.getElementById('menu-cotizacion-badge');
+    if (!badgeEl) return;
+    try {
+      const raw = localStorage.getItem('tb_quotes');
+      const list = raw ? JSON.parse(raw) : [];
+      const count = Array.isArray(list) ? list.length : 0;
+      badgeEl.className = 'badge badge-success tabular';
+      badgeEl.textContent = count > 0 ? `${count} guardada${count === 1 ? '' : 's'}` : 'Precio Libre';
+    } catch {
+      badgeEl.textContent = 'Precio Libre';
+    }
+  }
+
+  function renderEntregarMenuWidget() {
+    const badgeEl = document.getElementById('menu-entregar-badge');
+    const subEl = document.getElementById('menu-entregar-subtitle');
+    if (!badgeEl) return;
+    const Ledger = window.TBCashLedger;
+    if (!Ledger || typeof Ledger.computeSalonTotalBalance !== 'function') return;
+    const bal = Ledger.computeSalonTotalBalance();
+    badgeEl.className = bal.totalDisponible < 0 ? 'badge badge-danger tabular' : 'badge badge-station tabular';
+    badgeEl.textContent = `Total: ${formatMenuMoney(bal.totalDisponible)}`;
+    if (subEl) {
+      subEl.textContent = `Dinero 100% salón (sin productos): ${formatMenuMoney(bal.totalDisponible)}. Registra entregas con monto y concepto.`;
+    }
+  }
+
   function renderProductsMenuWidget() {
     const badgeEl = document.getElementById('menu-prod-badge');
     const subEl = document.getElementById('menu-prod-subtitle');
@@ -567,8 +636,22 @@
     ) {
       renderDepositAndAuditWidgets(false);
     }
+    if (
+      ev.key === 'tb_calendar_events' ||
+      ev.key === 'tb_pv_apartados' ||
+      ev.key === 'tb_apartados_weekly_transfers' ||
+      ev.key === 'tb_prod_cash_moves'
+    ) {
+      renderWeeklyApartadosTransferAlert();
+    }
     if (ev.key === 'tb_gift_cards') {
       renderGiftCardsMenuBadge();
+    }
+    if (ev.key === 'tb_pv_apartados') {
+      renderApartadosMenuBadge();
+    }
+    if (ev.key === 'tb_quotes') {
+      renderCotizacionesMenuBadge();
     }
     if (ev.key && ev.key.startsWith('tb_prod_')) {
       renderProductsMenuWidget();
@@ -580,6 +663,10 @@
       ev.key === 'tb_egresos'
     ) {
       renderDailySummaryInMenu();
+      renderEntregarMenuWidget();
+    }
+    if (ev.key === 'tb_salon_entregas') {
+      renderEntregarMenuWidget();
     }
   });
 
@@ -605,7 +692,7 @@
     }
 
     const nowMs = Date.now();
-    const activePending = (priceAuthState.pendingCodes || []).filter((c) => c && c.code && Number(c.expiresAtMs || 0) > nowMs);
+    const activePending = (priceAuthState.pendingCodes || []).filter((c) => c && (c.status === 'pending' || !c.status) && Number(c.expiresAtMs || 0) > nowMs);
     const activeNotices = (priceAuthState.usedNotices || []).filter((n) => n && n.status === 'used');
 
     if (activePending.length === 0 && activeNotices.length === 0) {
@@ -619,24 +706,24 @@
         const leftMs = Number(item.expiresAtMs || 0) - nowMs;
         return `
           <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:14px; padding:16px 20px; border-radius:16px; background:linear-gradient(135deg,#1d1624 0%,#2d1e29 100%); border:1.5px solid rgba(244,211,139,0.55); box-shadow:0 12px 28px rgba(18,12,22,0.22); color:#f8f4ed;">
-            <div style="display:flex; flex-direction:column; gap:4px;">
+            <div style="display:flex; flex-direction:column; gap:4px; min-width:220px; flex:1;">
               <div style="display:inline-flex; align-items:center; gap:8px;">
-                <span style="padding:3px 10px; border-radius:999px; background:rgba(244,211,139,0.18); border:1px solid rgba(244,211,139,0.45); color:#f4d38b; font-size:11px; font-weight:800; letter-spacing:0.06em; text-transform:uppercase;">🔑 Solicitud de Clave · Precio</span>
+                <span style="padding:3px 10px; border-radius:999px; background:rgba(244,211,139,0.18); border:1px solid rgba(244,211,139,0.45); color:#f4d38b; font-size:11px; font-weight:800; letter-spacing:0.06em; text-transform:uppercase;">🔔 Solicitud de Cambio de Precio</span>
                 <span class="tabular" data-price-countdown="${escapeHtml(item.id)}" style="font-size:12px; font-weight:700; color:#fde68a;">Vigencia: ${formatCountdownSeconds(leftMs)}</span>
               </div>
               <div style="font-size:14.5px; font-weight:700; color:#ffffff;">
-                ${escapeHtml(item.requestedByName || item.requestedByUsername || 'Trabajador')} solicitó modificar precio (${escapeHtml(item.targetLabel || 'Ticket / Apartado')})
+                ${escapeHtml(item.requestedByName || item.requestedByUsername || 'Trabajador')} solicita autorización para modificar precio (${escapeHtml(item.targetLabel || 'Ticket / Apartado')})
               </div>
-              <div style="font-size:12.5px; color:rgba(248,244,237,0.8);">
-                Comparte esta clave única con el trabajador (caduca automáticamente en cuanto la introduzca o a los 5 minutos).
+              <div style="font-size:12.5px; color:rgba(248,244,237,0.82);">
+                Presiona <strong>Aceptar</strong> para validar en su equipo en tiempo real y permitirle cambiar el precio de inmediato.
               </div>
             </div>
-            <div style="display:flex; align-items:center; gap:10px;">
-              <div class="tabular" style="padding:10px 18px; border-radius:12px; background:rgba(255,255,255,0.1); border:1.5px dashed #f4d38b; font-size:24px; font-weight:900; letter-spacing:0.18em; color:#f4d38b;">
-                ${escapeHtml(item.code)}
-              </div>
-              <button type="button" class="btn-secondary btn-sm" data-copy-price-code="${escapeHtml(item.code)}" style="padding:10px 14px; border-radius:10px; background:rgba(244,211,139,0.2); border:1px solid rgba(244,211,139,0.5); color:#f4d38b; font-weight:700; cursor:pointer;">
-                Copiar
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <button type="button" data-reject-price-req="${escapeHtml(item.id)}" style="padding:10px 14px; border-radius:10px; background:rgba(220,38,38,0.18); border:1px solid rgba(248,113,113,0.5); color:#fecaca; font-size:13px; font-weight:700; cursor:pointer;">
+                Rechazar
+              </button>
+              <button type="button" data-approve-price-req="${escapeHtml(item.id)}" style="padding:10px 18px; border-radius:10px; border:none; background:linear-gradient(135deg,#22c55e,#16a34a); color:#ffffff; font-size:13.5px; font-weight:800; cursor:pointer; box-shadow:0 6px 14px rgba(34,197,94,0.32);">
+                ✓ Aceptar cambio de precio
               </button>
             </div>
           </div>
@@ -670,6 +757,39 @@
     if (!isPriv || !container) return;
 
     container.addEventListener('click', async (e) => {
+      const approveBtn = e.target.closest('[data-approve-price-req]');
+      if (approveBtn) {
+        const reqId = approveBtn.dataset.approvePriceReq;
+        approveBtn.disabled = true;
+        approveBtn.textContent = 'Autorizando...';
+        const res = window.TBFirebaseSync && typeof window.TBFirebaseSync.approvePriceAuthRequest === 'function'
+          ? await window.TBFirebaseSync.approvePriceAuthRequest(reqId, activeUser)
+          : { ok: false, error: 'Firebase Sync no disponible.' };
+        if (res && res.ok) {
+          priceAuthState.pendingCodes = (priceAuthState.pendingCodes || []).filter((c) => String(c.id) !== String(reqId));
+          renderPriceAuthBanners();
+          showToast('✓ Cambio de precio autorizado en tiempo real.', 'success');
+        } else {
+          approveBtn.disabled = false;
+          approveBtn.textContent = '✓ Aceptar cambio de precio';
+          showToast((res && res.error) || 'No se pudo autorizar.', 'error');
+        }
+        return;
+      }
+
+      const rejectBtn = e.target.closest('[data-reject-price-req]');
+      if (rejectBtn) {
+        const reqId = rejectBtn.dataset.rejectPriceReq;
+        rejectBtn.disabled = true;
+        if (window.TBFirebaseSync && typeof window.TBFirebaseSync.rejectPriceAuthRequest === 'function') {
+          await window.TBFirebaseSync.rejectPriceAuthRequest(reqId, activeUser);
+        }
+        priceAuthState.pendingCodes = (priceAuthState.pendingCodes || []).filter((c) => String(c.id) !== String(reqId));
+        renderPriceAuthBanners();
+        showToast('Solicitud de cambio de precio rechazada.', 'info');
+        return;
+      }
+
       const copyBtn = e.target.closest('[data-copy-price-code]');
       if (copyBtn) {
         const code = copyBtn.dataset.copyPriceCode || '';
@@ -718,13 +838,111 @@
     }
   }
 
+  function setupMenuQuickFilters() {
+    const searchInput = document.getElementById('menu-quick-search');
+    const catButtons = document.querySelectorAll('[data-menu-cat]');
+    if (!searchInput && !catButtons.length) return;
+
+    const categoryMembership = {
+      daily: new Set(['card-pv', 'card-apartados', 'card-ventas-dia', 'card-productos', 'card-resdia', 'card-resgen', 'card-daily-summary', 'card-service-counter']),
+      clients: new Set(['card-retoques', 'card-apartados', 'card-cotizacion', 'card-calendario', 'card-tdl', 'card-academia']),
+      admin: new Set(['card-checador', 'card-depositos', 'card-entregar', 'card-dashboard', 'card-auditoria', 'card-admin', 'card-manual']),
+    };
+
+    let activeCat = 'all';
+    const applyFilter = () => {
+      const q = (searchInput && searchInput.value ? searchInput.value : '').trim().toLowerCase();
+      document.querySelectorAll('.menu-cards-grid > .module-card').forEach((card) => {
+        if (card.classList && card.classList.contains('locked')) {
+          card.style.display = 'none';
+          return;
+        }
+        const cid = card.id || '';
+        const catOk = activeCat === 'all' || (categoryMembership[activeCat] && categoryMembership[activeCat].has(cid));
+        const text = (card.textContent || '').toLowerCase();
+        const searchOk = !q || text.includes(q);
+        card.style.display = catOk && searchOk ? '' : 'none';
+      });
+    };
+
+    if (searchInput) {
+      searchInput.addEventListener('input', applyFilter);
+    }
+    catButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeCat = (btn.dataset && btn.dataset.menuCat) || 'all';
+        catButtons.forEach((b) => b.classList.toggle('active', b === btn));
+        applyFilter();
+      });
+    });
+  }
+
+  function renderWeeklyApartadosTransferAlert() {
+    const container = document.getElementById('menu-weekly-apt-transfer-alert');
+    if (!container) return;
+
+    const isPriv = activeUser.role === 'Administrador' || activeUser.role === 'Gerente';
+    const Ledger = window.TBCashLedger;
+    if (!isPriv || !Ledger || typeof Ledger.computeApartadosBoxSummary !== 'function') {
+      container.style.display = 'none';
+      container.innerHTML = '';
+      return;
+    }
+
+    const refNow = window.__TB_DEBUG_NOW_DATE instanceof Date ? window.__TB_DEBUG_NOW_DATE : new Date();
+    const box = Ledger.computeApartadosBoxSummary(refNow);
+    const amount = Number(box.endOfWeekTransferAmount || 0);
+    if (amount <= 0 || !Array.isArray(box.eligibleEvents) || box.eligibleEvents.length === 0) {
+      container.style.display = 'none';
+      container.innerHTML = '';
+      return;
+    }
+
+    const amountTxt = formatMenuMoney(amount);
+    const foliosTxt = box.eligibleEvents.map((i) => `${escapeHtml(i.folioLabel)} (${escapeHtml(i.client)})`).join(', ');
+    container.style.display = 'flex';
+    container.innerHTML = `
+      <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:14px; padding:16px 20px; border-radius:16px; background:linear-gradient(135deg,#fffbeb 0%,#fef3c7 100%); border:1.5px solid #f59e0b; box-shadow:0 10px 24px rgba(180,83,9,0.14); color:#78350f;">
+        <div style="display:flex; flex-direction:column; gap:4px; min-width:220px; flex:1;">
+          <span style="font-size:11.5px; font-weight:800; letter-spacing:0.06em; text-transform:uppercase; color:#b45309;">📦 Cierre Semanal · Caja de Apartados → Caja de Productos</span>
+          <strong style="font-size:15.5px; color:#451a03;">
+            Fin de semana: se deben pasar <span class="tabular">${escapeHtml(amountTxt)}</span> retenidos de citas canceladas a Caja de Productos para gastos.
+          </strong>
+          <span style="font-size:12px; color:#92400e;">Cancelaciones incluidas: ${foliosTxt}</span>
+        </div>
+        <button type="button" id="btn-menu-transfer-apt-cancelled" style="padding:10px 18px; border-radius:11px; border:none; background:linear-gradient(135deg,#d97706,#b45309); color:#ffffff; font-size:13px; font-weight:800; cursor:pointer; box-shadow:0 6px 14px rgba(180,83,9,0.28);">
+          Pasar ${escapeHtml(amountTxt)} a Caja de Productos
+        </button>
+      </div>
+    `;
+
+    const transferBtn = document.getElementById('btn-menu-transfer-apt-cancelled');
+    if (transferBtn) {
+      transferBtn.addEventListener('click', () => {
+        const res = Ledger.transferCancelledApartadosToProductos(activeUser, { refDate: refNow });
+        if (!res.ok) {
+          showToast(res.error || 'No se pudo realizar el traspaso.', 'error');
+          return;
+        }
+        renderWeeklyApartadosTransferAlert();
+        renderProductsMenuWidget();
+        showToast(`Se pasaron ${formatMenuMoney(res.amount)} de Caja de Apartados a Caja de Productos para gastos.`, 'success', 5000);
+      });
+    }
+  }
+
   renderUserContext();
   renderRetoquesPreview();
   renderDailySummaryInMenu();
   renderDepositAndAuditWidgets(true);
+  renderWeeklyApartadosTransferAlert();
   renderProductsMenuWidget();
   renderGiftCardsMenuBadge();
+  renderApartadosMenuBadge();
+  renderCotizacionesMenuBadge();
+  renderEntregarMenuWidget();
   renderMonthlyServiceCounters();
+  setupMenuQuickFilters();
   initPriceAuthBannerWatcher();
   updateClock();
   setInterval(updateClock, 1000);

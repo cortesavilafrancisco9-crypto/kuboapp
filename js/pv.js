@@ -117,12 +117,18 @@
 
     // Daily view state
     dailyDate: getLocalDateKey(new Date()),
+    weeklyBoxDate: getLocalDateKey(new Date()),
 
     // Period view state
     periodMode: 'week', // 'week' | 'month' | 'year'
     periodWeekRef: getLocalDateKey(new Date()),
     periodMonthRef: getLocalMonthKey(new Date()),
     periodYearRef: new Date().getFullYear(),
+
+    // Config catalog filter & sort state
+    configServicesSort: 'station_az',
+    configServicesStationFilter: 'all',
+    configServicesSearch: '',
   };
 
   // =========================================================================
@@ -413,14 +419,15 @@
     return hashAccessKey(String(rawInput || '').trim()) === CONFIG_ACCESS_DIGEST;
   }
 
-  let allowConfigWithoutCash = false;
+  const NO_CASH_REQUIRED_TABS = new Set(['apartados', 'dia', 'config']);
+  let manualCashOpenRequested = false;
+  let lastNonConfigTab = 'vender';
 
   function promptConfigAccess() {
     openModal({
       title: 'Acceso a Configuración',
       onClose: () => {
         if (!state.configUnlocked && !isCashRegisterOpen()) {
-          allowConfigWithoutCash = false;
           syncCashRegisterLockUi();
         }
       },
@@ -442,9 +449,7 @@
             if (!input) return;
             if (verifyConfigKey(input.value)) {
               state.configUnlocked = true;
-              if (!isCashRegisterOpen()) {
-                allowConfigWithoutCash = true;
-              }
+              manualCashOpenRequested = false;
               closeModal();
               switchTab('config');
               showToast('Acceso concedido a Configuración.', 'success');
@@ -477,18 +482,36 @@
       promptConfigAccess();
       return;
     }
-    if (!isCashRegisterOpen() && tabName !== 'config') {
-      allowConfigWithoutCash = false;
-      state.activeTab = 'vender';
-      syncCashRegisterLockUi();
-      showToast('Debes aperturar la caja para usar esta sección.', 'info');
-      return;
+    manualCashOpenRequested = false;
+    if (tabName !== 'config') {
+      lastNonConfigTab = tabName;
     }
     state.activeTab = tabName;
 
     document.querySelectorAll('.nav-btn').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.tab === tabName);
     });
+
+    const railEl = document.getElementById('tb-master-rail');
+    if (railEl) {
+      railEl.querySelectorAll('.tb-rail-link').forEach((lnk) => {
+        const rk = lnk.getAttribute('data-rail-key');
+        const activeMatch =
+          (tabName === 'apartados' && rk === 'apartados') ||
+          (tabName === 'dia' && rk === 'ventas-dia') ||
+          (tabName === 'vender' && rk === 'pv');
+        lnk.classList.toggle('active', activeMatch);
+      });
+    }
+    const pvQuickBar = document.getElementById('tb-pv-quick-bar');
+    if (pvQuickBar) {
+      pvQuickBar.querySelectorAll('.tb-auto-subtab-pill').forEach((pill) => {
+        pill.classList.toggle('active', pill.dataset && pill.dataset.pvTab === tabName);
+      });
+    }
+
+    const gearBtn = document.getElementById('btn-pv-config-gear');
+    if (gearBtn) gearBtn.classList.toggle('active', tabName === 'config');
 
     document.querySelectorAll('.tab-panel').forEach((panel) => {
       panel.classList.toggle('active', panel.id === `tab-${tabName}`);
@@ -502,15 +525,21 @@
     syncCashRegisterLockUi();
   }
 
+  window.__TB_PV_SWITCH_TAB = switchTab;
+
   function updateSidebarStats() {
     const todayKey = getLocalDateKey(new Date());
     const todayCount = state.sales.filter((s) => s.dateKey === todayKey).length;
     const activeApartados = state.apartados.filter((a) => a.status !== 'completed').length;
 
-    document.getElementById('sidebar-stations-count').textContent = String(state.stations.length);
-    document.getElementById('sidebar-services-count').textContent = String(state.services.length);
-    document.getElementById('sidebar-apartados-count').textContent = String(activeApartados);
-    document.getElementById('sidebar-today-count').textContent = String(todayCount);
+    const stEl = document.getElementById('sidebar-stations-count');
+    const svEl = document.getElementById('sidebar-services-count');
+    const aptEl = document.getElementById('sidebar-apartados-count');
+    const tdEl = document.getElementById('sidebar-today-count');
+    if (stEl) stEl.textContent = String(state.stations.length);
+    if (svEl) svEl.textContent = String(state.services.length);
+    if (aptEl) aptEl.textContent = String(activeApartados);
+    if (tdEl) tdEl.textContent = String(todayCount);
   }
 
   function renderAll() {
@@ -518,7 +547,6 @@
     renderPosView();
     renderApartadosView();
     renderDailyView();
-    renderPeriodsView();
     renderConfigView();
   }
 
@@ -527,7 +555,6 @@
     if (state.activeTab === 'vender') renderPosView();
     if (state.activeTab === 'apartados') renderApartadosView();
     if (state.activeTab === 'dia') renderDailyView();
-    if (state.activeTab === 'periodos') renderPeriodsView();
     if (state.activeTab === 'config') renderConfigView();
   }
 
@@ -541,6 +568,34 @@
     renderTicket();
   }
 
+  function compareEsText(a, b) {
+    return String(a || '').trim().localeCompare(String(b || '').trim(), 'es', { sensitivity: 'base', numeric: true });
+  }
+
+  function getSortedStationsList() {
+    return [...state.stations].sort((a, b) => compareEsText(a && a.name, b && b.name));
+  }
+
+  function sortServicesList(list, mode = 'station_az') {
+    const arr = Array.isArray(list) ? [...list] : [];
+    if (mode === 'default') return arr;
+    const stationRankName = (srv) => {
+      const hasValidStation = Boolean(srv && srv.stationId && state.stations.some((s) => s.id === srv.stationId));
+      return hasValidStation ? getStationName(srv.stationId) : '\uffffSin estación';
+    };
+    return arr.sort((a, b) => {
+      if (mode === 'az') return compareEsText(a && a.name, b && b.name);
+      if (mode === 'za') return compareEsText(b && b.name, a && a.name);
+      if (mode === 'station_za') {
+        const stCmp = compareEsText(stationRankName(a), stationRankName(b));
+        return stCmp !== 0 ? stCmp : compareEsText(b && b.name, a && a.name);
+      }
+      // Default: 'station_az' (Por Estación A->Z y luego Abecedario A->Z)
+      const stCmp = compareEsText(stationRankName(a), stationRankName(b));
+      return stCmp !== 0 ? stCmp : compareEsText(a && a.name, b && b.name);
+    });
+  }
+
   function renderPosStationFilters() {
     const container = document.getElementById('pos-station-filters');
     if (state.posStationFilter !== 'all' && !state.stations.some((s) => s.id === state.posStationFilter)) {
@@ -549,7 +604,7 @@
 
     const pills = [
       `<button type="button" class="pill-btn ${state.posStationFilter === 'all' ? 'active' : ''}" data-station="all">Todas</button>`,
-      ...state.stations.map(
+      ...getSortedStationsList().map(
         (station) =>
           `<button type="button" class="pill-btn ${state.posStationFilter === station.id ? 'active' : ''}" data-station="${escapeHtml(station.id)}">${escapeHtml(station.name)}</button>`
       ),
@@ -585,16 +640,19 @@
     }
 
     const query = state.posSearch.trim().toLowerCase();
-    const filtered = state.services.filter((service) => {
-      const matchesStation =
-        state.posStationFilter === 'all' || service.stationId === state.posStationFilter;
-      const stationName = getStationName(service.stationId).toLowerCase();
-      const matchesQuery =
-        !query ||
-        service.name.toLowerCase().includes(query) ||
-        stationName.includes(query);
-      return matchesStation && matchesQuery;
-    });
+    const filtered = sortServicesList(
+      state.services.filter((service) => {
+        const matchesStation =
+          state.posStationFilter === 'all' || service.stationId === state.posStationFilter;
+        const stationName = getStationName(service.stationId).toLowerCase();
+        const matchesQuery =
+          !query ||
+          service.name.toLowerCase().includes(query) ||
+          stationName.includes(query);
+        return matchesStation && matchesQuery;
+      }),
+      'station_az'
+    );
 
     if (filtered.length === 0) {
       container.innerHTML = `
@@ -692,11 +750,16 @@
     let pendingReqId = null;
     let consumed = false;
     let timerId = null;
+    let stopWatchingStatus = null;
 
     const cleanup = () => {
       if (timerId) {
         clearInterval(timerId);
         timerId = null;
+      }
+      if (typeof stopWatchingStatus === 'function') {
+        stopWatchingStatus();
+        stopWatchingStatus = null;
       }
       if (pendingReqId && !consumed && window.TBFirebaseSync && typeof window.TBFirebaseSync.cancelPriceAuthCode === 'function') {
         const idToCancel = pendingReqId;
@@ -705,11 +768,11 @@
       }
     };
 
-    const showEnterCodeStage = (reqData) => {
+    const showWaitingApprovalStage = (reqData) => {
       pendingReqId = reqData.id;
       const expiresAtMs = Number(reqData.expiresAtMs || (Date.now() + 5 * 60 * 1000));
 
-      modalTitleEl.textContent = 'Ingresar Clave de Autorización';
+      modalTitleEl.textContent = 'Esperando Autorización';
       modalBodyEl.innerHTML = `
         <div class="confirm-card">
           <div class="confirm-row">
@@ -717,16 +780,12 @@
             <strong>${escapeHtml(targetLabel || 'Modificación de precio')}</strong>
           </div>
           <div class="confirm-row">
-            <span>Vigencia restante</span>
+            <span>Vigencia de solicitud</span>
             <strong class="tabular" id="modal-price-auth-countdown" style="color:var(--accent-primary-hover);">${formatAuthCountdown(expiresAtMs - Date.now())}</strong>
           </div>
         </div>
-        <p style="margin:10px 0 12px; font-size:13px; color:var(--text-muted); line-height:1.45;">
-          La clave ya se envió al Menú Principal de Gerente / Administrador. Pídela e ingrésala abajo (caduca en cuanto se valida).
-        </p>
-        <div class="form-group" style="margin-bottom:6px;">
-          <label class="form-label" for="modal-price-auth-code">Clave única de autorización</label>
-          <input type="text" class="form-control tabular" id="modal-price-auth-code" placeholder="Ej. K7M9P2" autocomplete="off" style="text-transform:uppercase; letter-spacing:0.14em; font-weight:700; font-size:16px;" />
+        <div id="modal-price-auth-status-box" style="margin:12px 0 8px; padding:12px 14px; border-radius:12px; background:#fffbeb; border:1.5px solid rgba(217,119,6,0.38); color:#92400e; font-size:13px; font-weight:700; line-height:1.45;">
+          ⏳ Solicitud enviada. En cuanto un Administrador o Gerente presione <strong>Aceptar</strong> en su sistema, se abrirá automáticamente la edición de precio.
         </div>
         <div id="modal-price-auth-error" style="min-height:18px; font-size:12.5px; font-weight:600; color:var(--danger, #b91c1c);"></div>
       `;
@@ -736,18 +795,14 @@
       const cancelBtn = document.createElement('button');
       cancelBtn.type = 'button';
       cancelBtn.className = 'btn btn-secondary';
-      cancelBtn.textContent = 'Cancelar';
+      cancelBtn.textContent = 'Cancelar solicitud';
       cancelBtn.addEventListener('click', () => {
         closeModal();
       });
+      modalFooterEl.appendChild(cancelBtn);
 
-      const verifyBtn = document.createElement('button');
-      verifyBtn.type = 'button';
-      verifyBtn.className = 'btn btn-primary';
-      verifyBtn.textContent = 'Validar clave';
-
-      const codeInput = document.getElementById('modal-price-auth-code');
       const errEl = document.getElementById('modal-price-auth-error');
+      const statusBoxEl = document.getElementById('modal-price-auth-status-box');
       const countdownEl = document.getElementById('modal-price-auth-countdown');
 
       timerId = setInterval(() => {
@@ -756,71 +811,67 @@
         if (left <= 0) {
           clearInterval(timerId);
           timerId = null;
-          if (errEl) errEl.textContent = 'La clave expiró (vigencia de 5 minutos). Cancela y solicita una nueva.';
-          if (verifyBtn) verifyBtn.disabled = true;
-          if (codeInput) codeInput.disabled = true;
+          consumed = true;
+          if (typeof stopWatchingStatus === 'function') {
+            stopWatchingStatus();
+            stopWatchingStatus = null;
+          }
+          if (statusBoxEl) {
+            statusBoxEl.style.background = '#fef2f2';
+            statusBoxEl.style.borderColor = 'rgba(220,38,38,0.38)';
+            statusBoxEl.style.color = '#991b1b';
+            statusBoxEl.textContent = 'La solicitud expiró (5 minutos). Cierra e intenta nuevamente.';
+          }
+          cancelBtn.textContent = 'Cerrar';
         }
       }, 1000);
 
-      const submitCode = async () => {
-        const entered = codeInput ? codeInput.value.trim() : '';
-        if (!entered) {
-          if (errEl) errEl.textContent = 'Ingresa la clave compartida por Gerencia o Administración.';
-          if (codeInput) codeInput.focus();
-          return;
-        }
-        if (!window.TBFirebaseSync || typeof window.TBFirebaseSync.consumePriceAuthCode !== 'function') {
-          if (errEl) errEl.textContent = 'Firebase no disponible para validar la clave.';
-          return;
-        }
-        verifyBtn.disabled = true;
-        verifyBtn.textContent = 'Validando...';
-        if (errEl) errEl.textContent = '';
-
-        const res = await window.TBFirebaseSync.consumePriceAuthCode({
-          requestId: pendingReqId,
-          code: entered,
-        });
-
-        if (!res || !res.ok) {
-          verifyBtn.disabled = Boolean(res && res.expired);
-          verifyBtn.textContent = 'Validar clave';
-          if (res && res.expired) {
+      if (window.TBFirebaseSync && typeof window.TBFirebaseSync.watchPriceAuthRequestStatus === 'function') {
+        stopWatchingStatus = window.TBFirebaseSync.watchPriceAuthRequestStatus(pendingReqId, (statusEvt) => {
+          if (!statusEvt || consumed) return;
+          if (statusEvt.status === 'approved') {
             consumed = true;
-            if (codeInput) codeInput.disabled = true;
+            pendingReqId = null;
+            if (timerId) {
+              clearInterval(timerId);
+              timerId = null;
+            }
+            if (typeof stopWatchingStatus === 'function') {
+              stopWatchingStatus();
+              stopWatchingStatus = null;
+            }
+            closeModal();
+            showToast(`Autorización aceptada por ${statusEvt.approvedByName || 'Gerencia'}. Ya puedes modificar el precio.`, 'success');
+            onAuthorized();
+            return;
           }
-          if (errEl) errEl.textContent = (res && res.error) || 'Clave incorrecta o expirada.';
-          if (codeInput && !codeInput.disabled) {
-            codeInput.focus();
-            codeInput.select();
-          }
-          return;
-        }
-
-        consumed = true;
-        pendingReqId = null;
-        if (timerId) {
-          clearInterval(timerId);
-          timerId = null;
-        }
-        closeModal();
-        showToast('Clave autorizada y eliminada del servidor. Ya puedes modificar el precio.', 'success');
-        onAuthorized();
-      };
-
-      verifyBtn.addEventListener('click', submitCode);
-      if (codeInput) {
-        codeInput.addEventListener('keydown', (ev) => {
-          if (ev.key === 'Enter') {
-            ev.preventDefault();
-            submitCode();
+          if (statusEvt.status === 'rejected') {
+            consumed = true;
+            pendingReqId = null;
+            if (timerId) {
+              clearInterval(timerId);
+              timerId = null;
+            }
+            if (statusBoxEl) {
+              statusBoxEl.style.background = '#fef2f2';
+              statusBoxEl.style.borderColor = 'rgba(220,38,38,0.38)';
+              statusBoxEl.style.color = '#991b1b';
+              statusBoxEl.textContent = `Solicitud rechazada por ${statusEvt.rejectedByName || 'Administración'}.`;
+            }
+            cancelBtn.textContent = 'Cerrar';
+            if (errEl) errEl.textContent = 'No se autorizó la modificación de precio.';
+          } else if (statusEvt.status === 'expired' || statusEvt.status === 'cancelled') {
+            consumed = true;
+            pendingReqId = null;
+            if (timerId) {
+              clearInterval(timerId);
+              timerId = null;
+            }
+            if (errEl) errEl.textContent = 'La solicitud expiró o fue cancelada.';
+            cancelBtn.textContent = 'Cerrar';
           }
         });
-        setTimeout(() => codeInput.focus(), 40);
       }
-
-      modalFooterEl.appendChild(cancelBtn);
-      modalFooterEl.appendChild(verifyBtn);
     };
 
     openModal({
@@ -838,14 +889,14 @@
           </div>
         </div>
         <p style="margin:12px 0 6px; font-size:13.5px; line-height:1.5; color:var(--text-main);">
-          La modificación de precios debe ser autorizada con una clave única generada por el servidor (vigencia de 5 minutos, caduca al usarse).
+          La modificación de precios requiere autorización en tiempo real de un <strong>Administrador o Gerente</strong>. Envía la solicitud y espera a que la acepten desde su sistema.
         </p>
         <div id="modal-price-req-error" style="min-height:18px; font-size:12.5px; font-weight:600; color:var(--danger, #b91c1c);"></div>
       `,
       buttons: [
         { label: 'Cancelar', className: 'btn btn-secondary' },
         {
-          label: 'Solicitar clave',
+          label: 'Solicitar autorización',
           className: 'btn btn-primary',
           closeOnClick: false,
           onClick: async () => {
@@ -853,12 +904,12 @@
             const reqBtns = modalFooterEl.querySelectorAll('button');
             const reqBtn = reqBtns[1];
             if (!window.TBFirebaseSync || typeof window.TBFirebaseSync.requestPriceAuthCode !== 'function') {
-              if (errBox) errBox.textContent = 'No se detectó Firebase Sync para generar clave del servidor.';
+              if (errBox) errBox.textContent = 'No se detectó Firebase Sync para enviar la solicitud.';
               return;
             }
             if (reqBtn) {
               reqBtn.disabled = true;
-              reqBtn.textContent = 'Solicitando clave...';
+              reqBtn.textContent = 'Enviando solicitud...';
             }
             if (errBox) errBox.textContent = '';
 
@@ -871,13 +922,13 @@
             if (!res || !res.ok) {
               if (reqBtn) {
                 reqBtn.disabled = false;
-                reqBtn.textContent = 'Solicitar clave';
+                reqBtn.textContent = 'Solicitar autorización';
               }
-              if (errBox) errBox.textContent = (res && res.error) || 'No se pudo solicitar la clave en Firebase.';
+              if (errBox) errBox.textContent = (res && res.error) || 'No se pudo enviar la solicitud en Firebase.';
               return;
             }
 
-            showEnterCodeStage(res);
+            showWaitingApprovalStage(res);
           },
         },
       ],
@@ -1073,7 +1124,102 @@
     return state.sales.filter((s) => normalizeWhatsappNumber(s.whatsapp) === normalized).length;
   }
 
-  function generateUniqueCouponCode() {
+  const VISIT_COUPON_MILESTONES = [
+    {
+      visits: 10,
+      codePrefix: 'CEJAS',
+      reward: 'Laminado de cejas gratis',
+      shortTitle: 'Laminado de Cejas GRATIS',
+      couponType: 'milestone_10_laminado',
+      applyType: 'free_gift',
+      discountPercent: 100,
+    },
+    {
+      visits: 17,
+      codePrefix: 'GEL',
+      reward: 'Gel gratis',
+      shortTitle: 'Gel GRATIS',
+      couponType: 'milestone_17_gel',
+      applyType: 'free_gift',
+      discountPercent: 100,
+    },
+    {
+      visits: 28,
+      codePrefix: 'LIFT',
+      reward: 'Lifting de pestañas con 80% de descuento',
+      shortTitle: 'Lifting de Pestañas (80% OFF)',
+      couponType: 'milestone_28_lifting80',
+      applyType: 'percent_target',
+      discountPercent: 80,
+      targetKind: 'lifting',
+    },
+    {
+      visits: 35,
+      codePrefix: 'UNAS',
+      reward: 'Uñas acrílicas con 80% de descuento',
+      shortTitle: 'Uñas Acrílicas (80% OFF)',
+      couponType: 'milestone_35_acrilicas80',
+      applyType: 'percent_target',
+      discountPercent: 80,
+      targetKind: 'acrylic_nails',
+    },
+  ];
+
+  function getCouponMilestoneForVisit(visitNumber) {
+    const n = Number(visitNumber) || 0;
+    return VISIT_COUPON_MILESTONES.find((m) => m.visits === n) || null;
+  }
+
+  function getVisitProgressState(visitNumber) {
+    const n = Math.max(0, Number(visitNumber) || 0);
+    const exactMilestone = getCouponMilestoneForVisit(n);
+    const nextMilestone = VISIT_COUPON_MILESTONES.find((m) => m.visits > n) || null;
+    const prevBoundary = [...VISIT_COUPON_MILESTONES].reverse().find((m) => m.visits < n);
+    const startAt = prevBoundary ? prevBoundary.visits : 0;
+
+    if (exactMilestone) {
+      return {
+        visitNumber: n,
+        exactMilestone,
+        nextMilestone: exactMilestone,
+        span: Math.max(1, exactMilestone.visits - startAt),
+        progressInSpan: Math.max(1, exactMilestone.visits - startAt),
+        remaining: 0,
+        badgeLabel: `${n} / ${exactMilestone.visits}`,
+        ratio: 1,
+      };
+    }
+
+    if (nextMilestone) {
+      const span = Math.max(1, nextMilestone.visits - startAt);
+      const progressInSpan = Math.max(0, n - startAt);
+      const remaining = Math.max(0, nextMilestone.visits - n);
+      return {
+        visitNumber: n,
+        exactMilestone: null,
+        nextMilestone,
+        span,
+        progressInSpan,
+        remaining,
+        badgeLabel: `${n} / ${nextMilestone.visits}`,
+        ratio: Math.min(1, progressInSpan / span),
+      };
+    }
+
+    return {
+      visitNumber: n,
+      exactMilestone: null,
+      nextMilestone: null,
+      span: 10,
+      progressInSpan: 10,
+      remaining: 0,
+      badgeLabel: `${n} visitas`,
+      ratio: 1,
+    };
+  }
+
+  function generateUniqueCouponCode(prefix = 'CEJAS') {
+    const cleanPrefix = String(prefix || 'CEJAS').toUpperCase();
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     let code = '';
     do {
@@ -1081,18 +1227,40 @@
       for (let i = 0; i < 4; i += 1) {
         suffix += chars[Math.floor(Math.random() * chars.length)];
       }
-      code = `CEJAS-${suffix}`;
-    } while (state.coupons.some((c) => c.code.toUpperCase() === code));
+      code = `${cleanPrefix}-${suffix}`;
+    } while (state.coupons.some((c) => String(c.code || '').toUpperCase() === code));
     return code;
+  }
+
+  function generateMilestoneCouponForVisit(visitNumber, normalizedWa, clientName, dateKey, now = new Date()) {
+    const milestone = getCouponMilestoneForVisit(visitNumber);
+    if (!milestone || !normalizedWa) return null;
+
+    const newCoupon = {
+      code: generateUniqueCouponCode(milestone.codePrefix),
+      phoneNormalized: normalizedWa,
+      clientName,
+      reward: milestone.reward,
+      shortTitle: milestone.shortTitle,
+      couponType: milestone.couponType,
+      discountType: milestone.applyType === 'percent_target' ? milestone.targetKind : 'free_gift',
+      discountPercent: milestone.discountPercent,
+      targetKind: milestone.targetKind || null,
+      createdAt: now.toISOString(),
+      createdDateKey: dateKey,
+      visitNumber,
+      used: false,
+      usedAt: null,
+      usedDateKey: null,
+      usedByName: null,
+    };
+    state.coupons.unshift(newCoupon);
+    return newCoupon;
   }
 
   function getSalonServicePerformers() {
     const users = loadJson('tb_users', []);
     return users.filter((u) => u && u.active && u.performsServices === true);
-  }
-
-  function isPercentLashesCoupon(coupon) {
-    return Boolean(coupon && (coupon.discountType === 'percent_lashes' || coupon.couponType === 'uso_imagen_pestanas'));
   }
 
   function isLashesServiceItem(item) {
@@ -1101,13 +1269,77 @@
     return /pestañ|pestan|lash|extensi|rimel|lifting/i.test(text);
   }
 
+  function isLiftingServiceItem(item) {
+    if (!item) return false;
+    const text = `${item.stationName || ''} ${item.name || ''}`.toLowerCase();
+    return /lifting/i.test(text);
+  }
+
+  function isAcrylicNailsServiceItem(item) {
+    if (!item) return false;
+    const text = `${item.stationName || ''} ${item.name || ''}`.toLowerCase();
+    return /acr[ií]lic|uñ|una|manicure/i.test(text);
+  }
+
+  function getCouponRuleMeta(coupon) {
+    if (!coupon) return null;
+    if (coupon.discountType === 'percent_lashes' || coupon.couponType === 'uso_imagen_pestanas') {
+      return {
+        isPercentDiscount: true,
+        pct: Number(coupon.discountPercent || 10),
+        label: `${Number(coupon.discountPercent || 10)}% OFF Pestañas`,
+        sub: 'Uso de imagen · Descuento aplicado',
+        emptyHint: `El cupón ${coupon.code} aplica ${Number(coupon.discountPercent || 10)}% OFF en servicios de pestañas. Agrega un servicio de pestañas al ticket.`,
+        matcher: isLashesServiceItem,
+      };
+    }
+    if (coupon.couponType === 'milestone_28_lifting80' || coupon.targetKind === 'lifting') {
+      const pct = Number(coupon.discountPercent || 80);
+      return {
+        isPercentDiscount: true,
+        pct,
+        label: `Lifting de Pestañas · ${pct}% OFF`,
+        sub: 'Recompensa por 28 visitas · Descuento aplicado',
+        emptyHint: `El cupón ${coupon.code} aplica ${pct}% OFF en Lifting de pestañas. Agrega el servicio de Lifting al ticket.`,
+        matcher: isLiftingServiceItem,
+      };
+    }
+    if (coupon.couponType === 'milestone_35_acrilicas80' || coupon.targetKind === 'acrylic_nails') {
+      const pct = Number(coupon.discountPercent || 80);
+      return {
+        isPercentDiscount: true,
+        pct,
+        label: `Uñas Acrílicas · ${pct}% OFF`,
+        sub: 'Recompensa por 35 visitas · Descuento aplicado',
+        emptyHint: `El cupón ${coupon.code} aplica ${pct}% OFF en Uñas acrílicas. Agrega un servicio de Uñas acrílicas al ticket.`,
+        matcher: isAcrylicNailsServiceItem,
+      };
+    }
+    const rewardTitle = coupon.shortTitle || coupon.reward || 'Laminado de cejas gratis';
+    const visitsLabel = Number(coupon.visitNumber || 0) === 17 ? '17 visitas' : `${Number(coupon.visitNumber || 10)} visitas`;
+    return {
+      isPercentDiscount: false,
+      pct: 100,
+      label: `${rewardTitle} (Cupón ${coupon.code})`,
+      freeTitle: rewardTitle,
+      sub: `Recompensa por ${visitsLabel} · Canjeado`,
+      shortReason: `Recompensa por ${visitsLabel}`,
+      matcher: null,
+    };
+  }
+
+  function isPercentLashesCoupon(coupon) {
+    const meta = getCouponRuleMeta(coupon);
+    return Boolean(meta && meta.isPercentDiscount);
+  }
+
   function getTicketTotals() {
     const subtotalSale = state.cart.reduce((sum, item) => sum + item.salePrice * item.qty, 0);
     let couponDiscount = 0;
-    if (isPercentLashesCoupon(state.appliedCoupon)) {
-      const pct = Number(state.appliedCoupon.discountPercent || 10);
-      const lashesSubtotal = state.cart.filter(isLashesServiceItem).reduce((sum, item) => sum + item.salePrice * item.qty, 0);
-      couponDiscount = Math.round(lashesSubtotal * (pct / 100) * 100) / 100;
+    const rule = getCouponRuleMeta(state.appliedCoupon);
+    if (rule && rule.isPercentDiscount && typeof rule.matcher === 'function') {
+      const matchingSubtotal = state.cart.filter(rule.matcher).reduce((sum, item) => sum + item.salePrice * item.qty, 0);
+      couponDiscount = Math.round(matchingSubtotal * (rule.pct / 100) * 100) / 100;
     }
     const totalSale = Math.max(0, subtotalSale - couponDiscount);
     return { subtotalSale, couponDiscount, totalSale };
@@ -1191,11 +1423,12 @@
       )
       .join('');
 
+    const couponRowMeta = needsCouponPerformer ? getCouponRuleMeta(state.appliedCoupon) : null;
     const couponRowHtml = needsCouponPerformer
       ? `
         <div class="performer-item-row">
           <label class="performer-item-label">
-            <span>1× Laminado de cejas (Cupón)</span>
+            <span>1× ${escapeHtml((couponRowMeta && couponRowMeta.freeTitle) || 'Servicio de Cupón')} (Cupón)</span>
             <span class="badge badge-success">Cupón</span>
           </label>
           <select class="form-control" id="step2-coupon-performer">
@@ -1319,16 +1552,18 @@
 
     const prevVisits = getVisitsCountForPhone(waValue);
     const nextVisit = prevVisits + 1;
-    const isMilestone = nextVisit % 10 === 0;
-    const modProgress = nextVisit % 10 === 0 ? 10 : nextVisit % 10;
+    const prog = getVisitProgressState(nextVisit);
+    const isMilestone = Boolean(prog.exactMilestone);
 
     previewEl.className = isMilestone ? 'visits-preview-box milestone' : 'visits-preview-box';
     previewEl.innerHTML = `
       <strong>Visitas anteriores: ${prevVisits} · Esta venta será su visita #${nextVisit}</strong>
       <span>${
         isMilestone
-          ? '¡Completa 10 visitas hoy! Al confirmar se generará automáticamente su cupón de Laminado de Cejas GRATIS.'
-          : `Progreso: ${modProgress} de 10 visitas para recibir un Laminado de Cejas GRATIS.`
+          ? `¡Completa ${prog.exactMilestone.visits} visitas hoy! Al confirmar se generará automáticamente su cupón de ${escapeHtml(prog.exactMilestone.shortTitle)}.`
+          : prog.nextMilestone
+            ? `Progreso: ${nextVisit} de ${prog.nextMilestone.visits} visitas para recibir ${escapeHtml(prog.nextMilestone.shortTitle)} (te faltan ${prog.remaining}).`
+            : `Clienta frecuente con ${nextVisit} visitas registradas.`
       }</span>
     `;
   }
@@ -1383,9 +1618,10 @@
     }
 
     state.appliedCoupon = coupon;
-    const validLabel = isPercentLashesCoupon(coupon)
-      ? `✓ Cupón <strong>${escapeHtml(coupon.code)}</strong> válido: 10% OFF en servicios de pestañas${coupon.expiryDateKey ? ` (Vigencia ${escapeHtml(coupon.expiryDateKey)})` : ''}`
-      : `✓ Cupón <strong>${escapeHtml(coupon.code)}</strong> válido: Laminado de cejas gratis ($0.00)`;
+    const ruleMeta = getCouponRuleMeta(coupon);
+    const validLabel = ruleMeta && ruleMeta.isPercentDiscount
+      ? `✓ Cupón <strong>${escapeHtml(coupon.code)}</strong> válido: ${escapeHtml(coupon.reward || ruleMeta.label)}${coupon.expiryDateKey ? ` (Vigencia ${escapeHtml(coupon.expiryDateKey)})` : ''}`
+      : `✓ Cupón <strong>${escapeHtml(coupon.code)}</strong> válido: ${escapeHtml(coupon.reward || 'Laminado de cejas gratis')} ($0.00)`;
 
     renderCouponFeedback(
       'valid',
@@ -1412,9 +1648,11 @@
     const paymentMethod = document.getElementById('sale-payment').value || 'Efectivo';
 
     const nextVisit = getVisitsCountForPhone(whatsapp) + 1;
-    const isMilestone = nextVisit % 10 === 0;
+    const reachedMilestone = getCouponMilestoneForVisit(nextVisit);
+    const isMilestone = Boolean(reachedMilestone);
     const { subtotalSale, couponDiscount, totalSale } = getTicketTotals();
-    const isPercentCoupon = isPercentLashesCoupon(state.appliedCoupon);
+    const couponRule = getCouponRuleMeta(state.appliedCoupon);
+    const isPercentCoupon = Boolean(couponRule && couponRule.isPercentDiscount);
 
     const itemsHtml = [
       ...state.cart.map(
@@ -1430,13 +1668,13 @@
             isPercentCoupon
               ? `
           <div class="confirm-row" style="color: var(--success);">
-            <span>Cupón ${escapeHtml(state.appliedCoupon.code)} (10% OFF pestañas)</span>
+            <span>Cupón ${escapeHtml(state.appliedCoupon.code)} (${escapeHtml(couponRule.label)})</span>
             <strong class="tabular">-${formatMoney(couponDiscount)}</strong>
           </div>
         `
               : `
           <div class="confirm-row" style="color: var(--success);">
-            <span>1× Laminado de cejas (Cupón ${escapeHtml(state.appliedCoupon.code)}${state.couponPerformedByName ? ` · Atendió: ${escapeHtml(state.couponPerformedByName)}` : ''})</span>
+            <span>1× ${escapeHtml(couponRule.freeTitle)} (Cupón ${escapeHtml(state.appliedCoupon.code)}${state.couponPerformedByName ? ` · Atendió: ${escapeHtml(state.couponPerformedByName)}` : ''})</span>
             <strong class="tabular">$0.00</strong>
           </div>
         `,
@@ -1473,7 +1711,7 @@
           ? `
             <div class="visits-preview-box milestone">
               <strong>¡Visita #${nextVisit} completada!</strong>
-              <span>Al confirmar esta venta se generará su cupón de Laminado de Cejas GRATIS y aparecerá en su ticket.</span>
+              <span>Al confirmar esta venta se generará su cupón de <strong>${escapeHtml(reachedMilestone.shortTitle)}</strong> y aparecerá en su ticket.</span>
             </div>
           `
           : ''
@@ -1481,7 +1719,7 @@
 
       <div class="ticket-summary">
         <div class="summary-row total" style="border-top: none; padding-top: 0;">
-          <span>Total Venta</span>
+          <span>Total Pagado</span>
           <strong class="tabular">${formatMoney(totalSale)}</strong>
         </div>
       </div>
@@ -1595,16 +1833,17 @@
       return;
     }
 
+    const couponMeta = getCouponRuleMeta(state.appliedCoupon);
     const couponCardHtml = state.appliedCoupon
       ? isPercentCoupon
         ? `
         <div class="ticket-item coupon-ticket-item">
           <div class="ticket-item-info">
-            <h4 style="color: var(--success);">Cupón ${escapeHtml(state.appliedCoupon.code)} · 10% OFF Pestañas</h4>
+            <h4 style="color: var(--success);">Cupón ${escapeHtml(state.appliedCoupon.code)} · ${escapeHtml(couponMeta.label)}</h4>
             <div class="ticket-item-meta">${
               couponDiscount > 0
-                ? 'Aplicado sobre servicios de pestañas'
-                : 'Agrega un servicio de pestañas para aplicar el 10% OFF'
+                ? escapeHtml(couponMeta.sub)
+                : escapeHtml(couponMeta.emptyHint)
             }</div>
           </div>
           <div class="ticket-item-controls">
@@ -1616,8 +1855,8 @@
         : `
         <div class="ticket-item coupon-ticket-item">
           <div class="ticket-item-info">
-            <h4 style="color: var(--success);">Laminado de Cejas (Cupón ${escapeHtml(state.appliedCoupon.code)})</h4>
-            <div class="ticket-item-meta">Recompensa por 10 visitas</div>
+            <h4 style="color: var(--success);">${escapeHtml(couponMeta.freeTitle)} (Cupón ${escapeHtml(state.appliedCoupon.code)})</h4>
+            <div class="ticket-item-meta">${escapeHtml(couponMeta.shortReason)}</div>
           </div>
           <div class="ticket-item-controls">
             <span class="ticket-item-subtotal tabular" style="color: var(--success);">$0.00</span>
@@ -1665,7 +1904,7 @@
   function buildWhatsappUrl(sale) {
     const waNumber = normalizeWhatsappNumber(sale.whatsapp);
     const clientName = sale.client ? ` ${sale.client}` : '';
-    const message = `¡Hola${clientName}! Muchas gracias por tu preferencia en Total Beauty. Recuerda que ahora puedes agendar tus próximas citas directamente aquí en el chat con nuestra IA.`;
+    const message = `¡Hola${clientName}! Muchas gracias por tu preferencia en Total Beauty. Recuerda que puedes pagar tus servicios a quincenas sin tarjeta con Aplazo y visitar nuestra página https://totalbeautysalon.com.mx ✨`;
     return `https://wa.me/${waNumber}?text=${encodeURIComponent(message)}`;
   }
 
@@ -1674,8 +1913,22 @@
 
   function renderCustomerReceiptHtml(sale) {
     const visitNumber = Number(sale.visitNumber) || getVisitsCountForPhone(sale.whatsapp) || 1;
-    const modProgress = visitNumber % 10 === 0 ? 10 : visitNumber % 10;
-    const remainingVisits = 10 - modProgress;
+    const prog = getVisitProgressState(visitNumber);
+    const wonMilestone = sale.generatedCouponCode
+      ? getCouponMilestoneForVisit(visitNumber) || { visits: visitNumber, reward: sale.generatedCouponReward || 'Premio especial', shortTitle: sale.generatedCouponShortTitle || sale.generatedCouponReward || 'Cupón Total Beauty' }
+      : null;
+    const filledSlots = Math.max(0, Math.min(10, Math.round(prog.ratio * 10)));
+    const redeemedMeta = sale.redeemedCouponCode
+      ? getCouponRuleMeta({
+          code: sale.redeemedCouponCode,
+          couponType: sale.couponType,
+          reward: sale.redeemedCouponReward,
+          shortTitle: sale.redeemedCouponShortTitle,
+          discountPercent: sale.couponDiscountPercent,
+          targetKind: sale.couponTargetKind,
+          visitNumber: sale.redeemedCouponVisitNumber,
+        })
+      : null;
 
     const itemsRows = [
       ...sale.items.map(
@@ -1689,14 +1942,14 @@
           </div>
         `
       ),
-      ...(sale.redeemedCouponCode
+      ...(sale.redeemedCouponCode && redeemedMeta
         ? [
-            sale.couponType === 'uso_imagen_pestanas' || Number(sale.couponDiscountAmount || 0) > 0
+            redeemedMeta.isPercentDiscount || Number(sale.couponDiscountAmount || 0) > 0
               ? `
           <div class="receipt-item-row">
             <div>
-              <div class="receipt-item-name" style="color:var(--success);">Cupón ${escapeHtml(sale.redeemedCouponCode)} (10% OFF Pestañas)</div>
-              <div class="receipt-item-sub">Uso de imagen · Descuento aplicado</div>
+              <div class="receipt-item-name" style="color:var(--success);">Cupón ${escapeHtml(sale.redeemedCouponCode)} (${escapeHtml(redeemedMeta.label)})</div>
+              <div class="receipt-item-sub">${escapeHtml(redeemedMeta.sub)}</div>
             </div>
             <div class="receipt-item-amount tabular" style="color:var(--success);">-${formatMoney(sale.couponDiscountAmount || 0)}</div>
           </div>
@@ -1704,8 +1957,8 @@
               : `
           <div class="receipt-item-row">
             <div>
-              <div class="receipt-item-name" style="color:var(--success);">1× Laminado de Cejas (Cupón ${escapeHtml(sale.redeemedCouponCode)})</div>
-              <div class="receipt-item-sub">Recompensa por 10 visitas · Canjeado</div>
+              <div class="receipt-item-name" style="color:var(--success);">1× ${escapeHtml(redeemedMeta.freeTitle)} (Cupón ${escapeHtml(sale.redeemedCouponCode)})</div>
+              <div class="receipt-item-sub">${escapeHtml(redeemedMeta.sub)}</div>
             </div>
             <div class="receipt-item-amount tabular" style="color:var(--success);">$0.00</div>
           </div>
@@ -1714,14 +1967,14 @@
         : []),
     ].join('');
 
-    const dotsHtml = Array.from({ length: 10 }, (_, idx) => `<span class="visit-dot ${idx < modProgress ? 'filled' : ''}"></span>`).join('');
+    const dotsHtml = Array.from({ length: 10 }, (_, idx) => `<span class="visit-dot ${idx < filledSlots ? 'filled' : ''}"></span>`).join('');
 
-    const couponWonHtml = sale.generatedCouponCode
+    const couponWonHtml = sale.generatedCouponCode && wonMilestone
       ? `
         <div class="receipt-coupon-won">
-          <span>¡Felicidades! Completaste 10 visitas</span>
+          <span>¡Felicidades! Completaste ${wonMilestone.visits} visitas</span>
           <strong class="tabular">${escapeHtml(sale.generatedCouponCode)}</strong>
-          <p>Presenta este número de cupón en tu próxima visita para recibir un <strong>Laminado de Cejas GRATIS</strong>.</p>
+          <p>Presenta este número de cupón en tu próxima visita para recibir: <strong>${escapeHtml(wonMilestone.shortTitle)}</strong>.</p>
         </div>
       `
       : '';
@@ -1761,21 +2014,23 @@
         </div>
 
         <div class="receipt-total-banner">
-          <span>Total:</span>
+          <span>Total Pagado:</span>
           <strong class="tabular">${formatMoney(sale.totalSale)}</strong>
         </div>
 
         <div class="receipt-loyalty-card">
           <div class="receipt-loyalty-top">
             <strong>Visitas registradas: ${visitNumber}</strong>
-            <span class="badge badge-station tabular">${modProgress} / 10</span>
+            <span class="badge badge-station tabular">${escapeHtml(prog.badgeLabel)}</span>
           </div>
           <div class="receipt-visit-dots">${dotsHtml}</div>
           <div class="receipt-loyalty-msg">
             ${
-              sale.generatedCouponCode
-                ? '¡Has completado 10 visitas! Tu premio de <strong>Laminado de Cejas GRATIS</strong> está listo.'
-                : `Al completar 10 visitas recibes un <strong>Laminado de Cejas GRATIS</strong> (te ${remainingVisits === 1 ? 'falta 1 visita' : `faltan ${remainingVisits} visitas`}).`
+              wonMilestone
+                ? `¡Has completado ${wonMilestone.visits} visitas! Tu premio de <strong>${escapeHtml(wonMilestone.shortTitle)}</strong> está listo.`
+                : prog.nextMilestone
+                  ? `Al completar ${prog.nextMilestone.visits} visitas recibes <strong>${escapeHtml(prog.nextMilestone.shortTitle)}</strong> (te ${prog.remaining === 1 ? 'falta 1 visita' : `faltan ${prog.remaining} visitas`}).`
+                  : '¡Gracias por ser clienta VIP de Total Beauty!'
             }
           </div>
         </div>
@@ -1794,7 +2049,7 @@
         </div>
 
         <div class="receipt-footer-note">
-          ¡Gracias por tu preferencia!
+          ¡Gracias por tu preferencia! Paga a quincenas con Aplazo y visita totalbeautysalon.com.mx
         </div>
       </div>
     `;
@@ -1929,8 +2184,22 @@
     const contentW = width - padX * 2;
 
     const visitNumber = Number(sale.visitNumber) || getVisitsCountForPhone(sale.whatsapp) || 1;
-    const modProgress = visitNumber % 10 === 0 ? 10 : visitNumber % 10;
-    const remainingVisits = 10 - modProgress;
+    const prog = getVisitProgressState(visitNumber);
+    const wonMilestone = sale.generatedCouponCode
+      ? getCouponMilestoneForVisit(visitNumber) || { visits: visitNumber, reward: sale.generatedCouponReward || 'Premio especial', shortTitle: sale.generatedCouponShortTitle || sale.generatedCouponReward || 'Cupón Total Beauty' }
+      : null;
+    const filledSlots = Math.max(0, Math.min(10, Math.round(prog.ratio * 10)));
+    const redeemedMeta = sale.redeemedCouponCode
+      ? getCouponRuleMeta({
+          code: sale.redeemedCouponCode,
+          couponType: sale.couponType,
+          reward: sale.redeemedCouponReward,
+          shortTitle: sale.redeemedCouponShortTitle,
+          discountPercent: sale.couponDiscountPercent,
+          targetKind: sale.couponTargetKind,
+          visitNumber: sale.redeemedCouponVisitNumber,
+        })
+      : null;
 
     const measureCanvas = document.createElement('canvas');
     const mCtx = measureCanvas.getContext('2d');
@@ -1943,18 +2212,18 @@
         amount: formatMoney(item.salePrice * item.qty),
         isReward: false,
       })),
-      ...(sale.redeemedCouponCode
+      ...(sale.redeemedCouponCode && redeemedMeta
         ? [
-            sale.couponType === 'uso_imagen_pestanas' || Number(sale.couponDiscountAmount || 0) > 0
+            redeemedMeta.isPercentDiscount || Number(sale.couponDiscountAmount || 0) > 0
               ? {
-                  title: `Cupón ${sale.redeemedCouponCode} · 10% OFF Pestañas`,
-                  sub: 'Uso de imagen · Descuento aplicado',
+                  title: `Cupón ${sale.redeemedCouponCode} · ${redeemedMeta.label}`,
+                  sub: redeemedMeta.sub,
                   amount: `-${formatMoney(sale.couponDiscountAmount || 0)}`,
                   isReward: true,
                 }
               : {
-                  title: `1× Laminado de Cejas (Cupón ${sale.redeemedCouponCode})`,
-                  sub: 'Recompensa por 10 visitas · Canjeado',
+                  title: `1× ${redeemedMeta.freeTitle} (Cupón ${sale.redeemedCouponCode})`,
+                  sub: redeemedMeta.sub,
                   amount: '$0.00',
                   isReward: true,
                 },
@@ -2083,7 +2352,7 @@
     ctx.textAlign = 'left';
     ctx.fillStyle = '#5e5563';
     ctx.font = '700 12.5px "Plus Jakarta Sans", "Segoe UI", sans-serif';
-    ctx.fillText('TOTAL DE VENTA', padX + 16, y + 33);
+    ctx.fillText('TOTAL PAGADO', padX + 16, y + 33);
 
     ctx.textAlign = 'right';
     ctx.fillStyle = '#a1723b';
@@ -2106,7 +2375,7 @@
     ctx.textAlign = 'right';
     ctx.fillStyle = '#8a5e2b';
     ctx.font = '700 11.5px "Plus Jakarta Sans", "Segoe UI", sans-serif';
-    ctx.fillText(`${modProgress} / 10`, width - padX - 14, y + 22);
+    ctx.fillText(prog.badgeLabel, width - padX - 14, y + 22);
 
     // 10-slot progress bar
     const barGap = 4;
@@ -2115,22 +2384,24 @@
     for (let i = 0; i < 10; i += 1) {
       const sx = padX + 14 + i * (slotW + barGap);
       drawRoundedRect(ctx, sx, y + 32, slotW, 8, 4);
-      ctx.fillStyle = i < modProgress ? '#b8864b' : '#e6ddd0';
+      ctx.fillStyle = i < filledSlots ? '#b8864b' : '#e6ddd0';
       ctx.fill();
     }
 
     ctx.textAlign = 'left';
     ctx.fillStyle = '#5e5563';
     ctx.font = '500 11px "Plus Jakarta Sans", "Segoe UI", sans-serif';
-    const loyaltyLine = sale.generatedCouponCode
-      ? '¡Completaste 10 visitas! Recibes un Laminado de Cejas GRATIS.'
-      : `Al completar 10 visitas recibes un Laminado de Cejas GRATIS (te ${remainingVisits === 1 ? 'falta 1' : `faltan ${remainingVisits}`}).`;
+    const loyaltyLine = wonMilestone
+      ? `¡Completaste ${wonMilestone.visits} visitas! ${wonMilestone.shortTitle}.`
+      : prog.nextMilestone
+        ? `${prog.nextMilestone.visits} visitas: ${prog.nextMilestone.shortTitle} (faltan ${prog.remaining}).`
+        : '¡Clienta VIP de Total Beauty! Gracias por tu lealtad.';
     ctx.fillText(loyaltyLine, padX + 14, y + 61);
 
     y += loyaltyBoxH;
 
-    // Generated Coupon Box (when reaching 10, 20, 30... visits)
-    if (sale.generatedCouponCode) {
+    // Generated Coupon Box (when reaching milestone 10, 17, 28, or 35 visits)
+    if (sale.generatedCouponCode && wonMilestone) {
       y += 12;
       const cGrad = ctx.createLinearGradient(padX, y, width - padX, y + couponWonBoxH);
       cGrad.addColorStop(0, '#1b151e');
@@ -2145,7 +2416,7 @@
       ctx.textAlign = 'center';
       ctx.fillStyle = '#e4bc7d';
       ctx.font = '700 10px "Plus Jakarta Sans", "Segoe UI", sans-serif';
-      ctx.fillText('¡FELICIDADES! CUPÓN LAMINADO DE CEJAS GRATIS', cx, y + 24);
+      ctx.fillText(`¡FELICIDADES! ${wonMilestone.shortTitle.toUpperCase()}`, cx, y + 24);
 
       ctx.fillStyle = '#ffffff';
       ctx.font = '700 21px "Plus Jakarta Sans", "Segoe UI", sans-serif';
@@ -2167,8 +2438,8 @@
     ctx.textAlign = 'center';
     ctx.fillStyle = '#5e5563';
     ctx.font = '500 11.5px "Plus Jakarta Sans", "Segoe UI", sans-serif';
-    ctx.fillText('¡Gracias por tu preferencia! Agenda tu próxima cita', cx, y);
-    ctx.fillText('directamente en WhatsApp con nuestra IA.', cx, y + 16);
+    ctx.fillText('¡Gracias por tu preferencia! Paga a quincenas con Aplazo', cx, y);
+    ctx.fillText('y visita nuestra página totalbeautysalon.com.mx', cx, y + 16);
 
     return canvas;
   }
@@ -2432,8 +2703,9 @@
       return;
     }
 
-    if (isPercentLashesCoupon(state.appliedCoupon) && !state.cart.some(isLashesServiceItem)) {
-      showToast(`El cupón ${state.appliedCoupon.code} aplica 10% OFF en servicios de pestañas. Agrega un servicio de pestañas al ticket.`, 'error', 4500);
+    const appliedRule = getCouponRuleMeta(state.appliedCoupon);
+    if (appliedRule && appliedRule.isPercentDiscount && !state.cart.some(appliedRule.matcher)) {
+      showToast(appliedRule.emptyHint, 'error', 4500);
       setTicketStep(1);
       return;
     }
@@ -2474,6 +2746,11 @@
     // Redeem coupon if applied in Step 1
     let redeemedCouponCode = null;
     let redeemedCouponType = null;
+    let redeemedCouponReward = null;
+    let redeemedCouponShortTitle = null;
+    let couponDiscountPercent = null;
+    let couponTargetKind = null;
+    let redeemedCouponVisitNumber = null;
     if (state.appliedCoupon) {
       state.coupons = loadJson(STORAGE_KEYS.coupons, []);
       const targetCoupon = state.coupons.find((c) => c.code === state.appliedCoupon.code && !c.used);
@@ -2484,28 +2761,17 @@
         targetCoupon.usedByName = clientName;
         redeemedCouponCode = targetCoupon.code;
         redeemedCouponType = targetCoupon.couponType || null;
+        redeemedCouponReward = targetCoupon.reward || null;
+        redeemedCouponShortTitle = targetCoupon.shortTitle || null;
+        couponDiscountPercent = targetCoupon.discountPercent || null;
+        couponTargetKind = targetCoupon.targetKind || null;
+        redeemedCouponVisitNumber = targetCoupon.visitNumber || null;
       }
     }
 
-    // Generate a new 10-visit coupon when reaching 10, 20, 30... visits
-    let generatedCouponCode = null;
-    if (visitNumber > 0 && visitNumber % 10 === 0) {
-      const newCoupon = {
-        code: generateUniqueCouponCode(),
-        phoneNormalized: normalizedWa,
-        clientName,
-        reward: 'Laminado de cejas gratis',
-        createdAt: now.toISOString(),
-        createdDateKey: dateKey,
-        visitNumber,
-        used: false,
-        usedAt: null,
-        usedDateKey: null,
-        usedByName: null,
-      };
-      state.coupons.unshift(newCoupon);
-      generatedCouponCode = newCoupon.code;
-    }
+    // Generate milestone coupon on exact visits: 10, 17, 28, 35
+    const generatedCoupon = generateMilestoneCouponForVisit(visitNumber, normalizedWa, clientName, dateKey, now);
+    const generatedCouponCode = generatedCoupon ? generatedCoupon.code : null;
 
     const needsRetoque = state.retoqueChoice === 'si';
     const retoqueDateKey = needsRetoque ? state.retoqueDate : '';
@@ -2524,6 +2790,11 @@
       subtotalBeforeCoupon: subtotalSale,
       couponDiscountAmount: redeemedCouponCode ? couponDiscount : 0,
       couponType: redeemedCouponType,
+      redeemedCouponReward,
+      redeemedCouponShortTitle,
+      couponDiscountPercent,
+      couponTargetKind,
+      redeemedCouponVisitNumber,
       totalSale,
       totalSalon,
       visitNumber,
@@ -2532,6 +2803,8 @@
       couponPerformedByUsername: redeemedCouponCode ? state.couponPerformedByUsername : '',
       couponPerformedByName: redeemedCouponCode ? state.couponPerformedByName : '',
       generatedCouponCode,
+      generatedCouponReward: generatedCoupon ? generatedCoupon.reward : null,
+      generatedCouponShortTitle: generatedCoupon ? generatedCoupon.shortTitle : null,
       needsRetoque,
       retoqueDateKey,
     };
@@ -2718,6 +2991,27 @@
           <strong class="tabular">${formatMoney(apartado.remaining)}</strong>
         </div>
 
+        <div class="receipt-arrival-alert" style="margin:12px 0 10px; padding:11px 13px; border-radius:11px; background:#fffbeb; border:2px solid #d97706; color:#78350f; text-align:center;">
+          <div style="font-size:11.5px; font-weight:800; letter-spacing:0.04em; text-transform:uppercase; color:#b45309; margin-bottom:3px;">
+            📌 Importante · Control de Asistencia
+          </div>
+          <div style="font-size:12.5px; font-weight:700; line-height:1.35;">
+            Al llegar, pide en recepción marcar tu llegada al salón para el servicio.
+          </div>
+        </div>
+
+        <div class="receipt-penalty-policy" style="margin:0 0 12px; padding:11px 13px; border-radius:11px; background:#faf6f5; border:1.5px solid #e7d7d9; color:#3f3542; font-size:11px; line-height:1.45;">
+          <div style="font-size:11px; font-weight:800; letter-spacing:0.04em; text-transform:uppercase; color:#881337; margin-bottom:6px;">
+            Políticas de Puntualidad, Reagendas y Cancelación
+          </div>
+          <div style="display:flex; justify-content:space-between; gap:8px; margin-bottom:2px;"><span>• Retraso de 1 a 10 min:</span><strong>Sin penalización</strong></div>
+          <div style="display:flex; justify-content:space-between; gap:8px; margin-bottom:2px;"><span>• Retraso de 11 a 15 min:</span><strong>15% del total del servicio</strong></div>
+          <div style="display:flex; justify-content:space-between; gap:8px; margin-bottom:2px;"><span>• Retraso mayor a 15 min:</span><strong>Reagenda con 17% del total</strong></div>
+          <div style="display:flex; justify-content:space-between; gap:8px; margin-bottom:2px;"><span>• Reagendar +24 h previas (1ª vez):</span><strong>Sin penalización</strong></div>
+          <div style="display:flex; justify-content:space-between; gap:8px; margin-bottom:2px;"><span>• Reagendar 2ª ocasión o más:</span><strong>20% del total del servicio</strong></div>
+          <div style="display:flex; justify-content:space-between; gap:8px;"><span>• Cancelar mismo día o no acudir:</span><strong style="color:#9f1239;">Retención 100% del apartado</strong></div>
+        </div>
+
         <div class="aplazo-promo-card">
           <div class="aplazo-logo-badge" aria-label="Aplazo">
             <img src="imagenes/aplazo.png" alt="Aplazo" class="aplazo-img-logo" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" />
@@ -2758,10 +3052,29 @@
     const clientBoxH = 104;
     const summaryBoxH = 62;
     const remainingBoxH = 56;
+    const arrivalNoticeBoxH = 64;
+    const policyBoxH = 148;
     const aplazoBoxH = 74;
     const footerH = 40;
     const totalHeight =
-      heroH + 20 + clientBoxH + 16 + itemsTotalH + 12 + summaryBoxH + 10 + remainingBoxH + 14 + aplazoBoxH + 14 + footerH + 18;
+      heroH +
+      20 +
+      clientBoxH +
+      16 +
+      itemsTotalH +
+      12 +
+      summaryBoxH +
+      10 +
+      remainingBoxH +
+      12 +
+      arrivalNoticeBoxH +
+      10 +
+      policyBoxH +
+      12 +
+      aplazoBoxH +
+      14 +
+      footerH +
+      18;
 
     const canvas = document.createElement('canvas');
     canvas.width = width * scale;
@@ -2876,7 +3189,59 @@
     ctx.font = '700 21px "Plus Jakarta Sans", "Segoe UI", sans-serif';
     ctx.fillText(formatMoney(apartado.remaining), width - padX - 16, y + 36);
 
-    y += remainingBoxH + 14;
+    y += remainingBoxH + 12;
+    // Visible Reception Check-In Box
+    drawRoundedRect(ctx, padX, y, contentW, arrivalNoticeBoxH, 11);
+    ctx.fillStyle = '#fffbeb';
+    ctx.fill();
+    ctx.strokeStyle = '#d97706';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#b45309';
+    ctx.font = '800 10.5px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    ctx.fillText('IMPORTANTE · CONTROL DE ASISTENCIA', cx, y + 20);
+    ctx.fillStyle = '#78350f';
+    ctx.font = '700 12px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    ctx.fillText('Pide en recepción marcar tu llegada', cx, y + 38);
+    ctx.fillText('al salón para el servicio.', cx, y + 53);
+
+    y += arrivalNoticeBoxH + 10;
+    // Penalty Policy Box
+    drawRoundedRect(ctx, padX, y, contentW, policyBoxH, 11);
+    ctx.fillStyle = '#faf6f5';
+    ctx.fill();
+    ctx.strokeStyle = '#e7d7d9';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#881337';
+    ctx.font = '800 10px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    ctx.fillText('POLÍTICAS DE PUNTUALIDAD Y REAGENDAS', padX + 12, y + 20);
+
+    const policyRows = [
+      ['Retraso 1 a 10 min:', 'Sin penalización'],
+      ['Retraso 11 a 15 min:', '15% del total del servicio'],
+      ['Retraso > 15 min:', 'Reagenda con 17% del total'],
+      ['Reagendar +24h (1ª vez):', 'Sin penalización'],
+      ['Reagendar 2ª ocasión o +:', '20% del total del servicio'],
+      ['Cancelar mismo día / No acudir:', 'Retención 100% apartado'],
+    ];
+    policyRows.forEach(([label, val], idx) => {
+      const ry = y + 39 + idx * 18;
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#4b3f4f';
+      ctx.font = '500 10.5px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+      ctx.fillText(`• ${label}`, padX + 12, ry);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = idx === 5 ? '#9f1239' : '#1a161d';
+      ctx.font = '700 10.5px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+      ctx.fillText(val, width - padX - 12, ry);
+    });
+
+    y += policyBoxH + 12;
     drawAplazoPromoBox(ctx, padX, y, contentW, aplazoBoxH, aplazoImg, '¡Liquida con Aplazo el día de tu cita!');
 
     y += aplazoBoxH + 22;
@@ -2889,7 +3254,24 @@
     return canvas;
   }
 
+  function renderApartadosCashBoxBanner() {
+    const tempEl = document.getElementById('apt-box-temp');
+    const cancEl = document.getElementById('apt-box-cancelled');
+    const totalEl = document.getElementById('apt-box-total');
+    if (!tempEl && !cancEl && !totalEl) return;
+
+    const Ledger = window.TBCashLedger;
+    const box = Ledger && typeof Ledger.computeApartadosBoxSummary === 'function'
+      ? Ledger.computeApartadosBoxSummary()
+      : { temporarilyHeld: 0, cancelledRetainedTotal: 0, totalInApartadosBox: 0 };
+
+    if (tempEl) tempEl.textContent = formatMoney(box.temporarilyHeld);
+    if (cancEl) cancEl.textContent = formatMoney(box.cancelledRetainedTotal);
+    if (totalEl) totalEl.textContent = formatMoney(box.totalInApartadosBox);
+  }
+
   function renderApartadosView() {
+    renderApartadosCashBoxBanner();
     renderApartadosServiceSelect();
     renderApartadoDraftList();
     updateApartadoDraftTotals();
@@ -2914,11 +3296,14 @@
     }
 
     const query = (searchInput ? searchInput.value : '').trim().toLowerCase();
-    const filtered = state.services.filter((srv) => {
-      if (!query) return true;
-      const stationName = getStationName(srv.stationId).toLowerCase();
-      return srv.name.toLowerCase().includes(query) || stationName.includes(query);
-    });
+    const filtered = sortServicesList(
+      state.services.filter((srv) => {
+        if (!query) return true;
+        const stationName = getStationName(srv.stationId).toLowerCase();
+        return srv.name.toLowerCase().includes(query) || stationName.includes(query);
+      }),
+      'station_az'
+    );
 
     if (filtered.length === 0) {
       selectEl.innerHTML = '<option value="">Sin coincidencias para la búsqueda</option>';
@@ -3064,10 +3449,19 @@
 
     document.getElementById('apt-total-display').textContent = formatMoney(total);
     document.getElementById('apt-remaining-display').textContent = formatMoney(remaining);
-    document.getElementById('btn-apt-submit').disabled = state.apartadoDraftItems.length === 0;
+    const aptSubmitBtn = document.getElementById('btn-apt-submit');
+    if (aptSubmitBtn) {
+      const cashOpen = isCashRegisterOpen();
+      aptSubmitBtn.disabled = cashOpen ? state.apartadoDraftItems.length === 0 : false;
+      aptSubmitBtn.textContent = cashOpen ? 'Agendar Apartado' : 'Aperturar Caja para Agendar';
+    }
   }
 
   async function confirmCreateApartado() {
+    if (!isCashRegisterOpen()) {
+      openCashOpenModal('Debes aperturar la caja para poder agendar un apartado o cita.');
+      return;
+    }
     if (state.apartadoDraftItems.length === 0) return;
 
     const clientInput = document.getElementById('apt-client');
@@ -3288,8 +3682,12 @@
                   <td class="text-right">
                     ${
                       canEditRegisteredApartados() && apt.status !== 'completed'
-                        ? `<button type="button" class="btn-edit-ghost" data-edit-apt="${escapeHtml(apt.id)}">Editar</button>
-                           <button type="button" class="btn-edit-ghost" data-manage-apt="${escapeHtml(apt.id)}">Asistencia / Liquidar</button>`
+                        ? `<button type="button" class="btn-edit-ghost" data-edit-apt="${escapeHtml(apt.id)}">Editar</button>`
+                        : ''
+                    }
+                    ${
+                      apt.status !== 'completed'
+                        ? `<button type="button" class="btn-edit-ghost" data-manage-apt="${escapeHtml(apt.id)}">Asistencia / Liquidar</button>`
                         : ''
                     }
                     <button type="button" class="btn-edit-ghost" data-ticket-apt="${escapeHtml(apt.id)}">Ticket</button>
@@ -3448,8 +3846,8 @@
     });
   }
 
-  function openSavedApartadoPriceForm(apartadoId) {
-    if (!canEditRegisteredApartados()) {
+  function openSavedApartadoPriceForm(apartadoId, authorizedViaCode = false) {
+    if (!authorizedViaCode && !canEditRegisteredApartados()) {
       showToast('Solo Administrador o Gerente puede editar Citas y Apartados Registrados.', 'error');
       return;
     }
@@ -3497,10 +3895,6 @@
   }
 
   function openApartadoManageModal(apartadoId) {
-    if (!canEditRegisteredApartados()) {
-      showToast('Solo Administrador o Gerente puede editar o liquidar Citas y Apartados Registrados.', 'error');
-      return;
-    }
     const apt = state.apartados.find((a) => a.id === apartadoId);
     if (!apt || apt.status === 'completed') return;
 
@@ -3582,6 +3976,11 @@
               showToast(`Ingresa un abono entre $0.00 y ${formatMoney(apt.remaining)}.`, 'error');
               return;
             }
+            if ((payAmount > 0 || completeNow) && !isCashRegisterOpen()) {
+              closeModal();
+              openCashOpenModal('Debes aperturar la caja para registrar abonos o liquidar un apartado.');
+              return;
+            }
 
             let modalGcRedeem = null;
             if (payAmount > 0 && payMethod === 'Tarjeta Digital de Regalo') {
@@ -3630,27 +4029,27 @@
               return;
             }
 
-            // Pass completed service to Ventas del Día
+            // Pass completed service to Ventas del Día (transfers full apartado + liquidation from Caja de Apartados -> Caja de Ventas del Día)
+            const Ledger = window.TBCashLedger;
+            const breakdown = Ledger && typeof Ledger.getApartadoPaymentsSalonBreakdown === 'function'
+              ? Ledger.getApartadoPaymentsSalonBreakdown(apt)
+              : [];
+            const apartadoSalonMethods = {};
+            if (breakdown.length > 0) {
+              breakdown.forEach((entry) => {
+                if (entry.salonAmount <= 0) return;
+                const m = (entry.payment && entry.payment.method) || 'Efectivo';
+                apartadoSalonMethods[m] = Math.round(((apartadoSalonMethods[m] || 0) + entry.salonAmount) * 100) / 100;
+              });
+            } else {
+              const totalSal = apt.totalSalon != null ? Number(apt.totalSalon) : Number(apt.totalSale || 0);
+              apartadoSalonMethods[payMethod] = Math.round(totalSal * 100) / 100;
+            }
+
             const visitNumber = getVisitsCountForPhone(apt.phone) + 1;
             const normalizedWa = normalizeWhatsappNumber(apt.phone);
-            let generatedCouponCode = null;
-            if (visitNumber > 0 && visitNumber % 10 === 0 && normalizedWa) {
-              const newCoupon = {
-                code: generateUniqueCouponCode(),
-                phoneNormalized: normalizedWa,
-                clientName: apt.client,
-                reward: 'Laminado de cejas gratis',
-                createdAt: now.toISOString(),
-                createdDateKey: dateKey,
-                visitNumber,
-                used: false,
-                usedAt: null,
-                usedDateKey: null,
-                usedByName: null,
-              };
-              state.coupons.unshift(newCoupon);
-              generatedCouponCode = newCoupon.code;
-            }
+            const generatedCoupon = generateMilestoneCouponForVisit(visitNumber, normalizedWa, apt.client, dateKey, now);
+            const generatedCouponCode = generatedCoupon ? generatedCoupon.code : null;
 
             const newSale = {
               id: generateId('sale'),
@@ -3660,6 +4059,8 @@
               client: apt.client,
               whatsapp: apt.phone,
               paymentMethod: payMethod,
+              apartadoSalonMethods,
+              apartadoPaidAtCompletion: Math.round((Number(apt.paidTotal || 0)) * 100) / 100,
               items: apt.items.map((i) => ({
                 serviceId: i.serviceId,
                 name: i.name,
@@ -3670,10 +4071,12 @@
                 qty: 1,
               })),
               totalSale: apt.totalSale,
-              totalSalon: apt.totalSalon,
+              totalSalon: apt.totalSalon != null ? apt.totalSalon : apt.totalSale,
               visitNumber,
               redeemedCouponCode: null,
               generatedCouponCode,
+              generatedCouponReward: generatedCoupon ? generatedCoupon.reward : null,
+              generatedCouponShortTitle: generatedCoupon ? generatedCoupon.shortTitle : null,
               fromApartadoFolio: apt.folio,
             };
 
@@ -3701,7 +4104,7 @@
       aptPriceBtn.addEventListener('click', () => {
         authorizePriceModification({
           targetLabel: `Apartado ${formatApartadoFolio(apt.folio)} · ${apt.client}`,
-          onAuthorized: () => openSavedApartadoPriceForm(apt.id),
+          onAuthorized: () => openSavedApartadoPriceForm(apt.id, true),
         });
       });
     }
@@ -3731,14 +4134,61 @@
     const apt = state.apartados.find((a) => a.id === apartadoId);
     if (!apt) return;
 
+    const paidRetention = Math.round(Number(apt.paidTotal || apt.deposit || 0) * 100) / 100;
     openModal({
-      title: 'Eliminar Apartado',
-      bodyHtml: `<p>¿Seguro que deseas eliminar el apartado <strong>${formatApartadoFolio(apt.folio)}</strong> de <strong>${escapeHtml(apt.client)}</strong>?</p>`,
+      title: 'Cancelar o Eliminar Apartado',
+      bodyHtml: `<p>¿Qué deseas hacer con el apartado <strong>${formatApartadoFolio(apt.folio)}</strong> de <strong>${escapeHtml(apt.client)}</strong>?</p>
+        ${paidRetention > 0 ? `<p style="font-size:12.5px; color:#92400e; background:#fffbeb; border:1px solid #f59e0b; padding:10px 12px; border-radius:10px; margin-top:8px;">Si cancela el servicio, los <strong>${formatMoney(paidRetention)}</strong> abonados se quedan retenidos en la <strong>Caja de Apartados</strong> para pasar a Caja de Productos al final de la semana.</p>` : ''}`,
       buttons: [
-        { label: 'Cancelar', className: 'btn btn-secondary' },
+        { label: 'Volver', className: 'btn btn-secondary' },
+        ...(paidRetention > 0
+          ? [{
+              label: 'Cancelar Servicio (Retener en Caja Apartados)',
+              className: 'btn btn-primary',
+              onClick: () => {
+                const Ledger = window.TBCashLedger;
+                const breakdown = Ledger && typeof Ledger.getApartadoPaymentsSalonBreakdown === 'function'
+                  ? Ledger.getApartadoPaymentsSalonBreakdown(apt)
+                  : [];
+                const retainedSalon = breakdown.length > 0
+                  ? Math.round(breakdown.reduce((s, e) => s + e.salonAmount, 0) * 100) / 100
+                  : paidRetention;
+                const firstItem = (apt.items && apt.items[0]) || {};
+                const now = new Date();
+                const cancelEvent = {
+                  id: `canc_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+                  folio: apt.folio,
+                  folioLabel: formatApartadoFolio(apt.folio),
+                  client: apt.client || 'Clienta',
+                  phone: apt.phone || '',
+                  stationName: firstItem.stationName || 'Salón',
+                  service: (apt.items || []).map((i) => i.name).join(', ') || 'Servicio apartado',
+                  date: firstItem.date || getLocalDateKey(now),
+                  time: firstItem.time || '10:00',
+                  notes: 'Apartado cancelado desde PV (dinero retenido en Caja de Apartados)',
+                  cancelledFromApartado: true,
+                  retainedAmountGross: paidRetention,
+                  retainedAmountSalon: retainedSalon,
+                  payments: Array.isArray(apt.payments) ? apt.payments : [],
+                  totalSale: apt.totalSale,
+                  totalSalon: apt.totalSalon != null ? apt.totalSalon : apt.totalSale,
+                  status: 'cancelled',
+                  cancelledAt: now.toISOString(),
+                  cancelledDateKey: getLocalDateKey(now),
+                };
+                const existingEvents = loadJson('tb_calendar_events', []);
+                existingEvents.push(cancelEvent);
+                localStorage.setItem('tb_calendar_events', JSON.stringify(existingEvents));
+                state.apartados = state.apartados.filter((a) => a.id !== apartadoId);
+                saveState();
+                renderAll();
+                showToast(`Servicio cancelado: ${formatMoney(retainedSalon)} retenidos en Caja de Apartados.`, 'info');
+              },
+            }]
+          : []),
         {
-          label: 'Eliminar',
-          className: 'btn btn-primary',
+          label: paidRetention > 0 ? 'Eliminar sin retener (Error captura)' : 'Eliminar',
+          className: 'btn btn-secondary',
           onClick: () => {
             state.apartados = state.apartados.filter((a) => a.id !== apartadoId);
             saveState();
@@ -3779,73 +4229,193 @@
     return Math.round(payAmt * ratio * 100) / 100;
   }
 
+  function getRecordDateKey(explicitDateKey, timestampIso) {
+    if (explicitDateKey && /^\d{4}-\d{2}-\d{2}$/.test(String(explicitDateKey).trim())) {
+      return String(explicitDateKey).trim();
+    }
+    if (timestampIso) {
+      const dt = new Date(timestampIso);
+      if (!Number.isNaN(dt.getTime())) return getLocalDateKey(dt);
+    }
+    return '';
+  }
+
+  function renderWeeklySalesBoxCard() {
+    const labelEl = document.getElementById('weekly-box-range-label');
+    const totalEl = document.getElementById('weekly-box-total');
+    const directEl = document.getElementById('weekly-box-direct');
+    const compAptEl = document.getElementById('weekly-box-completed-apt');
+    const stripEl = document.getElementById('weekly-box-days-strip');
+    if (!labelEl && !totalEl && !stripEl) return;
+
+    const Ledger = window.TBCashLedger;
+    const refDate = state.weeklyBoxDate || state.dailyDate || getLocalDateKey(new Date());
+    const box = Ledger && typeof Ledger.computeWeeklySalesBox === 'function'
+      ? Ledger.computeWeeklySalesBox(refDate)
+      : {
+          label: '—',
+          grossWeekTotal: 0,
+          directSalesTotal: 0,
+          completedApartadosTotal: 0,
+          days: [],
+        };
+
+    if (labelEl) labelEl.textContent = box.label;
+    if (totalEl) totalEl.textContent = formatMoney(box.grossWeekTotal);
+    if (directEl) directEl.textContent = formatMoney(box.directSalesTotal);
+    if (compAptEl) compAptEl.textContent = formatMoney(box.completedApartadosTotal);
+
+    if (stripEl) {
+      const dayLabels = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+      const selectedDate = state.dailyDate || getLocalDateKey(new Date());
+      stripEl.innerHTML = (box.days || [])
+        .map((d, idx) => {
+          const isSel = d.dateKey === selectedDate;
+          const shortNum = d.dateKey ? d.dateKey.slice(8, 10) : '';
+          return `
+            <div style="padding:7px 8px; border-radius:10px; border:1px solid ${isSel ? 'var(--accent-primary)' : 'var(--border-subtle)'}; background:${isSel ? 'rgba(139,116,235,0.12)' : 'var(--bg-surface-alt)'}; text-align:center;">
+              <div style="font-size:10.5px; font-weight:700; color:var(--text-secondary);">${dayLabels[idx] || ''} ${escapeHtml(shortNum)}</div>
+              <strong class="tabular" style="font-size:12.5px; color:${d.total > 0 ? 'var(--success)' : 'var(--text-primary)'};">${formatMoney(d.total)}</strong>
+            </div>
+          `;
+        })
+        .join('');
+    }
+  }
+
   function renderDailyView() {
+    const selectedDate = state.dailyDate || getLocalDateKey(new Date());
     const dateInput = document.getElementById('daily-date-input');
-    dateInput.value = state.dailyDate;
-    document.getElementById('daily-date-label').textContent = formatReadableDate(state.dailyDate);
+    dateInput.value = selectedDate;
+    document.getElementById('daily-date-label').textContent = formatReadableDate(selectedDate);
+
+    renderWeeklySalesBoxCard();
 
     const daySales = state.sales
-      .filter((sale) => sale.dateKey === state.dailyDate)
+      .filter((sale) => sale && getRecordDateKey(sale.dateKey, sale.timestamp) === selectedDate)
       .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
 
-    const directSalonSales = daySales
-      .filter((s) => !s.fromApartadoFolio)
-      .reduce((sum, s) => sum + getSaleSalonAmount(s), 0);
+    const directSalesList = daySales.filter((s) => !s.fromApartadoFolio);
+    const completedAptSalesList = daySales.filter((s) => s.fromApartadoFolio != null);
+    const apartadosCompletedSalesCount = completedAptSalesList.length;
+    const directSalonSales = directSalesList.reduce((sum, s) => sum + getSaleSalonAmount(s), 0);
+    const completedApartadosSalon = completedAptSalesList.reduce((sum, s) => sum + getSaleSalonAmount(s), 0);
     const totalItems = daySales.reduce(
-      (sum, s) => sum + s.items.reduce((iSum, item) => iSum + item.qty, 0),
+      (sum, s) => sum + (s.items || []).reduce((iSum, item) => iSum + Number(item.qty || 1), 0),
       0
     );
 
-    // Collect apartado payments (deposits + abonos + liquidations) received on selected date
+    // Caja de Apartados (Separada): seguimiento informativo de apartados activos/cobrados en la fecha (NO sumado a Ventas del Día hasta completar)
     const dayApartadoPayments = [];
+    const aptRowsById = new Map();
+
     state.apartados.forEach((apt) => {
-      (apt.payments || []).forEach((p) => {
-        if (p.dateKey === state.dailyDate) {
-          dayApartadoPayments.push({
-            ...p,
-            salonAmount: getApartadoPaymentSalonAmount(apt, p),
-          });
+      if (!apt) return;
+      const allPayments = Array.isArray(apt.payments) ? apt.payments : [];
+      const matchingDayPayments = allPayments.filter((p) => p && getRecordDateKey(p.dateKey, p.timestamp) === selectedDate);
+      if (matchingDayPayments.length === 0) return;
+
+      let paidTodaySalon = 0;
+      const methodsUsed = new Set();
+      const moveLabels = new Set();
+      let latestTs = '';
+
+      matchingDayPayments.forEach((p) => {
+        const salonAmt = getApartadoPaymentSalonAmount(apt, p);
+        const method = p.method || 'Efectivo';
+        const pIdx = allPayments.indexOf(p);
+        const isFinalLiquid = apt.status === 'completed' && pIdx === allPayments.length - 1;
+        const moveLabel = pIdx === 0 ? 'Anticipo' : (isFinalLiquid ? 'Liquidación' : 'Abono');
+
+        dayApartadoPayments.push({
+          ...p,
+          method,
+          salonAmount: salonAmt,
+        });
+        paidTodaySalon += salonAmt;
+        methodsUsed.add(method);
+        moveLabels.add(moveLabel);
+        if (!latestTs || new Date(p.timestamp || 0) > new Date(latestTs)) {
+          latestTs = p.timestamp || '';
         }
+      });
+
+      const totalSalonApt = apt.totalSalon != null && Number.isFinite(Number(apt.totalSalon))
+        ? Number(apt.totalSalon)
+        : Number(apt.totalSale || 0);
+      const paidAllDaysSalon = allPayments.reduce((sum, p) => sum + getApartadoPaymentSalonAmount(apt, p), 0);
+      const remainingSalon = apt.status === 'completed'
+        ? 0
+        : Math.max(0, Math.round((totalSalonApt - paidAllDaysSalon) * 100) / 100);
+
+      aptRowsById.set(apt.id || `folio_${apt.folio}`, {
+        apt,
+        methods: [...methodsUsed],
+        moveLabels: [...moveLabels],
+        paidTodaySalon: Math.round(paidTodaySalon * 100) / 100,
+        totalSalonApt: Math.round(totalSalonApt * 100) / 100,
+        paidAllDaysSalon: Math.round(paidAllDaysSalon * 100) / 100,
+        remainingSalon,
+        latestTs,
       });
     });
 
-    const totalApartadosBruto = dayApartadoPayments.reduce((sum, p) => sum + Number(p.amount || 0), 0);
-    const totalApartadosSalon = dayApartadoPayments.reduce((sum, p) => sum + Number(p.salonAmount || 0), 0);
-    const totalSalon = directSalonSales + totalApartadosSalon;
+    const totalApartadosCobradoHoy = dayApartadoPayments.reduce((sum, p) => sum + Number(p.salonAmount || 0), 0);
+    // CAJA DE VENTAS DEL DÍA: únicamente Ventas Directas + Apartados Completados (sin revolver apartados pendientes ni cancelados)
+    const totalSalon = Math.round((directSalonSales + completedApartadosSalon) * 100) / 100;
 
     document.getElementById('daily-kpi-count').textContent = String(daySales.length);
-    document.getElementById('daily-kpi-apartados').textContent = formatMoney(totalApartadosSalon);
-    document.getElementById('daily-kpi-apartados-sub').textContent = `${dayApartadoPayments.length} ${dayApartadoPayments.length === 1 ? 'abono' : 'abonos'} · Bruto ${formatMoney(totalApartadosBruto)}`;
+    const countSubEl = document.getElementById('daily-kpi-count-sub');
+    if (countSubEl) {
+      countSubEl.textContent = apartadosCompletedSalesCount > 0
+        ? `Directas: ${directSalesList.length} · Apartados completados: ${apartadosCompletedSalesCount}`
+        : `${directSalesList.length} ${directSalesList.length === 1 ? 'venta directa' : 'ventas directas'} en el día`;
+    }
+
+    document.getElementById('daily-kpi-apartados').textContent = formatMoney(completedApartadosSalon);
+    document.getElementById('daily-kpi-apartados-sub').textContent = `${apartadosCompletedSalesCount} ${apartadosCompletedSalesCount === 1 ? 'apartado completado' : 'apartados completados'} pasado(s) a Ventas`;
     document.getElementById('daily-kpi-salon').textContent = formatMoney(totalSalon);
+    const salonSubEl = document.getElementById('daily-kpi-salon-sub');
+    if (salonSubEl) {
+      salonSubEl.textContent = `Directas ${formatMoney(directSalonSales)} + Apartados Completados ${formatMoney(completedApartadosSalon)}`;
+    }
     document.getElementById('daily-kpi-services').textContent = String(totalItems);
 
-    // Breakdown per payment method using Precio del Salón (what actually belongs in Caja)
+    // Breakdown per payment method strictly for Caja de Ventas del Día (Directas + Apartados Completados)
     const methods = ['Efectivo', 'Tarjeta', 'Transferencia', 'Aplazo', 'Tarjeta Digital de Regalo'];
     let grandTotalMethods = 0;
 
     const methodCardsHtml = methods
       .map((method) => {
-        const directSalesSum = daySales
-          .filter((s) => !s.fromApartadoFolio && s.paymentMethod === method)
+        const directSalesSum = directSalesList
+          .filter((s) => (s.paymentMethod || 'Efectivo') === method)
           .reduce((sum, s) => sum + getSaleSalonAmount(s), 0);
-        const apartadosSum = dayApartadoPayments
-          .filter((p) => p.method === method)
-          .reduce((sum, p) => sum + Number(p.salonAmount || 0), 0);
-        const totalMethod = directSalesSum + apartadosSum;
-        grandTotalMethods += totalMethod;
+        const completedAptSum = completedAptSalesList.reduce((sum, s) => {
+          if (s.apartadoSalonMethods && typeof s.apartadoSalonMethods === 'object') {
+            return sum + Number(s.apartadoSalonMethods[method] || 0);
+          }
+          return (s.paymentMethod || 'Efectivo') === method ? sum + getSaleSalonAmount(s) : sum;
+        }, 0);
+        const totalMethod = Math.round((directSalesSum + completedAptSum) * 100) / 100;
+        grandTotalMethods = Math.round((grandTotalMethods + totalMethod) * 100) / 100;
 
         return `
           <div class="payment-method-box">
             <span class="payment-method-name">${escapeHtml(method)}</span>
             <strong class="payment-method-amount tabular">${formatMoney(totalMethod)}</strong>
-            <span class="payment-method-sub tabular">Salón POS: ${formatMoney(directSalesSum)} · Apartados: ${formatMoney(apartadosSum)}</span>
+            <span class="payment-method-sub tabular">Directas: ${formatMoney(directSalesSum)} · Apt. Completados: ${formatMoney(completedAptSum)}</span>
           </div>
         `;
       })
       .join('');
 
     document.getElementById('daily-payment-methods-grid').innerHTML = methodCardsHtml;
-    document.getElementById('daily-methods-total-badge').textContent = `Total Salón en métodos: ${formatMoney(grandTotalMethods)}`;
+    document.getElementById('daily-methods-total-badge').textContent = `Caja Ventas del Día Hoy: ${formatMoney(grandTotalMethods)}`;
+
+    const salesTotalBadge = document.getElementById('daily-sales-total-badge');
+    if (salesTotalBadge) {
+      salesTotalBadge.textContent = `Directas: ${formatMoney(directSalonSales)} · Apt. Completados: ${formatMoney(completedApartadosSalon)}`;
+    }
 
     // Daily discounts / price modifications alert
     const dayDiscounts = [];
@@ -3916,10 +4486,204 @@
           <p>Las ventas completadas en el Punto de Venta aparecerán aquí automáticamente.</p>
         </div>
       `;
+    } else {
+      container.innerHTML = renderDailySalesTableHtml(daySales, selectedDate);
+    }
+
+    renderDailyApartadosTracking([...aptRowsById.values()], totalApartadosCobradoHoy, totalSalon, selectedDate);
+  }
+
+  function renderDailySalesTableHtml(salesList, selectedDate) {
+    return `
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Folio</th>
+            <th>Fecha / Hora</th>
+            <th>Cliente</th>
+            <th>Servicios</th>
+            <th>Método</th>
+            <th class="text-right">En Caja Ventas (Salón)</th>
+            <th class="text-right">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${salesList
+            .map((sale) => {
+              const servicesSummary = (sale.items || [])
+                .map((i) => `${i.qty}× ${escapeHtml(i.name)} (${escapeHtml(i.stationName)})`)
+                .join(', ');
+
+              const receivedTodaySalon = getSaleSalonAmount(sale);
+              let originNote = '';
+              if (sale.fromApartadoFolio) {
+                const apt = state.apartados.find((a) => Number(a.folio) === Number(sale.fromApartadoFolio));
+                if (apt) {
+                  const allPays = Array.isArray(apt.payments) ? apt.payments : [];
+                  const liquidSalon = allPays
+                    .filter((p) => p && getRecordDateKey(p.dateKey, p.timestamp) === selectedDate)
+                    .reduce((sum, p) => sum + getApartadoPaymentSalonAmount(apt, p), 0);
+                  const priorSalon = Math.max(0, Math.round((receivedTodaySalon - liquidSalon) * 100) / 100);
+                  originNote = priorSalon > 0
+                    ? `<div style="font-size:11px; color:var(--text-secondary);">De ${formatApartadoFolio(sale.fromApartadoFolio)} · Pasó completo de Caja Apartados (${formatMoney(priorSalon)} previo + ${formatMoney(liquidSalon)} liquidación)</div>`
+                    : `<div style="font-size:11px; color:var(--text-secondary);">Liquidado desde ${formatApartadoFolio(sale.fromApartadoFolio)}</div>`;
+                } else {
+                  originNote = `<div style="font-size:11px; color:var(--text-secondary);">Pasó desde ${formatApartadoFolio(sale.fromApartadoFolio)}</div>`;
+                }
+              }
+
+              const canEditClientPhone = isPrivilegedPriceRole();
+              const visitNum = Number(sale.visitNumber) || 0;
+              const phoneMetaHtml = sale.whatsapp
+                ? `<div class="tabular" style="font-size:11.5px; color:var(--text-secondary);">WA: ${escapeHtml(sale.whatsapp)}${visitNum > 0 ? ` · Visita #${visitNum}` : ''}</div>`
+                : `<div style="font-size:11px; color:var(--text-muted);">Sin teléfono para visitas</div>`;
+
+              return `
+                <tr>
+                  <td><strong class="tabular">${formatFolio(sale.folio)}</strong></td>
+                  <td class="tabular">${escapeHtml(sale.dateKey)} · ${formatTime(sale.timestamp)}</td>
+                  <td>
+                    <div>${sale.client ? escapeHtml(sale.client) : '<span style="color: var(--text-muted);">Público general</span>'}</div>
+                    ${phoneMetaHtml}
+                  </td>
+                  <td>
+                    <div>${servicesSummary}</div>
+                    ${originNote}
+                  </td>
+                  <td><span class="badge badge-neutral">${escapeHtml(sale.paymentMethod)}</span></td>
+                  <td class="text-right tabular" style="color:var(--success);"><strong>${formatMoney(receivedTodaySalon)}</strong></td>
+                  <td class="text-right">
+                    ${canEditClientPhone ? `<button type="button" class="btn-edit-ghost" data-edit-sale-phone="${escapeHtml(sale.id)}">Editar Tel.</button>` : ''}
+                    <button type="button" class="btn-edit-ghost" data-view-sale="${escapeHtml(sale.id)}">Detalle</button>
+                    <button type="button" class="btn-danger-ghost" data-delete-sale="${escapeHtml(sale.id)}">Eliminar</button>
+                  </td>
+                </tr>
+              `;
+            })
+            .join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  function renderDailyApartadosTracking(rows, totalApartadosSalon, totalVentasDaySalon, selectedDate) {
+    const sortedRows = rows.slice().sort((a, b) => new Date(b.latestTs || 0) - new Date(a.latestTs || 0));
+    const badgeEl = document.getElementById('daily-apartados-badge');
+    const totalBadgeEl = document.getElementById('daily-apartados-total-badge');
+    const container = document.getElementById('daily-apartados-container');
+    const trackingBar = document.getElementById('daily-apartados-tracking-bar');
+
+    if (badgeEl) badgeEl.textContent = `${sortedRows.length} ${sortedRows.length === 1 ? 'apartado' : 'apartados'}`;
+    if (totalBadgeEl) totalBadgeEl.textContent = `Mov. Apartados hoy: ${formatMoney(totalApartadosSalon)}`;
+
+    const Ledger = window.TBCashLedger;
+    const aptBox = Ledger && typeof Ledger.computeApartadosBoxSummary === 'function'
+      ? Ledger.computeApartadosBoxSummary()
+      : { temporarilyHeld: 0, cancelledRetainedTotal: 0, totalInApartadosBox: 0 };
+
+    const pendingActive = state.apartados.filter((a) => a && a.status !== 'completed');
+    const pendingSalonBalance = pendingActive.reduce((sum, a) => {
+      const totalSal = a.totalSalon != null && Number.isFinite(Number(a.totalSalon)) ? Number(a.totalSalon) : Number(a.totalSale || 0);
+      const paidSal = (Array.isArray(a.payments) ? a.payments : []).reduce((s, p) => s + getApartadoPaymentSalonAmount(a, p), 0);
+      return sum + Math.max(0, totalSal - paidSal);
+    }, 0);
+
+    if (trackingBar) {
+      trackingBar.innerHTML = `
+        <div>
+          <span>Caja de Apartados (Separada): <strong class="tabular" style="color:var(--accent-primary-hover);">${formatMoney(aptBox.totalInApartadosBox)}</strong> (Temporal ${formatMoney(aptBox.temporarilyHeld)} + Cancelados ${formatMoney(aptBox.cancelledRetainedTotal)})</span>
+          <span style="margin-left:14px;">Caja Ventas del Día Hoy: <strong class="tabular" style="color:var(--text-primary);">${formatMoney(totalVentasDaySalon)}</strong></span>
+        </div>
+        <div>
+          <span>Apartados activos pendientes: <strong class="tabular">${pendingActive.length}</strong> · Por cobrar al liquidar (Salón): <strong class="tabular">${formatMoney(pendingSalonBalance)}</strong></span>
+        </div>
+      `;
+    }
+
+    if (!container) return;
+
+    if (sortedRows.length === 0) {
+      container.innerHTML = `
+        <div class="empty-state" style="margin: 18px;">
+          <h3>Sin cobros de apartados en ${escapeHtml(selectedDate)}</h3>
+          <p>Los anticipos, abonos y liquidaciones cobrados en esta fecha aparecerán aquí para su seguimiento.</p>
+        </div>
+      `;
       return;
     }
 
-    container.innerHTML = renderSalesTableHtml(daySales, true);
+    container.innerHTML = `
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Folio / Hora</th>
+            <th>Clienta</th>
+            <th>Movimiento</th>
+            <th>Servicios y Cita</th>
+            <th class="text-right">Recibido Hoy (Salón)</th>
+            <th class="text-right">Seguimiento (Resta Salón)</th>
+            <th>Estado</th>
+            <th class="text-right">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${sortedRows
+            .map((r) => {
+              const apt = r.apt;
+              const servicesText = (apt.items || [])
+                .map((i) => `${escapeHtml(i.name || '')} · ${escapeHtml(i.date || '')} ${escapeHtml(i.time || '')}`)
+                .join(', ') || 'Servicio';
+              let statusBadge = '<span class="badge badge-warning">Agendado</span>';
+              if (apt.status === 'arrived') {
+                statusBadge = '<span class="badge badge-station">Ya vino · En salón</span>';
+              } else if (apt.status === 'completed') {
+                statusBadge = `<span class="badge badge-success">Completado${apt.saleFolio ? ` · ${formatFolio(apt.saleFolio)}` : ''}</span>`;
+              }
+              return `
+                <tr>
+                  <td>
+                    <strong class="tabular">${formatApartadoFolio(apt.folio)}</strong>
+                    <div class="tabular" style="font-size:11px; color:var(--text-secondary);">${formatTime(r.latestTs)}</div>
+                  </td>
+                  <td>
+                    <div><strong>${escapeHtml(apt.client)}</strong></div>
+                    ${apt.phone ? `<div class="tabular" style="font-size:11px; color:var(--text-secondary);">${escapeHtml(apt.phone)}</div>` : ''}
+                  </td>
+                  <td>
+                    <span class="badge badge-neutral">${escapeHtml(r.moveLabels.join(' + '))}</span>
+                    <div style="font-size:11px; color:var(--text-secondary); margin-top:3px;">${escapeHtml(r.methods.join(', '))}</div>
+                  </td>
+                  <td style="font-size:12px;">${servicesText}</td>
+                  <td class="text-right tabular" style="color:var(--success);"><strong>${formatMoney(r.paidTodaySalon)}</strong></td>
+                  <td class="text-right tabular">
+                    ${
+                      r.remainingSalon > 0
+                        ? `<strong>${formatMoney(r.remainingSalon)}</strong><div style="font-size:11px; color:var(--text-secondary);">Abonado: ${formatMoney(r.paidAllDaysSalon)}</div>`
+                        : '<span style="color:var(--success); font-weight:700;">Liquidado</span>'
+                    }
+                  </td>
+                  <td>${statusBadge}</td>
+                  <td class="text-right">
+                    ${
+                      isPrivilegedPriceRole()
+                        ? `<button type="button" class="btn-edit-ghost" data-edit-apt-phone="${escapeHtml(apt.id)}">Editar Tel.</button>`
+                        : ''
+                    }
+                    ${
+                      apt.status !== 'completed'
+                        ? `<button type="button" class="btn-edit-ghost" data-manage-apt="${escapeHtml(apt.id)}">Seguimiento / Liquidar</button>`
+                        : ''
+                    }
+                    <button type="button" class="btn-edit-ghost" data-ticket-apt="${escapeHtml(apt.id)}">Ticket</button>
+                    <a class="btn-edit-ghost" href="${escapeHtml(buildInternalCalendarUrl(apt))}" style="text-decoration:none;">Agenda</a>
+                  </td>
+                </tr>
+              `;
+            })
+            .join('')}
+        </tbody>
+      </table>
+    `;
   }
 
   function renderSalesTableHtml(salesList, showDelete) {
@@ -4028,12 +4792,22 @@
             <strong class="tabular">${formatMoney(sale.totalSalon)}</strong>
           </div>
           <div class="summary-row total">
-            <span>Total Venta</span>
+            <span>Total Pagado</span>
             <strong class="tabular">${formatMoney(sale.totalSale)}</strong>
           </div>
         </div>
       `,
       buttons: [
+        ...(isPrivilegedPriceRole()
+          ? [
+              {
+                label: 'Editar Teléfono',
+                className: 'btn btn-secondary',
+                closeOnClick: false,
+                onClick: () => openEditSalePhoneModal(sale.id),
+              },
+            ]
+          : []),
         {
           label: 'Ver Ticket Cliente',
           className: 'btn btn-secondary',
@@ -4058,6 +4832,221 @@
           },
         },
         { label: 'Cerrar', className: 'btn btn-primary' },
+      ],
+    });
+  }
+
+  function recalculateVisitNumbersForPhone(normalizedPhone) {
+    if (!normalizedPhone) return;
+    const matching = state.sales
+      .filter((s) => s && normalizeWhatsappNumber(s.whatsapp) === normalizedPhone)
+      .sort((a, b) => {
+        const ta = new Date(a.timestamp || a.dateKey || 0).getTime() || 0;
+        const tb = new Date(b.timestamp || b.dateKey || 0).getTime() || 0;
+        if (ta !== tb) return ta - tb;
+        return (Number(a.folio) || 0) - (Number(b.folio) || 0);
+      });
+    matching.forEach((s, idx) => {
+      s.visitNumber = idx + 1;
+    });
+  }
+
+  function applySalePhoneUpdate(saleId, rawPhoneInput) {
+    if (!isPrivilegedPriceRole()) {
+      showToast('Solo el Administrador o Gerente puede modificar el número de un cliente en Ventas del Día.', 'error');
+      return { ok: false, error: 'Solo Administrador o Gerente puede modificar el teléfono.' };
+    }
+    const sale = state.sales.find((s) => s && s.id === saleId);
+    if (!sale) return { ok: false, error: 'Venta no encontrada.' };
+
+    const newPhone = String(rawPhoneInput || '').trim();
+    const newNorm = normalizeWhatsappNumber(newPhone);
+    if (!newNorm) {
+      return { ok: false, error: 'Ingresa un número de teléfono válido (al menos 10 dígitos).' };
+    }
+
+    const oldNorm = normalizeWhatsappNumber(sale.whatsapp);
+    sale.whatsapp = newPhone;
+    sale.whatsappEditedBy = activeUser.name || activeUser.username;
+    sale.whatsappEditedAt = new Date().toISOString();
+
+    if (oldNorm && oldNorm !== newNorm) {
+      recalculateVisitNumbersForPhone(oldNorm);
+    }
+    recalculateVisitNumbersForPhone(newNorm);
+
+    let generatedCoupon = null;
+    const reachedMilestone = getCouponMilestoneForVisit(sale.visitNumber);
+    if (reachedMilestone) {
+      const alreadyExists = state.coupons.some(
+        (c) =>
+          c &&
+          c.phoneNormalized === newNorm &&
+          Number(c.visitNumber) === Number(sale.visitNumber)
+      );
+      if (!alreadyExists && !sale.generatedCouponCode) {
+        generatedCoupon = generateMilestoneCouponForVisit(
+          sale.visitNumber,
+          newNorm,
+          sale.client || 'Clienta',
+          sale.dateKey || getLocalDateKey(new Date())
+        );
+        if (generatedCoupon) {
+          sale.generatedCouponCode = generatedCoupon.code;
+          sale.generatedCouponReward = generatedCoupon.reward;
+          sale.generatedCouponShortTitle = generatedCoupon.shortTitle;
+        }
+      }
+    }
+
+    if (sale.fromApartadoFolio) {
+      const linkedApt = state.apartados.find((a) => a && Number(a.folio) === Number(sale.fromApartadoFolio));
+      if (linkedApt) {
+        linkedApt.phone = newPhone;
+      }
+    }
+
+    state.retoques.forEach((r) => {
+      if (r && r.saleId === sale.id) {
+        r.whatsapp = newPhone;
+      }
+    });
+
+    saveState();
+    renderAll();
+    updateClientVisitsPreview();
+
+    return { ok: true, sale, generatedCoupon };
+  }
+
+  function openEditSalePhoneModal(saleId) {
+    if (!isPrivilegedPriceRole()) {
+      showToast('Solo el Administrador o Gerente puede modificar el número de un cliente en Ventas del Día.', 'error');
+      return;
+    }
+    const sale = state.sales.find((s) => s && s.id === saleId);
+    if (!sale) return;
+
+    openModal({
+      title: `Modificar Teléfono · ${formatFolio(sale.folio)}`,
+      bodyHtml: `
+        <div class="summary-row" style="margin-bottom:8px;">
+          <span>Clienta: <strong>${escapeHtml(sale.client || 'Público general')}</strong></span>
+          <span class="badge badge-station">Solo Admin / Gerente</span>
+        </div>
+        <div class="form-group" style="margin-bottom:10px;">
+          <label class="form-label" for="edit-sale-phone-input">Número de teléfono / WhatsApp (10 dígitos)</label>
+          <input type="tel" class="form-control tabular" id="edit-sale-phone-input" value="${escapeHtml(sale.whatsapp || '')}" placeholder="Ej. 5512345678" autocomplete="off" />
+          <small id="edit-sale-phone-preview" class="field-hint" style="display:block; margin-top:6px;">
+            Al guardar, esta venta quedará vinculada al conteo de visitas de este número.
+          </small>
+        </div>
+        <div id="edit-sale-phone-error" style="display:none; color:var(--danger); font-size:12.5px; font-weight:600;"></div>
+      `,
+      buttons: [
+        { label: 'Cancelar', className: 'btn btn-secondary' },
+        {
+          label: 'Guardar Teléfono y Visita',
+          className: 'btn btn-primary',
+          closeOnClick: false,
+          onClick: () => {
+            const val = document.getElementById('edit-sale-phone-input').value;
+            const res = applySalePhoneUpdate(sale.id, val);
+            if (!res.ok) {
+              const errEl = document.getElementById('edit-sale-phone-error');
+              if (errEl) {
+                errEl.textContent = res.error;
+                errEl.style.display = 'block';
+              }
+              return;
+            }
+            closeModal();
+            showToast(
+              `Teléfono actualizado (${res.sale.whatsapp}) · Visita #${res.sale.visitNumber} registrada.${res.generatedCoupon ? ` ¡Cupón ${res.generatedCoupon.code} generado!` : ''}`,
+              'success'
+            );
+          },
+        },
+      ],
+    });
+
+    const inputEl = document.getElementById('edit-sale-phone-input');
+    const previewEl = document.getElementById('edit-sale-phone-preview');
+    if (inputEl && previewEl) {
+      const updatePreview = () => {
+        const errEl = document.getElementById('edit-sale-phone-error');
+        if (errEl) errEl.style.display = 'none';
+        const norm = normalizeWhatsappNumber(inputEl.value.trim());
+        if (!norm) {
+          previewEl.textContent = 'Ingresa al menos 10 dígitos para registrar su visita.';
+          return;
+        }
+        const alreadySameSale = normalizeWhatsappNumber(sale.whatsapp) === norm;
+        const count = getVisitsCountForPhone(inputEl.value.trim());
+        const resultingVisit = alreadySameSale ? count : count + 1;
+        previewEl.textContent = `Este número tendrá ${resultingVisit} visita(s) registrada(s) contando este ticket.`;
+      };
+      inputEl.addEventListener('input', updatePreview);
+      updatePreview();
+    }
+  }
+
+  function openEditApartadoPhoneModal(aptId) {
+    if (!isPrivilegedPriceRole()) {
+      showToast('Solo el Administrador o Gerente puede modificar el número de un cliente en Ventas del Día.', 'error');
+      return;
+    }
+    const apt = state.apartados.find((a) => a && a.id === aptId);
+    if (!apt) return;
+
+    openModal({
+      title: `Modificar Teléfono · ${formatApartadoFolio(apt.folio)}`,
+      bodyHtml: `
+        <div class="summary-row" style="margin-bottom:8px;">
+          <span>Clienta: <strong>${escapeHtml(apt.client || 'Clienta')}</strong></span>
+          <span class="badge badge-station">Solo Admin / Gerente</span>
+        </div>
+        <div class="form-group" style="margin-bottom:10px;">
+          <label class="form-label" for="edit-apt-quick-phone">Número de teléfono / WhatsApp (10 dígitos)</label>
+          <input type="tel" class="form-control tabular" id="edit-apt-quick-phone" value="${escapeHtml(apt.phone || '')}" placeholder="Ej. 5512345678" autocomplete="off" />
+          <small class="field-hint" style="display:block; margin-top:6px;">
+            Se actualizará en el apartado para registrar correctamente su visita al liquidar.
+          </small>
+        </div>
+        <div id="edit-apt-quick-phone-error" style="display:none; color:var(--danger); font-size:12.5px; font-weight:600;"></div>
+      `,
+      buttons: [
+        { label: 'Cancelar', className: 'btn btn-secondary' },
+        {
+          label: 'Guardar Teléfono',
+          className: 'btn btn-primary',
+          closeOnClick: false,
+          onClick: () => {
+            if (!isPrivilegedPriceRole()) return;
+            const rawVal = document.getElementById('edit-apt-quick-phone').value.trim();
+            const norm = normalizeWhatsappNumber(rawVal);
+            if (!norm) {
+              const errEl = document.getElementById('edit-apt-quick-phone-error');
+              if (errEl) {
+                errEl.textContent = 'Ingresa un número de teléfono válido (al menos 10 dígitos).';
+                errEl.style.display = 'block';
+              }
+              return;
+            }
+            apt.phone = rawVal;
+            const linkedSale = state.sales.find(
+              (s) => s && (Number(s.fromApartadoFolio) === Number(apt.folio) || (apt.saleFolio && Number(s.folio) === Number(apt.saleFolio)))
+            );
+            if (linkedSale) {
+              applySalePhoneUpdate(linkedSale.id, rawVal);
+            } else {
+              saveState();
+              renderAll();
+            }
+            closeModal();
+            showToast(`Teléfono del apartado actualizado a ${rawVal}.`, 'success');
+          },
+        },
       ],
     });
   }
@@ -4326,20 +5315,75 @@
 
     selectEl.disabled = false;
     submitBtn.disabled = false;
-    selectEl.innerHTML = state.stations
+    selectEl.innerHTML = getSortedStationsList()
       .map((s) => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.name)}</option>`)
       .join('');
   }
 
   function renderConfigServicesTable() {
     const container = document.getElementById('config-services-container');
-    document.getElementById('config-services-badge').textContent = `${state.services.length} ${state.services.length === 1 ? 'servicio' : 'servicios'}`;
+    const badgeEl = document.getElementById('config-services-badge');
+    const stFilterEl = document.getElementById('config-services-station-filter');
+    const sortEl = document.getElementById('config-services-sort');
+    const searchEl = document.getElementById('config-services-search');
+
+    const sortedStations = getSortedStationsList();
+    if (stFilterEl) {
+      if (state.configServicesStationFilter !== 'all' && state.configServicesStationFilter !== '__none__' && !sortedStations.some((s) => s.id === state.configServicesStationFilter)) {
+        state.configServicesStationFilter = 'all';
+      }
+      stFilterEl.innerHTML = [
+        '<option value="all">Todas las estaciones</option>',
+        ...sortedStations.map((s) => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.name)}</option>`),
+        '<option value="__none__">Sin estación asignada</option>',
+      ].join('');
+      stFilterEl.value = state.configServicesStationFilter || 'all';
+    }
+    if (sortEl) {
+      sortEl.value = state.configServicesSort || 'station_az';
+    }
+    if (searchEl && searchEl.value !== state.configServicesSearch) {
+      searchEl.value = state.configServicesSearch || '';
+    }
 
     if (state.services.length === 0) {
+      if (badgeEl) badgeEl.textContent = '0 servicios';
       container.innerHTML = `
         <div class="empty-state" style="margin: 20px;">
           <h3>Sin servicios registrados</h3>
           <p>Registra servicios arriba indicando su estación, precio de venta y precio del salón.</p>
+        </div>
+      `;
+      return;
+    }
+
+    const q = String(state.configServicesSearch || '').trim().toLowerCase();
+    const stFilter = state.configServicesStationFilter || 'all';
+    const filtered = state.services.filter((srv) => {
+      const hasValidStation = Boolean(srv.stationId && state.stations.some((s) => s.id === srv.stationId));
+      if (stFilter === '__none__' && hasValidStation) return false;
+      if (stFilter !== 'all' && stFilter !== '__none__' && srv.stationId !== stFilter) return false;
+      if (q) {
+        const stName = getStationName(srv.stationId).toLowerCase();
+        if (!String(srv.name || '').toLowerCase().includes(q) && !stName.includes(q)) return false;
+      }
+      return true;
+    });
+
+    const sortMode = state.configServicesSort || 'station_az';
+    const displayed = sortServicesList(filtered, sortMode);
+
+    if (badgeEl) {
+      badgeEl.textContent = displayed.length === state.services.length
+        ? `${state.services.length} ${state.services.length === 1 ? 'servicio' : 'servicios'}`
+        : `${displayed.length} de ${state.services.length} servicios`;
+    }
+
+    if (displayed.length === 0) {
+      container.innerHTML = `
+        <div class="empty-state" style="margin: 20px;">
+          <h3>Sin coincidencias</h3>
+          <p>No hay servicios que coincidan con esa estación o búsqueda.</p>
         </div>
       `;
       return;
@@ -4350,7 +5394,7 @@
       const placeholder = hasMatch ? '' : '<option value="" selected>Sin estación (asignar)</option>';
       return (
         placeholder +
-        state.stations
+        sortedStations
           .map(
             (s) =>
               `<option value="${escapeHtml(s.id)}" ${s.id === selectedId ? 'selected' : ''}>${escapeHtml(s.name)}</option>`
@@ -4358,6 +5402,48 @@
           .join('')
       );
     };
+
+    const groupByStationHeader = sortMode === 'station_az' || sortMode === 'station_za';
+    let lastStationGroup = null;
+    const rowsHtml = displayed
+      .map((service) => {
+        const stLabel = service.stationId && state.stations.some((s) => s.id === service.stationId)
+          ? getStationName(service.stationId)
+          : 'Sin estación asignada';
+        let groupRow = '';
+        if (groupByStationHeader && stLabel !== lastStationGroup) {
+          lastStationGroup = stLabel;
+          groupRow = `
+            <tr class="cfg-station-group-row" style="background:#f6eff4;">
+              <td colspan="5" style="padding:7px 12px; font-size:11.5px; font-weight:800; letter-spacing:0.04em; text-transform:uppercase; color:#7d2552;">
+                📍 ${escapeHtml(stLabel)}
+              </td>
+            </tr>
+          `;
+        }
+        return `${groupRow}
+          <tr>
+            <td>
+              <input type="text" class="inline-select" style="width:100%; min-width:190px; font-weight:600;" value="${escapeHtml(service.name)}" data-edit-service-name="${escapeHtml(service.id)}" aria-label="Nombre de ${escapeHtml(service.name)}" autocomplete="off" />
+            </td>
+            <td>
+              <select class="inline-select" data-edit-station="${escapeHtml(service.id)}" aria-label="Estación de ${escapeHtml(service.name)}">
+                ${stationOptionsHtml(service.stationId)}
+              </select>
+            </td>
+            <td class="text-right">
+              <input type="number" class="inline-price-input tabular" min="0" step="0.01" value="${Number(service.salePrice).toFixed(2)}" data-edit-sale-price="${escapeHtml(service.id)}" aria-label="Precio de venta de ${escapeHtml(service.name)}" />
+            </td>
+            <td class="text-right">
+              <input type="number" class="inline-price-input tabular" min="0" step="0.01" value="${Number(service.salonPrice).toFixed(2)}" data-edit-salon-price="${escapeHtml(service.id)}" aria-label="Precio del salón de ${escapeHtml(service.name)}" />
+            </td>
+            <td class="text-right">
+              <button type="button" class="btn-danger-ghost" data-delete-service="${escapeHtml(service.id)}">Eliminar</button>
+            </td>
+          </tr>
+        `;
+      })
+      .join('');
 
     container.innerHTML = `
       <table class="data-table">
@@ -4371,31 +5457,7 @@
           </tr>
         </thead>
         <tbody>
-          ${state.services
-            .map(
-              (service) => `
-                <tr>
-                  <td>
-                    <input type="text" class="inline-select" style="width:100%; min-width:190px; font-weight:600;" value="${escapeHtml(service.name)}" data-edit-service-name="${escapeHtml(service.id)}" aria-label="Nombre de ${escapeHtml(service.name)}" autocomplete="off" />
-                  </td>
-                  <td>
-                    <select class="inline-select" data-edit-station="${escapeHtml(service.id)}" aria-label="Estación de ${escapeHtml(service.name)}">
-                      ${stationOptionsHtml(service.stationId)}
-                    </select>
-                  </td>
-                  <td class="text-right">
-                    <input type="number" class="inline-price-input tabular" min="0" step="0.01" value="${Number(service.salePrice).toFixed(2)}" data-edit-sale-price="${escapeHtml(service.id)}" aria-label="Precio de venta de ${escapeHtml(service.name)}" />
-                  </td>
-                  <td class="text-right">
-                    <input type="number" class="inline-price-input tabular" min="0" step="0.01" value="${Number(service.salonPrice).toFixed(2)}" data-edit-salon-price="${escapeHtml(service.id)}" aria-label="Precio del salón de ${escapeHtml(service.name)}" />
-                  </td>
-                  <td class="text-right">
-                    <button type="button" class="btn-danger-ghost" data-delete-service="${escapeHtml(service.id)}">Eliminar</button>
-                  </td>
-                </tr>
-              `
-            )
-            .join('')}
+          ${rowsHtml}
         </tbody>
       </table>
     `;
@@ -4562,13 +5624,17 @@
   // =========================================================================
 
   function bindEvents() {
-    // Hamburger sidebar toggle & click-outside close
-    document.getElementById('btn-toggle-sidebar').addEventListener('click', (e) => {
-      e.stopPropagation();
-      toggleSidebar();
-    });
+    // Hamburger sidebar toggle & click-outside close (when sidebar exists)
+    const toggleSidebarBtn = document.getElementById('btn-toggle-sidebar');
+    if (toggleSidebarBtn) {
+      toggleSidebarBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleSidebar();
+      });
+    }
 
-    document.getElementById('sidebar-backdrop').addEventListener('click', closeSidebar);
+    const sidebarBackdropEl = document.getElementById('sidebar-backdrop');
+    if (sidebarBackdropEl) sidebarBackdropEl.addEventListener('click', closeSidebar);
 
     document.addEventListener('click', (e) => {
       if (state.sidebarCollapsed) return;
@@ -4578,6 +5644,25 @@
         closeSidebar();
       }
     });
+
+    const gearConfigBtn = document.getElementById('btn-pv-config-gear');
+    if (gearConfigBtn) {
+      gearConfigBtn.addEventListener('click', () => {
+        if (state.activeTab === 'config') {
+          switchTab(lastNonConfigTab || 'vender');
+          return;
+        }
+        manualCashOpenRequested = false;
+        switchTab('config');
+      });
+    }
+
+    const configBackBtn = document.getElementById('btn-config-back-pos');
+    if (configBackBtn) {
+      configBackBtn.addEventListener('click', () => {
+        switchTab(lastNonConfigTab || 'vender');
+      });
+    }
 
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
@@ -4654,13 +5739,16 @@
       });
     });
 
-    document.getElementById('btn-pv-logout').addEventListener('click', () => {
-      if (window.TBSessionManager) window.TBSessionManager.manualLogout('index.html');
-      else {
-        sessionStorage.removeItem('tb_active_user');
-        window.location.replace('index.html');
-      }
-    });
+    const pvLogoutBtn = document.getElementById('btn-pv-logout');
+    if (pvLogoutBtn) {
+      pvLogoutBtn.addEventListener('click', () => {
+        if (window.TBSessionManager) window.TBSessionManager.manualLogout('index.html');
+        else {
+          sessionStorage.removeItem('tb_active_user');
+          window.location.replace('index.html');
+        }
+      });
+    }
 
     // Ticket 3-step wizard controls
     document.querySelectorAll('[data-ticket-step]').forEach((pill) => {
@@ -4986,17 +6074,41 @@
     document.getElementById('daily-date-input').addEventListener('change', (e) => {
       if (e.target.value) {
         state.dailyDate = e.target.value;
+        state.weeklyBoxDate = e.target.value;
         renderDailyView();
       }
     });
 
     document.getElementById('btn-daily-today').addEventListener('click', () => {
-      state.dailyDate = getLocalDateKey(new Date());
+      const todayKey = getLocalDateKey(new Date());
+      state.dailyDate = todayKey;
+      state.weeklyBoxDate = todayKey;
       renderDailyView();
     });
 
-    // Daily & Period table actions (detail / delete sale)
+    const shiftWeeklyBox = (deltaDays) => {
+      const cur = state.weeklyBoxDate || state.dailyDate || getLocalDateKey(new Date());
+      const parts = cur.split('-').map(Number);
+      const d = new Date(parts[0], (parts[1] || 1) - 1, (parts[2] || 1) + deltaDays, 12, 0, 0, 0);
+      state.weeklyBoxDate = getLocalDateKey(d);
+      renderWeeklySalesBoxCard();
+    };
+    const wPrevBtn = document.getElementById('btn-weekly-prev');
+    const wCurBtn = document.getElementById('btn-weekly-current');
+    const wNextBtn = document.getElementById('btn-weekly-next');
+    if (wPrevBtn) wPrevBtn.addEventListener('click', () => shiftWeeklyBox(-7));
+    if (wCurBtn) {
+      wCurBtn.addEventListener('click', () => {
+        state.weeklyBoxDate = getLocalDateKey(new Date());
+        renderWeeklySalesBoxCard();
+      });
+    }
+    if (wNextBtn) wNextBtn.addEventListener('click', () => shiftWeeklyBox(7));
+
+    // Daily & Period table actions (detail / delete sale / edit client phone)
     const handleSalesTableClick = (e) => {
+      const editPhoneBtn = e.target.closest('[data-edit-sale-phone]');
+      if (editPhoneBtn) return openEditSalePhoneModal(editPhoneBtn.dataset.editSalePhone);
       const viewBtn = e.target.closest('[data-view-sale]');
       if (viewBtn) return openSaleDetailModal(viewBtn.dataset.viewSale);
       const delBtn = e.target.closest('[data-delete-sale]');
@@ -5004,9 +6116,45 @@
     };
 
     document.getElementById('daily-table-container').addEventListener('click', handleSalesTableClick);
-    document.getElementById('period-table-container').addEventListener('click', handleSalesTableClick);
+    const periodTableContainer = document.getElementById('period-table-container');
+    if (periodTableContainer) periodTableContainer.addEventListener('click', handleSalesTableClick);
 
-    // Period controls
+    const dailyApartadosContainer = document.getElementById('daily-apartados-container');
+    if (dailyApartadosContainer) {
+      dailyApartadosContainer.addEventListener('click', async (e) => {
+        const editAptPhoneBtn = e.target.closest('[data-edit-apt-phone]');
+        if (editAptPhoneBtn) return openEditApartadoPhoneModal(editAptPhoneBtn.dataset.editAptPhone);
+
+        const manageBtn = e.target.closest('[data-manage-apt]');
+        if (manageBtn) return openApartadoManageModal(manageBtn.dataset.manageApt);
+
+        const ticketBtn = e.target.closest('[data-ticket-apt]');
+        if (ticketBtn) {
+          const apt = state.apartados.find((a) => a.id === ticketBtn.dataset.ticketApt);
+          if (!apt) return;
+          openApartadoReceiptModal(apt);
+          const statusEl = document.getElementById('receipt-clipboard-status');
+          try {
+            const blob = await renderApartadoToCanvasBlob(apt);
+            currentReceiptBlob = blob;
+            const res = await copyBlobToClipboard(blob);
+            if (statusEl) {
+              statusEl.className = res.ok ? 'receipt-status-pill' : 'receipt-status-pill warning';
+              statusEl.textContent = res.ok
+                ? '✓ Captura del ticket copiada al portapapeles.'
+                : 'Vista previa lista. Usa "Copiar Imagen" o "Descargar PNG".';
+            }
+          } catch {
+            if (statusEl) {
+              statusEl.className = 'receipt-status-pill warning';
+              statusEl.textContent = 'Vista previa lista.';
+            }
+          }
+        }
+      });
+    }
+
+    // Period controls (null-safe since histórico moved to Dashboard)
     document.querySelectorAll('[data-period]').forEach((btn) => {
       btn.addEventListener('click', () => {
         state.periodMode = btn.dataset.period;
@@ -5014,27 +6162,36 @@
       });
     });
 
-    document.getElementById('period-week-input').addEventListener('change', (e) => {
-      if (e.target.value) {
-        state.periodWeekRef = e.target.value;
-        renderPeriodsView();
-      }
-    });
+    const pWeekEl = document.getElementById('period-week-input');
+    if (pWeekEl) {
+      pWeekEl.addEventListener('change', (e) => {
+        if (e.target.value) {
+          state.periodWeekRef = e.target.value;
+          renderPeriodsView();
+        }
+      });
+    }
 
-    document.getElementById('period-month-input').addEventListener('change', (e) => {
-      if (e.target.value) {
-        state.periodMonthRef = e.target.value;
-        renderPeriodsView();
-      }
-    });
+    const pMonthEl = document.getElementById('period-month-input');
+    if (pMonthEl) {
+      pMonthEl.addEventListener('change', (e) => {
+        if (e.target.value) {
+          state.periodMonthRef = e.target.value;
+          renderPeriodsView();
+        }
+      });
+    }
 
-    document.getElementById('period-year-input').addEventListener('change', (e) => {
-      const y = Number(e.target.value);
-      if (Number.isFinite(y) && y >= 2020 && y <= 2100) {
-        state.periodYearRef = Math.floor(y);
-        renderPeriodsView();
-      }
-    });
+    const pYearEl = document.getElementById('period-year-input');
+    if (pYearEl) {
+      pYearEl.addEventListener('change', (e) => {
+        const y = Number(e.target.value);
+        if (Number.isFinite(y) && y >= 2020 && y <= 2100) {
+          state.periodYearRef = Math.floor(y);
+          renderPeriodsView();
+        }
+      });
+    }
 
     // Configuration forms & inline edits
     document.getElementById('form-add-station').addEventListener('submit', handleAddStation);
@@ -5046,6 +6203,38 @@
     });
 
     const configServicesContainer = document.getElementById('config-services-container');
+    const cfgSearchEl = document.getElementById('config-services-search');
+    const cfgStationFilterEl = document.getElementById('config-services-station-filter');
+    const cfgSortEl = document.getElementById('config-services-sort');
+    const cfgSaveOrderBtn = document.getElementById('btn-save-services-order');
+
+    if (cfgSearchEl) {
+      cfgSearchEl.addEventListener('input', (e) => {
+        state.configServicesSearch = e.target.value || '';
+        renderConfigServicesTable();
+      });
+    }
+    if (cfgStationFilterEl) {
+      cfgStationFilterEl.addEventListener('change', (e) => {
+        state.configServicesStationFilter = e.target.value || 'all';
+        renderConfigServicesTable();
+      });
+    }
+    if (cfgSortEl) {
+      cfgSortEl.addEventListener('change', (e) => {
+        state.configServicesSort = e.target.value || 'station_az';
+        renderConfigServicesTable();
+      });
+    }
+    if (cfgSaveOrderBtn) {
+      cfgSaveOrderBtn.addEventListener('click', () => {
+        const mode = state.configServicesSort === 'default' ? 'station_az' : (state.configServicesSort || 'station_az');
+        state.services = sortServicesList(state.services, mode);
+        saveState();
+        renderAll();
+        showToast('Catálogo de servicios ordenado y guardado.', 'success');
+      });
+    }
     configServicesContainer.addEventListener('change', (e) => {
       const nameInput = e.target.closest('[data-edit-service-name]');
       if (nameInput) return updateServiceField(nameInput.dataset.editServiceName, 'name', nameInput.value);
@@ -5088,23 +6277,43 @@
     const openConfigBtn = document.getElementById('btn-cash-open-config');
     if (openConfigBtn) {
       openConfigBtn.addEventListener('click', () => {
-        const openModalEl = document.getElementById('cash-open-modal');
+        manualCashOpenRequested = false;
         if (!state.configUnlocked) {
+          const openModalEl = document.getElementById('cash-open-modal');
           if (openModalEl) openModalEl.classList.remove('open');
           promptConfigAccess();
           return;
         }
-        allowConfigWithoutCash = true;
         switchTab('config');
       });
     }
     const backToOpenCashBtn = document.getElementById('btn-config-open-cash-modal');
     if (backToOpenCashBtn) {
       backToOpenCashBtn.addEventListener('click', () => {
-        allowConfigWithoutCash = false;
-        state.activeTab = 'vender';
+        manualCashOpenRequested = false;
         switchTab('vender');
+      });
+    }
+    const aptOpenCashBtn = document.getElementById('btn-apt-open-cash-modal');
+    if (aptOpenCashBtn) {
+      aptOpenCashBtn.addEventListener('click', () => {
+        openCashOpenModal('Ingresa el fondo inicial para aperturar la caja y agendar.');
+      });
+    }
+    const cancelOpenCashBtn = document.getElementById('btn-cash-open-cancel');
+    if (cancelOpenCashBtn) {
+      cancelOpenCashBtn.addEventListener('click', () => {
+        manualCashOpenRequested = false;
         syncCashRegisterLockUi();
+      });
+    }
+    const cashOpenModalBackdrop = document.getElementById('cash-open-modal');
+    if (cashOpenModalBackdrop) {
+      cashOpenModalBackdrop.addEventListener('click', (e) => {
+        if (e.target.id === 'cash-open-modal' && NO_CASH_REQUIRED_TABS.has(state.activeTab)) {
+          manualCashOpenRequested = false;
+          syncCashRegisterLockUi();
+        }
       });
     }
     document.getElementById('btn-cash-close').addEventListener('click', openCashCloseModal);
@@ -5209,32 +6418,71 @@
     }, intervalMs);
   }
 
+  function openCashOpenModal(reasonMessage) {
+    if (isCashRegisterOpen()) return;
+    manualCashOpenRequested = true;
+    syncCashRegisterLockUi();
+    const amountEl = document.getElementById('cash-open-amount');
+    if (amountEl) {
+      setTimeout(() => {
+        try {
+          amountEl.focus();
+          amountEl.select();
+        } catch { /* ignore */ }
+      }, 40);
+    }
+    if (reasonMessage) {
+      showToast(reasonMessage, 'info', 4200);
+    }
+  }
+
   function syncCashRegisterLockUi() {
     const shell = document.getElementById('app-shell');
     const openModalEl = document.getElementById('cash-open-modal');
     const statusTextEl = document.getElementById('cash-status-text');
     const openUserEl = document.getElementById('cash-open-session-user');
     const noCashBannerEl = document.getElementById('config-no-cash-banner');
+    const aptNoCashBannerEl = document.getElementById('apt-no-cash-banner');
+    const cancelOpenBtn = document.getElementById('btn-cash-open-cancel');
+    const cashTopBtn = document.getElementById('btn-cash-close');
 
     if (openUserEl) {
       openUserEl.textContent = `${activeUser.name || activeUser.username}`;
     }
 
     const open = isCashRegisterOpen();
-    if (open) allowConfigWithoutCash = false;
-    const viewingConfigWithoutCash = !open && allowConfigWithoutCash && state.activeTab === 'config' && state.configUnlocked;
+    if (open) manualCashOpenRequested = false;
 
-    if (shell) shell.classList.toggle('cash-locked', !open && !viewingConfigWithoutCash);
+    const noCashTabActive = NO_CASH_REQUIRED_TABS.has(state.activeTab);
+    const shouldLockWorkspace = !open && !noCashTabActive;
+    const shouldShowOpenModal = !open && (!noCashTabActive || manualCashOpenRequested);
+
+    if (shell) shell.classList.toggle('cash-locked', shouldLockWorkspace);
     if (noCashBannerEl) {
-      noCashBannerEl.style.display = viewingConfigWithoutCash ? 'flex' : 'none';
+      noCashBannerEl.style.display = !open && state.activeTab === 'config' && state.configUnlocked ? 'flex' : 'none';
     }
+    if (aptNoCashBannerEl) {
+      aptNoCashBannerEl.style.display = !open && state.activeTab === 'apartados' ? 'flex' : 'none';
+    }
+    if (cancelOpenBtn) {
+      cancelOpenBtn.style.display = !open && manualCashOpenRequested && noCashTabActive ? '' : 'none';
+    }
+    if (cashTopBtn) {
+      const dotEl = cashTopBtn.querySelector ? cashTopBtn.querySelector('.cash-status-dot') : null;
+      const labelEl = cashTopBtn.querySelector ? cashTopBtn.querySelector('strong') : null;
+      if (dotEl) dotEl.classList.toggle('closed', !open);
+      if (labelEl) labelEl.textContent = open ? 'Cerrar Caja' : 'Aperturar Caja';
+      cashTopBtn.title = open ? 'Ver corte / Cerrar Caja' : 'Abrir caja para vender o agendar';
+    }
+
+    updateApartadoDraftTotals();
 
     if (!open) {
       stopCashReminderLoop();
       hideCashOpenAuditWarning();
       if (openModalEl) {
-        if (viewingConfigWithoutCash) openModalEl.classList.remove('open');
-        else openModalEl.classList.add('open');
+        if (shouldShowOpenModal) openModalEl.classList.add('open');
+        else openModalEl.classList.remove('open');
       }
       if (statusTextEl) statusTextEl.textContent = 'Caja cerrada';
     } else {
@@ -5303,6 +6551,9 @@
 
       if (isCashRegisterOpen()) {
         syncCashRegisterLockUi();
+        if (state.activeTab && state.activeTab !== 'vender' && state.activeTab !== 'config') {
+          switchTab(state.activeTab);
+        }
         showToast('La caja ya se encontraba abierta.', 'info');
         return;
       }
@@ -5383,6 +6634,9 @@
       amountInput.value = '';
       notesInput.value = '';
       syncCashRegisterLockUi();
+      if (state.activeTab && state.activeTab !== 'vender') {
+        switchTab(state.activeTab);
+      }
       showToast(
         auditTriggered
           ? `Caja aperturada con ${formatMoney(reported)}. Se generó reporte de auditoría para Administración y Gerencia.`
@@ -5473,8 +6727,7 @@
 
   function openCashCloseModal() {
     if (!isCashRegisterOpen()) {
-      allowConfigWithoutCash = false;
-      syncCashRegisterLockUi();
+      openCashOpenModal('Ingresa el fondo inicial para aperturar la caja.');
       return;
     }
 
@@ -5824,15 +7077,32 @@
     }
   }
 
+  function getRequestedTabFromUrl() {
+    try {
+      const requested = new URLSearchParams(window.location.search).get('tab');
+      if (requested === 'periodos') {
+        window.location.replace('dasboard.html?tab=periodos');
+        return '';
+      }
+      if (requested && TAB_META[requested] && requested !== 'config') {
+        return requested;
+      }
+    } catch (_) {}
+    return '';
+  }
+
   function init() {
     restoreUiDraft();
+    const requestedTab = getRequestedTabFromUrl();
+    state.activeTab = requestedTab || 'vender';
+    lastNonConfigTab = state.activeTab;
     applySidebarState();
     updateClock();
     setInterval(updateClock, 1000);
     bindEvents();
     renderAll();
     if (window.TBPageState) window.TBPageState.restoreInputs();
-    if (isCashRegisterOpen() && state.activeTab && state.activeTab !== 'vender' && state.activeTab !== 'config') {
+    if (state.activeTab && state.activeTab !== 'vender' && state.activeTab !== 'config') {
       switchTab(state.activeTab);
     }
     if (state.ticketStep > 1 && (state.cart.length > 0 || state.appliedCoupon)) {
