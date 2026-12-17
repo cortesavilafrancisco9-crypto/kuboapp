@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#7d2552" />
-  <title>Detalles de Apartado · Total Beauty</title>
+  <title>Orden de Servicio · Colaboradoras · Total Beauty</title>
   <link rel="icon" type="image/png" href="imagenes/logo.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -226,14 +226,14 @@
   <main class="ct-shell">
     <header class="ct-hero">
       <img src="imagenes/logo.png" alt="Total Beauty" onerror="this.style.display='none'" />
-      <div class="ct-kicker">Total Beauty Salón</div>
-      <h1>Detalles de tu Cita</h1>
-      <div class="ct-folio-pill" id="ct-folio-pill">Cargando apartado...</div>
+      <div class="ct-kicker">Total Beauty · Para Colaboradoras</div>
+      <h1>Servicio a Realizar</h1>
+      <div class="ct-folio-pill" id="ct-folio-pill">Cargando servicio...</div>
     </header>
 
     <div class="ct-body" id="ct-body">
       <div style="text-align:center; padding:24px 12px; color:var(--muted); font-size:13.5px;">
-        Consultando información de tu apartado...
+        Consultando orden de servicio asignada...
       </div>
     </div>
   </main>
@@ -302,13 +302,15 @@
         const startStamp = `${cleanDate}T${pad2(hh)}${pad2(mm)}00`;
         const endStamp = `${cleanDate}T${pad2(endHh)}${pad2(mm)}00`;
 
-        const title = `Cita Total Beauty · ${(item && item.name) || 'Servicio'} (${folioLabel})`;
+        const specLabel = String(apt.specialistName || (item && item.performedByName) || '').trim();
+        const title = `Atender: ${(item && item.name) || 'Servicio'} · ${apt.client || 'Clienta'} (${folioLabel})`;
         const details = [
-          `Servicio: ${(item && item.name) || 'Servicio'}`,
+          `Servicio a realizar: ${(item && item.name) || 'Servicio'}`,
           item && item.stationName ? `Área: ${item.stationName}` : '',
-          `Clienta: ${apt.client || 'Clienta'}`,
+          specLabel ? `Especialista asignada: ${specLabel}` : '',
+          `Clienta: ${apt.client || 'Clienta'} (${maskLast4Phone(apt.phone)})`,
           `Folio: ${folioLabel}`,
-          'Importante: Al llegar al salón, pide en recepción marcar tu llegada para validar tu cita.',
+          'Orden para colaboradora: Revisa la imagen de referencia del diseño y ten lista tu estación antes de la cita.',
         ].filter(Boolean).join('\n');
 
         const qs = new URLSearchParams({
@@ -411,7 +413,7 @@
           ${servicesHtml}
 
           <div class="ct-notice">
-            📌 Recuerda que al llegar al salón debes pedir en recepción marcar tu llegada para validar tu horario de servicio.
+            👩‍🎨 Para la colaboradora: Revisa el servicio que realizarás, consulta la imagen de referencia del diseño y prepara tu estación antes de la llegada de la clienta.
           </div>
         `;
       }

@@ -3716,6 +3716,7 @@
   function buildApartadoBlockMessage(apartado) {
     const shareUrl = buildPublicApartadoUrl(apartado);
     const folioLabel = formatApartadoFolio(apartado.folio);
+    const specName = String(apartado.specialistName || '').trim();
     const digits = String(apartado.phone || '').replace(/\D/g, '');
     const last4 = digits.length >= 4 ? `•••• ${digits.slice(-4)}` : '••••';
     const lines = (Array.isArray(apartado.items) ? apartado.items : [])
@@ -3725,15 +3726,16 @@
       .join('\n');
 
     return [
-      `✨ *Total Beauty · ${folioLabel}* ✨`,
+      `👩‍🎨 *Orden de Servicio · Total Beauty (${folioLabel})*`,
+      specName ? `✨ *Especialista asignada:* ${specName}` : '',
       `👤 *Clienta:* ${apartado.client || 'Clienta'}`,
       `📱 *Tel:* ${last4}`,
-      `💅 *Servicios agendados:*`,
+      `💅 *Servicio(s) a realizar:*`,
       lines,
       ``,
-      `🔗 *Abre este enlace para ver el detalle, la imagen de referencia y agregar la cita a tu Google Calendar:*`,
+      `🔗 *Abre este enlace para saber qué realizarás ese día, ver la imagen de referencia y agregarlo a tu Google Calendar:*`,
       shareUrl,
-    ].join('\n');
+    ].filter(Boolean).join('\n');
   }
 
   function openShareApartadoBlockModal(apartadoId) {
@@ -3742,21 +3744,19 @@
     const shareUrl = buildPublicApartadoUrl(apt);
     const msg = buildApartadoBlockMessage(apt);
     const folioLabel = formatApartadoFolio(apt.folio);
-    const waDigits = normalizeWhatsappNumber(apt.phone);
 
     openModal({
-      title: `Enviar Bloque ${folioLabel} por WhatsApp`,
+      title: `Enviar a Colaboradora (${folioLabel})`,
       bodyHtml: `
         <p style="margin:0 0 10px; font-size:13px; color:var(--text-muted); line-height:1.45;">
-          Quien abra este enlace podrá ver fecha y hora, nombre, últimos 4 dígitos del teléfono, servicios <strong>sin mostrar costo</strong>, botón <strong>🖼️ Ver Imagen</strong> y <strong>Agregar a Google Calendar</strong>.
+          Comparte este bloque con la colaboradora o en el grupo del equipo para que sepa qué servicio realizará, los últimos 4 dígitos de la clienta (<strong>sin mostrar costo</strong>), botón <strong>🖼️ Ver Imagen</strong> y <strong>Agregar a Google Calendar</strong>.
         </p>
         <textarea id="modal-share-apt-text" class="form-control" rows="8" readonly style="font-size:12.5px; line-height:1.45; margin-bottom:12px;">${escapeHtml(msg)}</textarea>
         <div style="display:flex; flex-direction:column; gap:8px;">
           <a href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener" class="btn btn-primary" style="text-decoration:none; text-align:center;">
-            💬 Enviar por WhatsApp (Elegir contacto o grupo)
+            💬 Enviar a Grupo o Colaboradora por WhatsApp
           </a>
-          ${waDigits ? `<a href="https://wa.me/${escapeHtml(waDigits)}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener" class="btn btn-secondary" style="text-decoration:none; text-align:center;">📱 Enviar directo a ${escapeHtml(apt.client)}</a>` : ''}
-          <a href="${escapeHtml(shareUrl)}" target="_blank" rel="noopener" class="btn btn-secondary" style="text-decoration:none; text-align:center;">👁️ Abrir Vista Pública</a>
+          <a href="${escapeHtml(shareUrl)}" target="_blank" rel="noopener" class="btn btn-secondary" style="text-decoration:none; text-align:center;">👁️ Abrir Vista para Colaboradora</a>
         </div>
       `,
       buttons: [

@@ -939,6 +939,7 @@
     const raw = (entry && entry.rawRecord) || {};
     const folioLabel = entry.folioLabel || 'Apartado';
     const client = (raw.client || entry.client || 'Clienta').trim();
+    const specName = String(raw.specialistName || entry.specialistName || '').trim();
     const digits = String(raw.phone || entry.phone || '').replace(/\D/g, '');
     const last4 = digits.length >= 4 ? `•••• ${digits.slice(-4)}` : '••••';
     const rawItems = Array.isArray(raw.items) && raw.items.length > 0
@@ -951,15 +952,16 @@
       .join('\n');
 
     return [
-      `✨ *Total Beauty · ${folioLabel}* ✨`,
+      `👩‍🎨 *Orden de Servicio · Total Beauty (${folioLabel})*`,
+      specName ? `✨ *Especialista asignada:* ${specName}` : '',
       `👤 *Clienta:* ${client}`,
       `📱 *Tel:* ${last4}`,
-      `💅 *Servicios agendados:*`,
+      `💅 *Servicio(s) a realizar:*`,
       itemsLines,
       ``,
-      `🔗 *Abre este enlace para ver el detalle, la imagen de referencia y agregar la cita a tu Google Calendar:*`,
+      `🔗 *Abre este enlace para saber qué realizarás ese día, ver la imagen de referencia y agregarlo a tu Google Calendar:*`,
       shareUrl,
-    ].join('\n');
+    ].filter(Boolean).join('\n');
   }
 
   function ensureShareAptModalDom() {
@@ -974,18 +976,18 @@
       <div class="cal-modal-card">
         <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:12px;">
           <div>
-            <h3 id="share-apt-title" style="margin:0; font-size:19px;">Enviar Bloque de Apartado por WhatsApp</h3>
-            <p id="share-apt-subtitle" style="margin:3px 0 0; font-size:12.5px; color:var(--cal-muted);">Sin costos · Con imagen de referencia y Google Calendar</p>
+            <h3 id="share-apt-title" style="margin:0; font-size:19px;">Enviar a Colaboradora por WhatsApp</h3>
+            <p id="share-apt-subtitle" style="margin:3px 0 0; font-size:12.5px; color:var(--cal-muted);">Para que la colaboradora sepa qué servicio realizará, vea la imagen de referencia (sin costos) y lo agregue a su Google Calendar.</p>
           </div>
           <button type="button" class="cal-btn" id="btn-share-apt-close" style="height:34px; padding:0 12px;">Cerrar</button>
         </div>
         <textarea id="share-apt-message-box" class="cal-input" rows="8" readonly style="width:100%; font-size:12.5px; line-height:1.45; margin-bottom:12px; resize:vertical;"></textarea>
         <div style="display:flex; flex-direction:column; gap:8px;">
           <a href="#" target="_blank" rel="noopener" class="cal-btn cal-btn-wa" id="btn-share-apt-any" style="width:100%;">
-            💬 Enviar por WhatsApp (Elegir contacto o grupo)
+            💬 Enviar a Grupo o Colaboradora por WhatsApp
           </a>
-          <a href="#" target="_blank" rel="noopener" class="cal-btn cal-btn-primary" id="btn-share-apt-client" style="width:100%;">
-            📱 Enviar directo a la Clienta
+          <a href="#" target="_blank" rel="noopener" class="cal-btn cal-btn-primary" id="btn-share-apt-client" hidden style="display:none; width:100%;">
+            👩‍🎨 Enviar directo a Especialista
           </a>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <button type="button" class="cal-btn" id="btn-share-apt-copy" style="flex:1;">📋 Copiar Link y Bloque</button>
@@ -1030,19 +1032,13 @@
     const clientBtn = document.getElementById('btn-share-apt-client');
     const previewBtn = document.getElementById('btn-share-apt-preview');
 
-    if (titleEl) titleEl.textContent = `Bloque ${entry.folioLabel} · ${entry.client}`;
-    if (subEl) subEl.textContent = 'Muestra fecha, hora, nombre, últimos 4 dígitos del teléfono, servicio (sin costo), 🖼️ Ver Imagen y Google Calendar.';
+    if (titleEl) titleEl.textContent = `Orden ${entry.folioLabel} · ${entry.client}`;
+    if (subEl) subEl.textContent = 'Para colaboradoras: fecha, hora, clienta, últimos 4 dígitos, servicio (sin costo), 🖼️ Ver Imagen y Google Calendar.';
     if (boxEl) boxEl.value = shareText;
     if (anyBtn) anyBtn.href = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
     if (clientBtn) {
-      if (waDigits) {
-        clientBtn.hidden = false;
-        clientBtn.style.display = 'inline-flex';
-        clientBtn.href = `https://wa.me/${waDigits}?text=${encodeURIComponent(shareText)}`;
-      } else {
-        clientBtn.hidden = true;
-        clientBtn.style.display = 'none';
-      }
+      clientBtn.hidden = true;
+      clientBtn.style.display = 'none';
     }
     if (previewBtn) previewBtn.href = shareUrl;
     modal.classList.add('open');
